@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import { request } from './api';
 import type { Instrument } from './types';
 import './holding-correlation.css';
+import './ux.css';
 
 type Pair = { value: number | null; observations: number; first_interval_from: string | null; last_interval_to: string | null };
 type Matrix = { sessions: number; symbols: string[]; matrix: Pair[][]; latest_dates_aligned: boolean; as_of: string | null; note: string };
@@ -65,7 +66,7 @@ function HoldingCorrelation({ instruments }: { instruments: Instrument[] }) {
         {result && matches && <>
           <p>{result.latest_dates_aligned ? `Latest closes align on ${result.as_of}.` : 'Some holdings have missing or different latest close dates.'}</p>
           <div className="correlation-summary"><span><strong>{uniquePairs.length}</strong> comparable pairs</span><span><strong>{highlyAligned}</strong> pairs at or above 0.80</span><span><strong>{inverselyAligned}</strong> pairs at or below −0.30</span><button className="button secondary" type="button" onClick={exportCsv}><Download size={14}/>Export CSV</button></div>
-          <div className="correlation-scroll"><table>
+          <div className="correlation-scroll ux-scroll" role="region" aria-label="Correlation matrix, scrollable" tabIndex={0}><table>
             <caption>Daily return correlations and matching intervals</caption>
             <thead><tr><th scope="col">Holding</th>{result.symbols.map(symbol => <th scope="col" key={symbol}>{symbol}</th>)}</tr></thead>
             <tbody>{result.matrix.map((row, i) => <tr key={result.symbols[i]}><th scope="row">{result.symbols[i]}</th>
