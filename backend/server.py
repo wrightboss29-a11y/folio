@@ -448,10 +448,19 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(description='Folio private stock monitor');p.add_argument('--host',default='127.0.0.1');p.add_argument('--port',type=int,default=8766)
-    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH')
+    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH');p.add_argument('--verify-backup',metavar='PATH')
     args=p.parse_args()
+    if args.verify_backup:
+        try:report=Store.verify_backup(args.verify_backup)
+        except ValueError as e:raise SystemExit(f'Backup check failed: {e}')
+        print(f"Backup is readable and passed the integrity check ({report['bytes']} bytes; rows: "+', '.join(f'{k} {v}' for k,v in report['rows'].items())+').');return
     if args.backup:
-        Store(Path(args.data_dir)/'folio.sqlite3').backup(args.backup);print('Database backup created. Keep it private.');return
+        live=Path(args.data_dir)/'folio.sqlite3'
+        # Never create an empty database just to back it up: a wrong --data-dir would otherwise report success.
+        if not live.is_file():raise SystemExit(f'No Folio database found in {Path(args.data_dir).resolve()}; nothing was backed up.')
+        try:Store(live).backup(args.backup)
+        except ValueError as e:raise SystemExit(f'Backup not created: {e}')
+        print('Database backup created and verified. Keep it private.');return
     # Bind first: a duplicate launch must not initialize the shared database,
     # recover another worker's jobs, or start any background collectors.
     server=FolioHTTPServer((args.host,args.port),Handler)

@@ -724,7 +724,30 @@ class Store:
         return token
     def valid_session(self,token):return bool(self.rows('SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?',(hashlib.sha256(token.encode()).hexdigest(),now())))
     def backup(self,target):
-        with self.db() as c:
-            dest=sqlite3.connect(target)
-            try:c.backup(dest)
-            finally:dest.close()
+        """Write a consistent copy to a new file, check it, then move it into place so a failed backup never replaces a good one."""
+        target=Path(target).resolve()
+        if target.exists() and target.samefile(self.path):raise ValueError('Choose a backup file that is not the live database')
+        target.parent.mkdir(parents=True,exist_ok=True)
+        partial=target.with_name(target.name+'.partial');partial.unlink(missing_ok=True)
+        try:
+            with self.db() as c:
+                dest=sqlite3.connect(partial)
+                try:c.backup(dest);dest.execute('PRAGMA journal_mode=DELETE') # one self-contained file, no -wal/-shm left behind
+                finally:dest.close()
+            self.verify_backup(partial)
+            partial.chmod(0o600)
+            partial.replace(target)
+        finally:partial.unlink(missing_ok=True)
+    @staticmethod
+    def verify_backup(path):
+        """Open a backup read-only and report its integrity and row counts; raises ValueError if it is unusable."""
+        path=Path(path)
+        if not path.is_file():raise ValueError('Backup file not found')
+        try:
+            c=sqlite3.connect(f'{path.resolve().as_uri()}?mode=ro',uri=True)
+            try:
+                if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Backup failed the integrity check')
+                counts={t:c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('instruments','positions','events','alerts','bars')}
+            finally:c.close()
+        except sqlite3.DatabaseError as e:raise ValueError(f'Not a usable Folio backup: {e}') from None
+        return {'ok':True,'bytes':path.stat().st_size,'rows':counts}
