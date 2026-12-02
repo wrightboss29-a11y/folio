@@ -41,9 +41,12 @@ if (top.status === 0) {
 
 // 2. Python syntax.
 if (/\.py$/.test(file)) {
+  // compile() checks the syntax without writing a __pycache__ file next to the source, as py_compile does.
+  const check = 'import sys\ntry: compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")\n' +
+    'except SyntaxError as e: sys.exit(f"{e.filename}:{e.lineno}: {e.msg}")';
   const candidates = process.platform === 'win32' ? [['py', ['-3']], ['python', []]] : [['python3', []], ['python', []]];
   for (const [cmd, pre] of candidates) {
-    const r = spawnSync(cmd, [...pre, '-m', 'py_compile', file], { encoding: 'utf8' });
+    const r = spawnSync(cmd, [...pre, '-c', check, file], { encoding: 'utf8' });
     if (r.error) continue;
     if (r.status !== 0) problems.push(`Python syntax error:\n${(r.stderr || r.stdout).trim()}`);
     break;
