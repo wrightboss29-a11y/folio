@@ -2,7 +2,7 @@
 .chart-key-stats { padding: 9px 0 10px; border-top: 1px solid #edf0e9; }
 .chart-key-stats dl { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 10px; margin: 0; }
 .chart-key-stats dl > div { display: grid; gap: 2px; min-width: 0; }
-.chart-key-stats dt { color: #7d887b; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
+.chart-key-stats dt { color: #647260; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
 .chart-key-stats dd { margin: 0; color: #2f4331; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .chart-key-stats dd.positive { color: #277a50; }
 .chart-key-stats dd.negative { color: #a8433c; }
