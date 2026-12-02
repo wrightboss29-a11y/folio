@@ -6,6 +6,7 @@ import SessionSparkline from './SessionSparkline';
 import MarketBreakdown from './MarketBreakdown';
 import MostActivePanel from './MostActivePanel';
 import { useSessionBars } from './useSessionCharts';
+import { dailyBarsCache, intradayBarsCache } from './chartRequests';
 import { login, request } from './api';
 import type { MarketPriceFeed } from './marketPriceFeed';
 import { formatEventDate } from './calendar';
@@ -207,6 +208,7 @@ export default function MarketScreen() {
   const [showShortcuts,setShowShortcuts]=useState(false);
   const [chart,setChart]=useState<{symbol:string;bars:Bar[];intraday:Bar[];partial:boolean}|null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const [chartRetry, setChartRetry] = useState(0);
   const [error, setError] = useState('');
   const [newsError, setNewsError] = useState('');
   const [notificationMessage, setNotificationMessage] = useState('');
@@ -224,10 +226,9 @@ export default function MarketScreen() {
   useEffect(()=>{
     if(!selectedSymbol)return;
     let active=true;
-    const symbol=encodeURIComponent(selectedSymbol);
-    const load=()=>void Promise.allSettled([
-      request<{bars:Bar[]}>('/api/history/'+symbol),
-      request<{bars:Bar[]}>('/api/intraday/'+symbol),
+    const load=(force=false)=>void Promise.allSettled([
+      dailyBarsCache.get(selectedSymbol,force),
+      intradayBarsCache.get(selectedSymbol,force),
     ]).then(([daily,intraday])=>{
       if(active)setChart(previous=>({
         symbol:selectedSymbol,
@@ -236,10 +237,10 @@ export default function MarketScreen() {
         partial:daily.status==='rejected'||intraday.status==='rejected',
       }));
     });
-    load();
-    const timer=window.setInterval(()=>{if(!document.hidden)load();},60000);
+    load(chartRetry>0);
+    const timer=window.setInterval(()=>{if(!document.hidden)load(true);},60000);
     return ()=>{active=false;window.clearInterval(timer);};
-  },[selectedSymbol,chartFeed]);
+  },[selectedSymbol,chartFeed,chartRetry]);
 
   useEffect(() => {
     let active = true;
@@ -502,7 +503,7 @@ export default function MarketScreen() {
         <div className="market-screen-company-price"><strong>{price(selected)==null?'—':`$${price(selected)!.toFixed(2)}`}</strong><b>{percent(selected.indicators.daily_pct)}</b>
           <small>{selected.market_quote ? `${marketPriceFeedInfo(selected.market_quote.feed).clockLabel} · ${time(selected.market_quote.timestamp)}` : `Daily close · ${selected.quote?.date || 'unavailable'}`}</small></div>
         <p>{selected.groups.join(' · ')}</p>
-        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone}/>{chart.partial&&<p role="status">Some chart data could not refresh.</p>}</>:<p>Loading chart…</p>}</Suspense>
+        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone} marketQuote={selected.market_quote} loadState={chart.partial&&!chart.bars.length&&!chart.intraday.length?'error':'ready'} onRetry={()=>setChartRetry(value=>value+1)}/>{chart.partial&&<p role="status">Some chart data could not refresh. <button type="button" className="text-button" onClick={()=>setChartRetry(value=>value+1)}>Try again</button></p>}</>:<p>Loading chart…</p>}</Suspense>
         <h3>Performance and technicals</h3>
         <dl><div><dt>5-session price return</dt><dd>{percent(selected.indicators.return5_pct)}</dd></div><div><dt>1-month price return</dt><dd>{percent(selected.indicators.return21_pct)}</dd></div><div><dt>3-month price return</dt><dd>{percent(selected.indicators.return63_pct)}</dd></div>
           <div><dt>20-day average</dt><dd>{selected.indicators.sma20?.toFixed(2)||'—'}</dd></div><div><dt>252-day average</dt><dd>{selected.indicators.sma252?.toFixed(2)||'—'}</dd></div>
