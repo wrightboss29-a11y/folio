@@ -100,6 +100,7 @@ def etag_matches(header, etag):
 
 def full_export(store):
     """Watchlist, holdings, rules, feeds and settings. Credentials, access key, sessions and push subscriptions are never included."""
+    from . import migrate  # lazy: migrate imports this module
     instruments = [{k: i[k] for k in ('symbol', 'name', 'groups', 'status', 'verified', 'cik')} for i in store.instruments()]
     return {'format': 'folio-export', 'version': 1, 'exported_at': now(),
             'instruments': instruments,
@@ -107,6 +108,7 @@ def full_export(store):
             'rules': store.rows('SELECT id,kind,target_type,target,enabled,threshold FROM rules ORDER BY id'),
             'feeds': store.rows('SELECT symbol,url,label,enabled FROM feeds ORDER BY symbol,url'),
             'settings': {k: v for k, v in store.settings().items() if not SECRET_KEY.search(k)},
+            'ui_presets': {k: v for k, v in migrate.get_presets(store).items() if not SECRET_KEY.search(k)},
             'excluded': 'API keys, the access key, saved sessions and push subscriptions are never exported.'}
 
 

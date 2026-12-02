@@ -73,7 +73,7 @@ class ServerCase(unittest.TestCase):
         self.assertIn('error', json.loads(body))
 
     def test_protocol_level_errors_are_json(self):
-        for method in (b'PUT', b'HEAD', b'PATCH'):
+        for method in (b'TRACE', b'HEAD', b'PATCH'):
             status, headers, body = raw_request(self.port, method + b' /api/health HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n')
             self.assertIn('501', status)
             self.assertEqual(headers.get('content-type'), 'application/json')
