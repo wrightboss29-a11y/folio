@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import folioDarkTheme, { mapValue, darkSelector, parseColor, relativeLuminance, roleFor, parseCompounds, selectorCovers } from '../scripts/dark-theme.mjs';
+import folioDarkTheme, { mapValue, darkSelector, parseColor, relativeLuminance, roleFor, parseCompounds, selectorCovers, unmappedColors } from '../scripts/dark-theme.mjs';
 
 // postcss ships inside vite; resolve it from there so no dependency is added.
 const postcss = createRequire(createRequire(import.meta.url).resolve('vite'))('postcss');
@@ -93,4 +93,45 @@ test('twins stay inside their at-rules and islands are scoped to their media que
   assert.ok(mediaTwins.some(s => s.includes('data-theme') && s.endsWith('.x')), 'island pinned inside the media query');
   let inSupports = 0; root.walkAtRules('supports', a => a.walkRules(r => { if (r.selector.includes('data-theme')) inSupports++; }));
   assert.equal(inSupports, 1);
+});
+
+test('hsl, hwb, oklch and named colors are parsed and mapped like hex', () => {
+  const near = (token, rgb) => assert.ok(parseColor(token).rgb.every((v, i) => Math.abs(v - rgb[i]) <= 2), `${token} -> ${parseColor(token).rgb}`);
+  near('hsl(0 100% 50%)', [255, 0, 0]);
+  near('hsl(120deg, 100%, 25%)', [0, 128, 0]);
+  near('hsla(240, 100%, 50%, .5)', [0, 0, 255]);
+  assert.equal(parseColor('hsla(240, 100%, 50%, .5)').alpha, 0.5);
+  near('hwb(0 0% 0%)', [255, 0, 0]);
+  near('hwb(0 100% 0%)', [255, 255, 255]);
+  near('oklch(1 0 0)', [255, 255, 255]);
+  near('oklch(0.628 0.2577 29.23)', [255, 0, 0]);
+  near('RebeccaPurple', [102, 51, 153]);
+  assert.ok(lum(mapValue('hsl(150 20% 98%)', 'bg')) < 0.05, 'light hsl surface turns dark');
+  assert.ok(lum(mapValue('black', 'fg')) > 0.3, 'named black ink turns light');
+  assert.equal(mapValue('url(red.png) no-repeat', 'bg'), 'url(red.png) no-repeat', 'url contents are never recolored');
+  assert.equal(mapValue('var(--white) "red"', 'fg'), 'var(--white) "red"', 'identifiers and strings are left alone');
+  assert.match(mapValue('color-mix(in srgb, white 40%, #26342c)', 'bg'), /^color-mix\(in srgb, #[0-9a-f]{6} 40%, #[0-9a-f]{6}\)$/);
+});
+
+test('focus outlines stay bright and shadow tokens stay dark in the dark theme', () => {
+  assert.equal(roleFor('outline'), 'ring');
+  assert.equal(roleFor('--focus-ring'), 'ring');
+  assert.equal(roleFor('--shadow-card'), 'shadow');
+  assert.equal(roleFor('--elevation-2'), 'shadow');
+  const ring = mapValue('3px solid #2f6445', 'ring');
+  assert.ok(contrast(ring.match(/#\w+/)[0], '#1b1e1c') >= 3, `ring ${ring} is visible on a dark panel`);
+  assert.equal(mapValue('0 8px 20px rgba(0,0,0,.35)', 'shadow'), '0 8px 20px rgba(0,0,0,.35)');
+});
+
+test('colors the generator cannot map are reported in a build warning', async () => {
+  assert.deepEqual(unmappedColors('1px solid #fff'), []);
+  assert.deepEqual(unmappedColors('lch(50% 40 30)'), ['lch(50% 40 30)']);
+  assert.equal(unmappedColors('rgb(from var(--c) r g b)').length, 1);
+  assert.equal(unmappedColors('color-mix(in srgb, var(--a) 40%, white)').length, 1);
+  assert.deepEqual(unmappedColors('color-mix(in srgb, #fff 40%, #000)'), []);
+  const result = await postcss([folioDarkTheme()]).process('.a { color: lch(50% 40 30); }\n.b { background: #fff; }', { from: '/app/src/test.css' });
+  const warnings = result.warnings();
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0].text, /1 color value\(s\).*line 1 color: lch\(50% 40 30\)/);
+  assert.equal((await postcss([folioDarkTheme()]).process('.a { color: #fff; }', { from: '/app/src/test.css' })).warnings().length, 0);
 });
