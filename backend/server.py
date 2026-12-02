@@ -13,6 +13,7 @@ import re
 import secrets
 import signal
 import socket
+import sqlite3
 import threading
 import time
 import urllib.parse
@@ -30,6 +31,9 @@ from .publisher_reader import ARTICLE_TEXT_VERSION
 from . import reflexio_bridge
 
 ROOT=Path(__file__).resolve().parents[1]
+def problem(e):
+    """Short client-facing text for a validation failure; a bare KeyError would show only a quoted name."""
+    return f'Missing field: {e.args[0]}' if isinstance(e,KeyError) and e.args else str(e)[:200]
 class App:
     def __init__(self,directory,network=True):
         self.directory=Path(directory).resolve();self.directory.mkdir(parents=True,exist_ok=True)
@@ -88,6 +92,16 @@ class FolioHTTPServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server_version='Folio/0.3'
+    timeout=30 # A stalled client must not hold a worker thread forever.
+    def send_error(self,code,message=None,explain=None):
+        # Protocol-level failures (unknown method, oversized request line) use the same JSON shape as the API.
+        body=json.dumps({'error':message or self.responses.get(code,('Request failed',))[0]}).encode()
+        try:
+            self.send_response(code);self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Type','application/json')
+            self.send_header('Cache-Control','no-store');self.send_header('Connection','close');self.send_header('Content-Length',str(len(body)));self.end_headers()
+            if self.command!='HEAD':self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
+        self.close_connection=True
     @property
     def app(self):return self.server.app
     def log_message(self,fmt,*args):pass # Avoid putting tokens, source identifiers, or holdings in logs.
@@ -129,7 +143,8 @@ class Handler(BaseHTTPRequestHandler):
         maximum=7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document' else 200_000
         if size>maximum or size<0:raise ValueError('Request too large')
         if self.headers.get_content_type()!='application/json':raise ValueError('Send JSON requests')
-        data=json.loads(self.rfile.read(size))
+        try:data=json.loads(self.rfile.read(size))
+        except ValueError:raise ValueError('Send valid JSON') from None
         if not isinstance(data,dict):raise ValueError('Send a JSON object')
         return data
     def do_GET(self):
@@ -140,6 +155,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
                 if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
                 store=self.app.store
+                if path=='/api/alerts':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=6)
+                    if set(query)-{'limit','before_created_at','before_id','symbol','unread'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid alert history query')
+                    try:limit=int(query.get('limit',['50'])[0])
+                    except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
+                    if query.get('unread',['0'])[0] not in ('0','1'):raise ValueError('Invalid unread filter')
+                    return self.send(200,store.alerts_page(limit,query.get('before_created_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('unread',['0'])[0]=='1'))
+                if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network})
                 if path=='/api/research/job':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)!={'id'} or len(query['id'])!=1:raise ValueError('Choose one analysis job')
@@ -256,11 +279,20 @@ class Handler(BaseHTTPRequestHandler):
                 if path.startswith('/api/history/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/history/')).upper()
                     if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
-                    return self.send(200,{'bars':store.bars(symbol)})
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid history query')
+                    try:limit=int(query['limit'][0]) if 'limit' in query else None
+                    except ValueError:raise ValueError('Choose a bar count from 1 to 5000') from None
+                    return self.send(200,{'bars':store.bars(symbol,limit)})
                 if path.startswith('/api/intraday/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/intraday/')).upper()
                     if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
-                    return self.send(200,{'bars':store.intraday_bars(symbol,feed=store.settings().get('alpaca_price_feed','iex'))})
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid intraday query')
+                    try:limit=int(query['limit'][0]) if 'limit' in query else 390
+                    except ValueError:raise ValueError('Choose a bar count from 1 to 2000') from None
+                    if not 1<=limit<=2000:raise ValueError('Choose a bar count from 1 to 2000')
+                    return self.send(200,{'bars':store.intraday_bars(symbol,limit,feed=store.settings().get('alpaca_price_feed','iex'))})
                 if path=='/api/market-screen/moves':
                     from .market_screen_moves import hourly_moves
                     return self.send(200,hourly_moves(store),headers={'Cache-Control':'no-store'})
@@ -292,18 +324,22 @@ class Handler(BaseHTTPRequestHandler):
                     snap=store.snapshot();return self.send(200,{k:snap[k] for k in ['instruments','events','rules','alerts','topics']},headers={'Content-Disposition':'attachment; filename="folio-records.json"'})
                 return self.send(404,{'error':'Not found'})
             self.static(path)
-        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':str(e)[:200]})
+        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
+        except TimeoutError:self.send(408,{'error':'The request took too long to arrive.'})
         except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
         except Exception:self.send(500,{'error':'The monitor could not complete this request.'})
     def do_POST(self):
         try:
             if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
-            path=urllib.parse.urlsplit(self.path).path;data=self.body();store=self.app.store
+            path=urllib.parse.urlsplit(self.path).path;store=self.app.store
+            # Sign-in is checked before the body is read so an unsigned client cannot make the service buffer megabytes.
+            if path not in ['/api/login','/api/local-session'] and not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
+            data=self.body()
             if path in ['/api/login','/api/local-session']:
                 ip=self.client_address[0]
                 with self.app.auth_lock:
                     attempts=[t for t in self.app.failures[ip] if time.monotonic()-t<300];self.app.failures[ip]=attempts
-                    if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'})
+                    if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'},headers={'Retry-After':str(max(1,int(300-(time.monotonic()-attempts[-10]))+1))})
                 host=urllib.parse.urlsplit('http://'+self.headers.get('Host','')).hostname
                 local=path=='/api/local-session' and ip in ['127.0.0.1','::1'] and host in ['localhost','127.0.0.1','::1'] and not self.headers.get('X-Forwarded-For') and not self.headers.get('Forwarded')
                 if not local and not secrets.compare_digest(str(data.get('key','')),self.app.secret):
@@ -311,7 +347,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(401,{'error':'The access key is incorrect.'})
                 token=store.session();secure='; Secure' if self.headers.get('X-Forwarded-Proto')=='https' else ''
                 return self.send(200,{'token':token},headers={'Set-Cookie':f'folio_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000{secure}'})
-            if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
             if path=='/api/logout':
                 token=self.headers.get('Authorization','').removeprefix('Bearer ')
                 if not token:
@@ -395,7 +430,12 @@ class Handler(BaseHTTPRequestHandler):
                 store.create_alert('test:'+secrets.token_hex(8),None,'FOLIO','system','Your Folio notifications are connected','This is a test notification. Quiet hours still apply.','/');result=True
             else:return self.send(404,{'error':'Not found'})
             self.app.collector.wake.set();return self.send(200,{'ok':True,'result':result})
-        except (ValueError,KeyError,TypeError,json.JSONDecodeError) as e:self.send(400,{'error':str(e)[:200]})
+        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
+        except TimeoutError:self.send(408,{'error':'The request took too long to arrive.'})
+        except sqlite3.ProgrammingError as e:
+            # A list or object where a text id belongs is a bad request, not a server fault.
+            if 'binding parameter' in str(e):self.send(400,{'error':'A field in the request has the wrong type.'})
+            else:self.send(500,{'error':'The monitor could not save this change.'})
         except Exception:self.send(500,{'error':'The monitor could not save this change.'})
     def do_DELETE(self):
         try:
@@ -414,6 +454,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404,{'error':'Not found'})
         except Exception:self.send(400,{'error':'Could not remove this record'})
     def static(self,path):
+        if '\x00' in urllib.parse.unquote(path):return self.send(404,{'error':'Not found'})
         base=ROOT/'dist';candidate=(base/urllib.parse.unquote(path).lstrip('/')).resolve()
         if not candidate.is_relative_to(base.resolve()):return self.send(404,{'error':'Not found'})
         if path=='/':candidate=base/'index.html'
@@ -429,10 +470,19 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(description='Folio private stock monitor');p.add_argument('--host',default='127.0.0.1');p.add_argument('--port',type=int,default=8766)
-    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH')
+    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH');p.add_argument('--verify-backup',metavar='PATH')
     args=p.parse_args()
+    if args.verify_backup:
+        try:report=Store.verify_backup(args.verify_backup)
+        except ValueError as e:raise SystemExit(f'Backup check failed: {e}')
+        print(f"Backup is readable and passed the integrity check ({report['bytes']} bytes; rows: "+', '.join(f'{k} {v}' for k,v in report['rows'].items())+').');return
     if args.backup:
-        Store(Path(args.data_dir)/'folio.sqlite3').backup(args.backup);print('Database backup created. Keep it private.');return
+        live=Path(args.data_dir)/'folio.sqlite3'
+        # Never create an empty database just to back it up: a wrong --data-dir would otherwise report success.
+        if not live.is_file():raise SystemExit(f'No Folio database found in {Path(args.data_dir).resolve()}; nothing was backed up.')
+        try:Store(live).backup(args.backup)
+        except ValueError as e:raise SystemExit(f'Backup not created: {e}')
+        print('Database backup created and verified. Keep it private.');return
     # Bind first: a duplicate launch must not initialize the shared database,
     # recover another worker's jobs, or start any background collectors.
     server=FolioHTTPServer((args.host,args.port),Handler)

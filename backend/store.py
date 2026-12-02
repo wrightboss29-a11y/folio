@@ -62,7 +62,10 @@ class Store:
             CREATE INDEX IF NOT EXISTS events_published_id_idx ON events(published_at DESC,id);
             CREATE INDEX IF NOT EXISTS events_symbol_kind_published_idx ON events(symbol,kind,published_at DESC);
             CREATE INDEX IF NOT EXISTS events_kind_published_idx ON events(kind,published_at DESC);
+            CREATE INDEX IF NOT EXISTS events_occurs_idx ON events(occurs_at) WHERE occurs_at IS NOT NULL;
             CREATE TABLE IF NOT EXISTS alerts(id TEXT PRIMARY KEY,event_id TEXT,symbol TEXT,kind TEXT,title TEXT,body TEXT,url TEXT,created_at TEXT,read_at TEXT,snoozed_until TEXT);
+            CREATE INDEX IF NOT EXISTS alerts_created_idx ON alerts(created_at DESC);
+            CREATE INDEX IF NOT EXISTS alerts_event_idx ON alerts(event_id);
             CREATE TABLE IF NOT EXISTS rules(id TEXT PRIMARY KEY,kind TEXT NOT NULL,target_type TEXT NOT NULL,target TEXT NOT NULL,enabled INTEGER NOT NULL,threshold REAL);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,label TEXT,status TEXT,message TEXT,last_success TEXT,last_attempt TEXT);
@@ -72,6 +75,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY,subscription TEXT NOT NULL,created_at TEXT);
             CREATE TABLE IF NOT EXISTS push_deliveries(alert_id TEXT,endpoint TEXT,delivered_at TEXT,PRIMARY KEY(alert_id,endpoint));
             CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,expires_at TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS sessions_expires_idx ON sessions(expires_at);
             CREATE TABLE IF NOT EXISTS instrument_profiles(symbol TEXT PRIMARY KEY REFERENCES instruments(symbol),body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS financial_facts(
                 symbol TEXT NOT NULL REFERENCES instruments(symbol), metric TEXT NOT NULL,
@@ -136,9 +140,11 @@ class Store:
     def settings(self):return {r['key']:json.loads(r['value']) for r in self.rows('SELECT * FROM settings') if r['key']!='initialized'}
     def update_settings(self,values):
         old=self.settings();new={**old,**{k:v for k,v in values.items() if k in DEFAULTS}}
-        ZoneInfo(new['timezone'])
+        try:ZoneInfo(new['timezone'])
+        except (KeyError,ValueError,TypeError,OSError):raise ValueError('Choose a valid time zone such as America/New_York') from None
         for k in ['quiet_start','quiet_end']:
-            dt.datetime.strptime(new[k],'%H:%M')
+            try:dt.datetime.strptime(new[k],'%H:%M')
+            except (ValueError,TypeError):raise ValueError('Quiet hours must be written as HH:MM, for example 22:00') from None
         for k in ['quiet_enabled','push_enabled']:
             if not isinstance(new[k],bool):raise ValueError('Switches must be true or false')
         if not isinstance(new['sec_user_agent'],str) or len(new['sec_user_agent'])>250 or '\n' in new['sec_user_agent'] or '\r' in new['sec_user_agent']:raise ValueError('Invalid SEC contact identity')
@@ -178,12 +184,17 @@ class Store:
         symbol=str(p.get('symbol','')).upper();i=self.instrument(symbol)
         if not i:raise ValueError('Add the instrument first')
         q=finite(p.get('quantity'),'quantity',0);cost=finite(p.get('avg_cost'),'average cost',0)
+        # Finite but absurd values would overflow portfolio totals to infinity and make the whole state unreadable.
+        if q>1e12 or cost>1e9:raise ValueError('Quantity or average cost is larger than Folio can total safely')
         if q>0 and i['status'] in ['sold','archived','unverified']:raise ValueError('Verify and reactivate this instrument before adding a holding')
         if q>0 and not i['verified']:raise ValueError('Confirm the instrument identity before adding a holding')
         with self.db() as c:
             if q==0:c.execute('DELETE FROM positions WHERE symbol=?',(symbol,))
             else:c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)',(symbol,q,cost,now()))
-    def bars(self,symbol):return self.rows('SELECT * FROM bars WHERE symbol=? ORDER BY date',(symbol,))
+    def bars(self,symbol,limit=None):
+        if limit is None:return self.rows('SELECT * FROM bars WHERE symbol=? ORDER BY date',(symbol,))
+        if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=5000:raise ValueError('Choose a bar count from 1 to 5000')
+        return self.rows('SELECT * FROM (SELECT * FROM bars WHERE symbol=? ORDER BY date DESC LIMIT ?) ORDER BY date',(symbol,limit))
     def bars_for_symbols(self,symbols):
         """Load several companies' histories in one indexed read for a dashboard snapshot."""
         symbols=tuple(dict.fromkeys(symbols))
@@ -266,7 +277,13 @@ class Store:
             c.execute('INSERT OR REPLACE INTO market_benchmark_quotes VALUES(?,?,?,?,?,?)',
                       (symbol,close,previous,stamp.isoformat(),feed,now()))
         return True
-    def market_benchmark_quotes(self):
+    @staticmethod
+    def quote_freshness(timestamp,feed,moment=None):
+        """Age of a saved price reading and whether it is inside its feed's window on the same U.S. session day."""
+        current=moment or dt.datetime.now(UTC);stamp=parse_time(timestamp).astimezone(UTC)
+        age=max(0,(current-stamp).total_seconds());zone=ZoneInfo('America/New_York')
+        return {'age_seconds':int(age),'fresh':age<=price_feed(feed)['freshness_minutes']*60 and stamp.astimezone(zone).date()==current.astimezone(zone).date()}
+    def market_benchmark_quotes(self,moment=None):
         saved={row['symbol']:row for row in self.rows('SELECT * FROM market_benchmark_quotes')}
         result=[]
         for symbol,name in MARKET_BENCHMARKS.items():
@@ -275,7 +292,8 @@ class Store:
             change=100*(close/previous-1) if close is not None and previous is not None and previous>0 else None
             result.append({'symbol':symbol,'name':name,'close':close,'previous_close':previous,
                            'change_pct':change,'timestamp':row['timestamp'] if row else None,
-                           'feed':row['feed'] if row else None,'updated_at':row['updated_at'] if row else None})
+                           'feed':row['feed'] if row else None,'updated_at':row['updated_at'] if row else None,
+                           **(self.quote_freshness(row['timestamp'],row['feed'],moment) if row else {'age_seconds':None,'fresh':None})})
         return result
     def clear_live_quotes(self):
         """Drop the current-quote cache when the selected feed changes."""
@@ -426,6 +444,13 @@ class Store:
         with self.db() as c:
             old=c.execute('SELECT last_success FROM sources WHERE id=?',(id,)).fetchone()
             c.execute('INSERT OR REPLACE INTO sources VALUES(?,?,?,?,?,?)',(id,label,status,message,stamp if success else old[0] if old else None,stamp))
+    def source_rows(self,moment=None):
+        """Source health rows plus how long ago each was last checked and last succeeded; None when never recorded."""
+        current=moment or dt.datetime.now(UTC)
+        def age(value):
+            try:return max(0,int((current-parse_time(value).astimezone(UTC)).total_seconds())) if value else None
+            except (ValueError,TypeError,AttributeError):return None
+        return [{**row,'last_success_age_seconds':age(row['last_success']),'last_attempt_age_seconds':age(row['last_attempt'])} for row in self.rows('SELECT * FROM sources')]
     def matching_rules(self,symbol,kind):
         if symbol=='MACRO':
             return [r for r in self.rows('SELECT * FROM rules WHERE enabled=1 AND kind=? AND target_type=\'all\'',(kind,))]
@@ -639,7 +664,7 @@ class Store:
                     f'{symbol} daily close moved {direction} the 20-session Bollinger band',
                     f'Daily close {close:.2f} crossed {direction} the 20-session band at {new_band:.2f}{pct_text} on {stamp}. Bands use a 20-session average and two population standard deviations; this describes volatility context, not a forecast.',
                     f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
-    def snapshot(self):
+    def snapshot(self,moment=None):
         instruments=self.instruments();bars_by_symbol=self.bars_for_symbols(i['symbol'] for i in instruments)
         positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;cost=0;unrealized=0;daily=0;day_count=0
         for i in instruments:
@@ -655,6 +680,7 @@ class Store:
             if quote:
                 quote=dict(quote)
                 quote['feed']=quote.get('feed') if quote.get('feed') in PRICE_FEEDS else 'iex'
+                quote.update(self.quote_freshness(quote['timestamp'],quote['feed'],moment))
             i['market_quote']=quote
             if quote:
                 source=price_feed(quote['feed'])['bar_source']
@@ -681,7 +707,7 @@ class Store:
         for alert in alerts:
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
-        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
+        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
                 'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
                 'alerts':alerts,'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id
@@ -689,7 +715,34 @@ class Store:
                     (SELECT id FROM events WHERE occurs_at IS NULL ORDER BY published_at DESC,id LIMIT 1000)
                     ORDER BY COALESCE(e.occurs_at,e.published_at) DESC,e.id'''),
                 'rules':self.rows('SELECT * FROM rules'),'feeds':self.rows('SELECT * FROM feeds'),'settings':self.settings(),
-                'sources':self.rows('SELECT * FROM sources'),'server_time':now()}
+                'sources':self.source_rows(moment),'server_time':now()}
+    def diagnostics(self):
+        """Read-only service facts for the signed-in owner; anything not recorded stays None."""
+        def size(suffix):
+            try:return Path(self.path+suffix).stat().st_size
+            except OSError:return None
+        counts={t:self.rows(f'SELECT COUNT(*) AS n FROM {t}')[0]['n'] for t in ('instruments','positions','events','alerts','bars','intraday_bars','sources')}
+        sources=self.rows('SELECT status,COUNT(*) AS n,MAX(last_success) AS last_success,MAX(last_attempt) AS last_attempt FROM sources GROUP BY status')
+        return {'sqlite_version':sqlite3.sqlite_version,'database_bytes':size(''),'wal_bytes':size('-wal'),
+                'migrations':[r['version'] for r in self.rows('SELECT version FROM schema_migrations ORDER BY version')],
+                'counts':counts,'sources_by_status':{r['status']:r['n'] for r in sources},
+                'last_source_success':max((r['last_success'] for r in sources if r['last_success']),default=None),
+                'last_source_attempt':max((r['last_attempt'] for r in sources if r['last_attempt']),default=None),
+                'newest_live_quote':self.rows('SELECT MAX(timestamp) AS t FROM live_quotes')[0]['t'],
+                'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now()}
+    def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False):
+        """Newest-first alert history beyond the 500 the dashboard snapshot carries; the cursor is (created_at,id) of the last row seen."""
+        if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
+        if (before_created_at is None)!=(before_id is None):raise ValueError('Send both parts of the page cursor')
+        where=[];args=[]
+        if before_created_at is not None:where.append('(created_at<? OR (created_at=? AND id<?))');args+=[before_created_at,before_created_at,before_id]
+        if symbol:
+            if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Invalid ticker')
+            where.append('symbol=?');args.append(symbol)
+        if unread:where.append('read_at IS NULL')
+        rows=self.rows('SELECT * FROM alerts'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY created_at DESC,id DESC LIMIT ?',(*args,limit+1))
+        more=len(rows)>limit;rows=rows[:limit]
+        return {'alerts':rows,'has_more':more,'next':{'before_created_at':rows[-1]['created_at'],'before_id':rows[-1]['id']} if more else None}
     def register_push_subscription(self, endpoint, subscription):
         """Start a new device at a quiet baseline; preserve existing delivery history."""
         stamp=now()
@@ -718,7 +771,30 @@ class Store:
         return token
     def valid_session(self,token):return bool(self.rows('SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?',(hashlib.sha256(token.encode()).hexdigest(),now())))
     def backup(self,target):
-        with self.db() as c:
-            dest=sqlite3.connect(target)
-            try:c.backup(dest)
-            finally:dest.close()
+        """Write a consistent copy to a new file, check it, then move it into place so a failed backup never replaces a good one."""
+        target=Path(target).resolve()
+        if target.exists() and target.samefile(self.path):raise ValueError('Choose a backup file that is not the live database')
+        target.parent.mkdir(parents=True,exist_ok=True)
+        partial=target.with_name(target.name+'.partial');partial.unlink(missing_ok=True)
+        try:
+            with self.db() as c:
+                dest=sqlite3.connect(partial)
+                try:c.backup(dest);dest.execute('PRAGMA journal_mode=DELETE') # one self-contained file, no -wal/-shm left behind
+                finally:dest.close()
+            self.verify_backup(partial)
+            partial.chmod(0o600)
+            partial.replace(target)
+        finally:partial.unlink(missing_ok=True)
+    @staticmethod
+    def verify_backup(path):
+        """Open a backup read-only and report its integrity and row counts; raises ValueError if it is unusable."""
+        path=Path(path)
+        if not path.is_file():raise ValueError('Backup file not found')
+        try:
+            c=sqlite3.connect(f'{path.resolve().as_uri()}?mode=ro',uri=True)
+            try:
+                if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Backup failed the integrity check')
+                counts={t:c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('instruments','positions','events','alerts','bars')}
+            finally:c.close()
+        except sqlite3.DatabaseError as e:raise ValueError(f'Not a usable Folio backup: {e}') from None
+        return {'ok':True,'bytes':path.stat().st_size,'rows':counts}
