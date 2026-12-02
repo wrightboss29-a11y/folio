@@ -328,7 +328,9 @@ ${info?.update ? `<div>A newer Folio service (${esc(info.update)}) is included i
         const as = (v) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
         cmd = `osascript -e ${q(`display notification ${as(b)} with title ${as(t)}`)}`;
       } else if (plat === "win32") {
-        const x = (v) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+        // Everything except letters, digits and spaces becomes a numeric entity: PowerShell treats the curly quotes
+        // U+2018 to U+201B as string delimiters, so escaping only ASCII quotes lets a headline break out of the script.
+        const x = (v) => v.replace(/[^A-Za-z0-9 ]/gu, (c) => `&#${c.codePointAt(0)};`);
         const ps = `[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];[void][Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime];` +
           `$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>${x(t)}</text><text>${x(b)}</text></binding></visual></toast>');` +
           `[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))`;
