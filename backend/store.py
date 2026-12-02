@@ -731,7 +731,7 @@ class Store:
                 'last_source_attempt':max((r['last_attempt'] for r in sources if r['last_attempt']),default=None),
                 'newest_live_quote':self.rows('SELECT MAX(timestamp) AS t FROM live_quotes')[0]['t'],
                 'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now()}
-    def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False):
+    def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False,kind=None):
         """Newest-first alert history beyond the 500 the dashboard snapshot carries; the cursor is (created_at,id) of the last row seen."""
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
         if (before_created_at is None)!=(before_id is None):raise ValueError('Send both parts of the page cursor')
@@ -740,6 +740,9 @@ class Store:
         if symbol:
             if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Invalid ticker')
             where.append('symbol=?');args.append(symbol)
+        if kind:
+            if not re.fullmatch(r'[a-z][a-z0-9_]{0,40}',kind):raise ValueError('Invalid alert kind')
+            where.append('kind=?');args.append(kind)
         if unread:where.append('read_at IS NULL')
         rows=self.rows('SELECT * FROM alerts'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY created_at DESC,id DESC LIMIT ?',(*args,limit+1))
         more=len(rows)>limit;rows=rows[:limit]
