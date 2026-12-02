@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,7 +22,11 @@ class FeedExcerptTests(unittest.TestCase):
    for key in ('id','title','source','url','published_at'):self.assertEqual(original[key],updated[key])
    self.assertFalse(store.rows('SELECT * FROM alerts'))
    with patch('backend.providers.fetch',return_value=feed_body('Different later text')):collector.poll_feed(feed)
-   self.assertEqual(store.rows('SELECT summary FROM events')[0]['summary'],updated['summary'])
+   # A revised publisher excerpt replaces the current summary; the earlier text stays in revision history.
+   self.assertEqual(store.rows('SELECT summary FROM events')[0]['summary'],'Different later text')
+   history=[json.loads(row['body'])['summary'] for row in store.rows('SELECT body FROM event_versions WHERE event_id=? ORDER BY revision',(original['id'],))]
+   self.assertIn(updated['summary'],history);self.assertEqual(history[-1],'Different later text')
+   self.assertFalse(store.rows('SELECT * FROM alerts'))
  def test_enrichment_rejects_changed_source_and_scheduled_events(self):
   with tempfile.TemporaryDirectory() as folder:
    store=Store(Path(folder)/'test.sqlite3')

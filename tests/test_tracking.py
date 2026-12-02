@@ -92,7 +92,9 @@ class Tracking(unittest.TestCase):
  def test_nvidia_official_calendar_poller_saves_events_and_reports_source_health(self):
   body=b'''<rss><channel><item><title>November 18, 2026 2:00 PM PT : NVIDIA Third Quarter FY27 Financial Results</title><link>https://investor.nvidia.com/events-and-presentations/events-and-presentations/event-details/2026/q3-results/default.aspx</link><pubDate>Mon, 26 Oct 2026 16:00:00 GMT</pubDate></item></channel></rss>'''
   collector=Collector(self.s)
-  with patch('backend.providers.fetch',return_value=body),patch('backend.providers.bea_schedule_events',return_value=[]),patch('backend.providers.fomc_schedule_events',return_value=[]),patch('backend.providers.bloom_energy_calendar_events',return_value=[]),patch('backend.providers.broadcom_calendar_events',return_value=[]),patch('backend.providers.Collector.load_amd_calendar_events',return_value=[]),patch('backend.providers.bls_schedule_events',return_value=[]):collector.poll_economic_calendar()
+  # Pin the clock to the feed's publish date so the Nov 18, 2026 fixture stays an upcoming event.
+  real_nvidia=nvidia_calendar_events;pinned=lambda document,timezone='America/New_York',moment=None:real_nvidia(document,timezone,moment=dt.datetime(2026,10,26,16,tzinfo=UTC))
+  with patch('backend.providers.nvidia_calendar_events',pinned),patch('backend.providers.fetch',return_value=body),patch('backend.providers.bea_schedule_events',return_value=[]),patch('backend.providers.fomc_schedule_events',return_value=[]),patch('backend.providers.bloom_energy_calendar_events',return_value=[]),patch('backend.providers.broadcom_calendar_events',return_value=[]),patch('backend.providers.Collector.load_amd_calendar_events',return_value=[]),patch('backend.providers.bls_schedule_events',return_value=[]):collector.poll_economic_calendar()
   event=self.s.rows("SELECT * FROM events WHERE source='NVIDIA Investor Relations Event Calendar'")[0]
   self.assertEqual((event['symbol'],event['kind'],event['occurs_at']),('NVDA','earnings','2026-11-18T22:00:00+00:00'))
   self.assertEqual(self.s.rows("SELECT status FROM sources WHERE id='calendar:nvda'")[0]['status'],'ok')
@@ -247,7 +249,7 @@ class Tracking(unittest.TestCase):
   self.assertEqual(len(scheduled),1);self.assertIn('Investor Day',scheduled[0]['title']);self.assertEqual(scheduled[0]['url'],'https://investor.example.com/investor-day')
  def test_official_macro_feed_is_seeded_once_and_keeps_a_user_pause(self):
   Research(self.s)
-  self.assertEqual(seed_official_research_feeds(self.s),8)
+  self.assertEqual(seed_official_research_feeds(self.s),10)
   feed=self.s.rows("SELECT * FROM research_feeds WHERE label='Federal Reserve press releases'")[0]
   self.assertEqual(feed['url'],'https://www.federalreserve.gov/feeds/press_all.xml')
   nvidia=self.s.rows("SELECT kind,url,enabled FROM research_feeds WHERE label='Official topic · NVIDIA Developer Blog'")[0]

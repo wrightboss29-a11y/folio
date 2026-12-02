@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from backend.store import Store,UTC,parse_time
+from backend.market_price_feeds import price_feed
 from backend.providers import news_events,Collector
 from backend.research.engine import Research,x_posts,has_substantive_excerpt,bound_model_evidence,document_sections,MODEL_EVIDENCE_MAX_CHARS
 from backend.research.schedules import SCHEDULES,slots
@@ -753,7 +754,7 @@ class CoverageBehaviorTests(unittest.TestCase):
   self.r.save_config({'enabled':True,'model':'test','auto_moves':True})
   self.store.put_live_snapshot('NVDA',{'timestamp':(M-dt.timedelta(minutes=16)).isoformat(),'close':110,'previous_close':100})
   self.assertEqual(self.r.analyze_recent_moves(M),0)
-  with self.assertRaisesRegex(ValueError,'No current IEX'):self.r.analyze_move_now('NVDA',moment=M)
+  with self.assertRaisesRegex(ValueError,'No current price reading'):self.r.analyze_move_now('NVDA',moment=M)
  def test_significant_move_refreshes_for_new_multi_company_publisher_evidence(self):
   self.store.save_instrument({'symbol':'NVDA','name':'NVIDIA','status':'watching','verified':True,'groups':['Tier 1']})
   self.r.save_config({'enabled':True,'model':'test','auto_moves':True})
@@ -834,7 +835,7 @@ class CoverageBehaviorTests(unittest.TestCase):
   with patch.object(self.r,'schedules',return_value=[]),patch('backend.research.engine.calculate_intraday',return_value={'rsi14':55.0,'volume_ratio':0.2}):self.r.tick(M,process=False);self.r.tick(M,process=False)
   payload=json.loads(self.store.rows("SELECT payload FROM research_jobs WHERE id='auto-move:NVDA:2026-10-19'")[0]['payload'])
   price=next(e for e in payload['evidence'] if e['id']=='price:NVDA:2026-10-19:live')
-  self.assertIn('live IEX snapshot',price['text']);self.assertIn('intraday reading',price['text'])
+  self.assertIn(price_feed('iex')['description']+' snapshot',price['text']);self.assertIn('intraday reading',price['text'])
   self.assertIn('can change before the close',payload['task'])
   technical=next(e for e in payload['evidence'] if e['id']=='technicals:NVDA:2026-10-19:live')
   self.assertIn('rsi14',technical['text']);self.assertNotIn('volume_ratio',technical['text'])

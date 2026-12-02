@@ -119,8 +119,12 @@ def current(store, evidence_id):
         return _decode_record(row) if row else None
 
 
-def records(store, limit=500, kinds=None):
-    """Return valid current records ordered by substantive source activity."""
+def records(store, limit=500, kinds=None, not_after=None):
+    """Return valid current records ordered by substantive source activity.
+
+    With ``not_after``, records dated after that moment are skipped before the
+    limit is applied, so future-dated items cannot crowd out current ones.
+    """
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 5000:
         raise ValueError('Choose a record limit from 1 to 5000')
     if kinds is not None and (not isinstance(kinds, (list, tuple)) or
@@ -149,6 +153,8 @@ def records(store, limit=500, kinds=None):
                 break
             for row in rows:
                 item = _decode_record(row)
+                if item is not None and not_after is not None and _dated_after(item['item'], not_after):
+                    continue
                 if item is not None:
                     result.append(item)
                     if len(result) >= limit:
@@ -157,6 +163,14 @@ def records(store, limit=500, kinds=None):
             if len(rows) < batch:
                 break
     return result
+
+
+def _dated_after(item, moment):
+    """True when the item's publish or activity time is after moment, or unreadable."""
+    try:
+        return any(parse_time(item[key]) > moment for key in ('published_at', 'activity_at'))
+    except (ValueError, KeyError, TypeError):
+        return True
 
 
 def ingest(connection, rows, observed_at):

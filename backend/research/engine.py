@@ -720,7 +720,7 @@ class Research:
         from .evidence_history import records as evidence_records
         moment=dt.datetime.now(UTC)
         items=[]
-        for record in evidence_records(self.store,limit=limit,kinds=('news','macro','policy','geopolitics')):
+        for record in evidence_records(self.store,limit=limit,kinds=('news','macro','policy','geopolitics'),not_after=moment):
             item=record['item']
             try:
                 if parse_time(item['published_at'])>moment or parse_time(item['activity_at'])>moment:continue
@@ -1707,7 +1707,7 @@ class Research:
                 if latest['status']!='ready' or moment-last_created<dt.timedelta(hours=4):continue
                 payload=json.loads(latest['payload']);items=payload.get('evidence',[])
                 old=next((item for item in items if item.get('id')==f'price:{symbol}:{today}:live'),None)
-                match=re.search(r'last trade\s+[0-9.]+,\s*([+-]?[0-9.]+)%',old.get('text','')) if old else None
+                match=re.search(r'(?:last trade|observed price)\s+[0-9.]+,\s*([+-]?[0-9.]+)%',old.get('text','')) if old else None
                 price_changed=bool(match and abs(change-float(match.group(1)))>=2)
             except (ValueError,TypeError,AttributeError):continue
             new_source=False
