@@ -169,5 +169,13 @@ class ServerCase(unittest.TestCase):
         self.assertIn('401', self.get('/api/alerts', token=False)[0])
 
 
+    def test_wrongly_typed_ids_are_400_not_500(self):
+        for path in ('feed/pause', 'feed/resume', 'filing/analyze', 'outbox/copied', 'retry'):
+            for bad in ({'a': 1}, [1]):
+                status, _, body = self.post('/api/research/' + path, {'id': bad})
+                self.assertIn('400', status, path)
+                self.assertEqual(json.loads(body)['error'], 'A field in the request has the wrong type.')
+
+
 if __name__ == '__main__':
     unittest.main()

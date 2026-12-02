@@ -13,6 +13,7 @@ import re
 import secrets
 import signal
 import socket
+import sqlite3
 import threading
 import time
 import urllib.parse
@@ -422,6 +423,10 @@ class Handler(BaseHTTPRequestHandler):
             self.app.collector.wake.set();return self.send(200,{'ok':True,'result':result})
         except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
         except TimeoutError:self.send(408,{'error':'The request took too long to arrive.'})
+        except sqlite3.ProgrammingError as e:
+            # A list or object where a text id belongs is a bad request, not a server fault.
+            if 'binding parameter' in str(e):self.send(400,{'error':'A field in the request has the wrong type.'})
+            else:self.send(500,{'error':'The monitor could not save this change.'})
         except Exception:self.send(500,{'error':'The monitor could not save this change.'})
     def do_DELETE(self):
         try:
