@@ -8,7 +8,7 @@ export type HoldingRow = {
 export type HoldingSortKey = 'symbol' | 'value' | 'day_change' | 'unrealized' | 'weight';
 export type HoldingSort = { key: HoldingSortKey; dir: 'asc' | 'desc' };
 export type HoldingFilter = 'all' | 'priced' | 'unpriced';
-export type PortfolioTotals = { value: number | null; unrealized: number | null; day_change: number | null; priced: number; positions: number; complete: boolean; day_complete: boolean };
+export type PortfolioTotals = { value: number | null; unrealized: number | null; day_change: number | null; priced: number; stale_priced?: number; positions: number; complete: boolean; day_complete: boolean };
 
 const sortValue = (row: HoldingRow, key: HoldingSortKey): number | string | null =>
   key === 'symbol' ? row.symbol : row.metrics?.[key] ?? null;
@@ -39,9 +39,10 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD',
 export const signedMoney = (v: number | null | undefined) => v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${usd.format(Math.abs(v))}`;
 
 /** One line saying how much of the portfolio the totals cover. Empty when there are no holdings. */
-export function coverageLabel(p: Pick<PortfolioTotals, 'priced' | 'positions' | 'complete'>): string {
+export function coverageLabel(p: Pick<PortfolioTotals, 'priced' | 'positions' | 'complete' | 'stale_priced'>): string {
   if (!p.positions) return '';
-  return `${p.priced} of ${p.positions} holding${p.positions === 1 ? '' : 's'} priced${p.complete ? '' : ' · totals leave out unpriced holdings'}`;
+  const stale = p.stale_priced ? ` · ${p.stale_priced} priced from a quote that is no longer current` : '';
+  return `${p.priced} of ${p.positions} holding${p.positions === 1 ? '' : 's'} priced${p.complete ? '' : ' · totals leave out unpriced holdings'}${stale}`;
 }
 
 /** Today's change for the summary strip: the amount, plus a note when it is partial or missing. */

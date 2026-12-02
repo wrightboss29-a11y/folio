@@ -683,7 +683,7 @@ class Store:
                     f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
     def snapshot(self,moment=None):
         instruments=self.instruments();bars_by_symbol=self.bars_for_symbols(i['symbol'] for i in instruments)
-        positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;cost=0;unrealized=0;daily=0;day_count=0
+        positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;stale=0;cost=0;unrealized=0;daily=0;day_count=0
         for i in instruments:
             bars=bars_by_symbol.get(i['symbol'],[]);latest=bars[-1] if bars else None;prev=bars[-2]['close'] if len(bars)>1 else None
             i['daily_quote']=latest
@@ -709,9 +709,9 @@ class Store:
             else:i['indicators']=i['daily_indicators']
             i['position']=positions.get(i['symbol']);i['metrics']=None
             if i['position']:
-                p=i['position'];m=position(p['quantity'],p['avg_cost'],quote['close'] if quote else latest['close'] if latest else None,quote['previous_close'] if quote and quote['previous_close'] else prev);i['metrics']=m
+                p=i['position'];m=position(p['quantity'],p['avg_cost'],quote['close'] if quote else latest['close'] if latest else None,quote['previous_close'] if quote and quote['previous_close'] else (latest['close'] if quote and latest and quote_day>latest['date'] else prev));i['metrics']=m
                 if m['value'] is not None:
-                    total+=m['value'];priced+=1;cost+=p['quantity']*p['avg_cost'];unrealized+=m['unrealized']
+                    total+=m['value'];priced+=1;stale+=1 if quote and quote.get('fresh') is False else 0;cost+=p['quantity']*p['avg_cost'];unrealized+=m['unrealized']
                     if m['day_change'] is not None:daily+=m['day_change'];day_count+=1
         for i in instruments:
             if i['metrics']:i['metrics']['weight']=i['metrics']['value']/total*100 if total and i['metrics']['value'] is not None else None
@@ -725,7 +725,7 @@ class Store:
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
         return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
-                'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
+                'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'stale_priced':stale,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
                 'alerts':alerts,'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id
                     WHERE e.occurs_at IS NOT NULL OR e.id IN

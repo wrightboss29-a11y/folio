@@ -138,7 +138,7 @@ export type Snapshot = {
         unrealized: number | null;
         unrealized_pct: number | null;
         day_change: number | null;
-        priced: number;
+        priced: number; stale_priced?: number;
         positions: number;
         complete: boolean;
         day_complete: boolean;

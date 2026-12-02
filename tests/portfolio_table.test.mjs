@@ -39,3 +39,10 @@ test('labels never guess missing data', () => {
   assert.match(todayLabel({ day_change: 4, day_complete: false, positions: 2 }).note, /Partial/);
   assert.equal(todayLabel({ day_change: 4, day_complete: true, positions: 2 }).value, '+$4.00');
 });
+
+test('coverage label says how many holdings are priced from quotes that are no longer current', () => {
+  const base = { priced: 3, positions: 3, complete: true };
+  assert.ok(!/no longer current/.test(coverageLabel(base)));
+  assert.ok(!/no longer current/.test(coverageLabel({ ...base, stale_priced: 0 })));
+  assert.match(coverageLabel({ ...base, stale_priced: 2 }), /2 priced from a quote that is no longer current/);
+});
