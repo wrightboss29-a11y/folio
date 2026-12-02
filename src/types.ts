@@ -19,7 +19,7 @@ export type Instrument = {
     quote: Bar | null;
     daily_quote?: Bar | null;
     daily_indicators?: Record<string, number | null>;
-    market_quote?: {close:number;previous_close:number|null;open:number|null;high:number|null;low:number|null;volume:number|null;timestamp:string;feed:'iex'|'delayed_sip'|'massive_delayed'|'sip';updated_at:string}|null;
+    market_quote?: {close:number;previous_close:number|null;open:number|null;high:number|null;low:number|null;volume:number|null;timestamp:string;feed:'iex'|'delayed_sip'|'massive_delayed'|'sip';updated_at:string;fresh?:boolean;age_seconds?:number}|null;
     position: {
         quantity: number;
         avg_cost: number;
@@ -116,8 +116,11 @@ export type Source = {
     message: string;
     last_success: string | null;
     last_attempt: string;
+    last_success_age_seconds?: number | null;
+    last_attempt_age_seconds?: number | null;
 };
-export type MarketBenchmarkQuote = {symbol:string;name:string;close:number|null;previous_close:number|null;change_pct:number|null;timestamp:string|null;feed:'iex'|'delayed_sip'|'massive_delayed'|'sip'|null;updated_at:string|null};
+export type MarketBenchmarkQuote = {symbol:string;name:string;close:number|null;previous_close:number|null;change_pct:number|null;timestamp:string|null;feed:'iex'|'delayed_sip'|'massive_delayed'|'sip'|null;updated_at:string|null;fresh?:boolean|null;age_seconds?:number|null};
+export type SectorBenchmarkQuote = MarketBenchmarkQuote;
 export type Snapshot = {
     ai_pause_notice?: string;
     local_ai_runtime?: {managed:boolean;status:string;message:string;checked_at:string|null};
@@ -125,6 +128,7 @@ export type Snapshot = {
     connections?: {market_key_configured:boolean;alpaca_key_configured:boolean;credential_notice?:string};
     market_price_feeds?: string[];
     market_benchmarks?: MarketBenchmarkQuote[];
+    sector_benchmarks?: SectorBenchmarkQuote[];
     workspace_mode: string;
     instruments: Instrument[];
     groups: string[];

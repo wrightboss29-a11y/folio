@@ -40,6 +40,12 @@ export function isFreshMarketSnapshot(timestamp: string, timeZone: string, now =
   return Number.isFinite(age) && age >= 0 && age <= limit * 60_000 && quoteSessionKey(timestamp, timeZone) === quoteSessionKey(new Date(now).toISOString(), timeZone);
 }
 
+/** Prefer the service's own verdict (`fresh`, computed from its clock); fall back to the browser clock when an older service omits it. */
+export function isFreshQuote(quote: { timestamp: string | null; feed?: MarketPriceFeed | null; fresh?: boolean | null }, timeZone: string, now = Date.now()): boolean {
+  if (typeof quote.fresh === 'boolean') return quote.fresh;
+  return !!quote.timestamp && isFreshMarketSnapshot(quote.timestamp, timeZone, now, quote.feed ?? 'iex');
+}
+
 /** Groups intentionally overlap when a company belongs to multiple user lists. */
 export function buildGroupTrendMap(instruments: Instrument[]): GroupTrend[] {
   const byGroup = new Map<string, Instrument[]>();

@@ -13,7 +13,7 @@ import { formatEventDate } from './calendar';
 import { isUpcomingCalendarEvent } from './calendarFilters';
 import { browserNotificationPermission, deliverDesktopAlerts, desktopNotificationsEnabled, desktopNotificationsSupported, enableDesktopNotifications, enablePreviouslyGrantedNotifications } from './desktopNotifications';
 import { marketPriceFeedInfo } from './marketPriceFeed';
-import { isFreshMarketSnapshot, quoteSessionKey } from './marketBreadth';
+import { isFreshQuote, quoteSessionKey } from './marketBreadth';
 import { groupSavedArticles } from './marketStoryUtils';
 import { marketBenchmarkComparisons } from './marketBenchmarkContext';
 import { marketScreenCsv } from './marketScreenExport';
@@ -324,7 +324,7 @@ export default function MarketScreen() {
 
   const latestSession = moverUniverse.latest;
   const ranked = moverUniverse.ranked;
-  const freshMoverCount=ranked.filter(item=>item.market_quote&&item.market_quote.feed===selectedFeed&&isFreshMarketSnapshot(item.market_quote.timestamp,snapshot.settings.timezone,Date.now(),item.market_quote.feed)).length;
+  const freshMoverCount=ranked.filter(item=>item.market_quote&&item.market_quote.feed===selectedFeed&&isFreshQuote(item.market_quote,snapshot.settings.timezone)).length;
   const alerts = snapshot.alerts.filter(item => !item.read_at && (!item.snoozed_until || Date.parse(item.snoozed_until) <= Date.now()));
   async function markAlertRead(id:string) {
     setAlertAction(id);
