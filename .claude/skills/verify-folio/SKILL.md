@@ -1,0 +1,40 @@
+---
+name: verify-folio
+description: Verify a Folio change before calling it done. Runs the Python and frontend test suites, the TypeScript check and a production build, then audits every main screen at 1280px and 380px in dark and light themes (sideways overflow, bright surfaces in dark mode, low-contrast text, page errors) against an isolated service with a temporary data folder. Use after any change to backend/, src/, scripts/ or styles, and before reporting that something works.
+argument-hint: "[--quick | --ui-only] [--widths 1280,380] [--themes dark,light]"
+---
+
+# Verify Folio
+
+Run from the repository root:
+
+```bash
+node .claude/skills/verify-folio/scripts/verify.mjs $ARGUMENTS
+```
+
+- No arguments: everything (about 2 minutes).
+- `--quick`: tests and type check only, for backend-only changes.
+- `--ui-only`: build and UI audit only, for CSS/TSX-only changes after tests already passed.
+
+The script never touches `data/` or a running Folio. It starts the service with
+`--data-dir <temp> --no-network` on ports 18766 (API) and 14173 (UI), serves its own build,
+and stops both when done. If either port is busy, stop whatever holds it and re-run;
+do not point the audit at port 8766 or 4173.
+
+If Playwright is missing locally, either `npm i -D playwright && npx playwright install chromium`
+or run `--quick` and check the UI with the Playwright MCP plugin at both widths.
+
+## Reading the result
+
+The last block is JSON. Report from it, don't paraphrase from memory:
+
+- `steps[].ok` and the test counts in `tail`.
+- `UI audit.problems`: any entry is a failure (overflow, a bright surface in dark mode,
+  a page error). Name the screen and the element.
+- `lowContrastByScreen`: counts per screen. Compare with the previous run rather than
+  treating every hit as a regression; light mode has known low-contrast labels.
+- Screenshots are in the `screenshots` folder. Open the ones for screens you changed and
+  look at them before claiming a visual fix. Send the user the one or two that show it.
+
+Then write the update the way AGENTS.md asks: what changed, what you checked (with the
+numbers), what is still unverified (e.g. "no market-data keys, so charts had no prices").

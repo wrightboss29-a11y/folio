@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-data.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking Folio data protection"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit-check.mjs\"",
+            "timeout": 30,
+            "statusMessage": "Checking line endings and syntax"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(python -m pytest *)",
+      "Bash(node --experimental-strip-types --test *)",
+      "Bash(npx tsc -b)",
+      "Bash(npx vite build *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)"
+    ],
+    "deny": [
+      "Read(./data/**)",
+      "Read(./**/access-key.txt)",
+      "Read(./.env)",
+      "Read(./.env.local)"
+    ]
+  }
+}

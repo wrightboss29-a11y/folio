@@ -29,3 +29,6 @@ claude-desktop/.dist/
 src-tauri/target/
 access-key.txt
 provider-credentials.json
+# Personal Claude Code overrides
+.claude/settings.local.json
+.playwright-mcp/
