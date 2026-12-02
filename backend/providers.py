@@ -24,7 +24,7 @@ from .financials import normalize_companyfacts
 from .insider import parse_form4_xml,format_form4_summary
 from .event_dates import date_only_event_day, is_date_only_event
 from .tracking import TECHMEME_FEED_URL
-from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, price_feed
+from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, REFERENCE_SYMBOLS, SECTOR_BENCHMARKS, price_feed
 
 NEWS_ONLY_FEEDS={
     'https://blog.google/innovation-and-ai/technology/ai/rss/',
@@ -1125,6 +1125,12 @@ class Collector:
             self.store.source(id,label,'paused',f'HTTP {cause.code} from this source. Folio paused the feed to stop repeated requests; re-enable it only after the source allows access.')
             return
         if isinstance(e,urllib.error.HTTPError) and e.code==403:msg='This source denied automated requests (HTTP 403). Folio will retry at the next scheduled check; use the source link for updates in the meantime.'
+        elif isinstance(e,urllib.error.HTTPError) and e.code==429:
+            retry=(e.headers.get('Retry-After') if e.headers else None) or ''
+            hint=f' The source asked for a wait of {int(retry)} seconds.' if retry.isdigit() and 0<int(retry)<=86400 else ''
+            msg='The source is rate-limiting Folio (HTTP 429).'+hint+' Folio will back off and retry on the next source cycle.'
+        elif isinstance(e,urllib.error.HTTPError) and e.code>=500:msg=f'The source had a server error (HTTP {e.code}); this is on its side. Folio will retry on the next source cycle.'
+        elif isinstance(e,urllib.error.HTTPError) and e.code in (401,404):msg=f'The source returned HTTP {e.code} ('+('credentials were not accepted' if e.code==401 else 'address not found')+'); check its settings or link. Folio will keep retrying on the next source cycle.'
         elif isinstance(e,urllib.error.HTTPError):msg=f'HTTP {e.code}; check source access or rate limits.'
         elif isinstance(e,socket.gaierror) or (isinstance(e,urllib.error.URLError) and isinstance(e.reason,socket.gaierror)):msg='DNS lookup failed; check the internet connection or DNS settings. Folio will retry on the next source cycle.'
         elif isinstance(e,urllib.error.URLError) and isinstance(e.reason,TimeoutError):msg='Source request timed out; Folio will retry on the next source cycle.'
@@ -1722,6 +1728,9 @@ class Collector:
         return evidence
     def price_one(self):
         active=[i for i in self.store.instruments() if i['verified'] and i['status']=='watching']
+        tracked={i['symbol'] for i in active}
+        # Sector ETFs for Market Breakdown ride the same paced queue, after the user's own tickers.
+        if active:active+=[{'symbol':symbol} for symbol in SECTOR_BENCHMARKS if symbol not in tracked]
         pending=[]
         for i in active:
             s=self.store.rows('SELECT last_success,last_attempt FROM sources WHERE id=?',('price:'+i['symbol'],))
@@ -1766,7 +1775,7 @@ class Collector:
             if not bars:raise ValueError('No daily data returned')
             old=self.store.rows('SELECT last_success FROM sources WHERE id=?',('price:'+i['symbol'],))
             self.store.put_bars(i['symbol'],bars,source=source_label)
-            if old and old[0]['last_success'] and (today-dt.date.fromisoformat(bars[-1]['date'])).days<=4:self.store.technical_alerts(i['symbol'])
+            if i['symbol'] in tracked and old and old[0]['last_success'] and (today-dt.date.fromisoformat(bars[-1]['date'])).days<=4:self.store.technical_alerts(i['symbol'])
             self.store.source('price:'+i['symbol'],i['symbol']+' prices','ok',f'Daily history updated from {provider}.',True)
             source_id='massive' if provider=='Massive' else 'alpaca-daily'
             label='Massive daily data' if provider=='Massive' else f'{provider} daily history'
@@ -1836,7 +1845,7 @@ class Collector:
         # Use the same market feed and avoid overwriting data already captured by snapshots.
         symbols=[item['symbol'] for item in self.store.instruments()
                  if item['verified'] and item['status']=='watching' and re.fullmatch(r'[A-Z0-9.\-]{1,20}',item['symbol'])]
-        symbols=list(dict.fromkeys([*symbols,*MARKET_BENCHMARKS]))
+        symbols=list(dict.fromkeys([*symbols,*REFERENCE_SYMBOLS]))
         headers={'APCA-API-KEY-ID':self.alpaca_key,'APCA-API-SECRET-KEY':self.alpaca_secret,'Accept':'application/json'}
         count=0
         try:
@@ -1872,7 +1881,7 @@ class Collector:
 
     def persist_live_market_quote(self,symbol,quote,minute,active_symbols):
         saved_company=symbol in active_symbols and self.store.put_live_snapshot(symbol,quote,minute)
-        saved_benchmark=symbol in MARKET_BENCHMARKS and self.store.put_market_benchmark_quote(symbol,quote)
+        saved_benchmark=symbol in REFERENCE_SYMBOLS and self.store.put_market_benchmark_quote(symbol,quote)
         if saved_benchmark and symbol not in active_symbols and minute:
             try:
                 stamp=dt.datetime.fromisoformat(minute['timestamp'].replace('Z','+00:00')).astimezone(UTC)
@@ -1902,7 +1911,7 @@ class Collector:
             self.live_delayed_sip(symbols,label)
             return
         active_symbols=set(symbols)
-        request_symbols=list(dict.fromkeys([*symbols,*MARKET_BENCHMARKS]))
+        request_symbols=list(dict.fromkeys([*symbols,*REFERENCE_SYMBOLS]))
         query=urllib.parse.urlencode({'symbols':','.join(request_symbols),'feed':feed})
         data=get_json('https://data.alpaca.markets/v2/stocks/snapshots?'+query,{'APCA-API-KEY-ID':self.alpaca_key,'APCA-API-SECRET-KEY':self.alpaca_secret,'Accept':'application/json'})
         snapshots=data if isinstance(data,dict) else {}
@@ -1938,7 +1947,7 @@ class Collector:
                     'The SIP sample is delayed by 15 minutes.' if feed=='delayed_sip' else
                     'SIP covers U.S. exchanges in real time, subject to the account subscription.')
         message=(f'{updated} of {len(symbols)} confirmed symbols returned usable Alpaca snapshots from {feed_name}; '
-                 f'{minute_count} latest minute bars were supplied. Market references saved: {benchmark_updated}/{len(MARKET_BENCHMARKS)}. '
+                 f'{minute_count} latest minute bars were supplied. Market references saved: {benchmark_updated}/{len(REFERENCE_SYMBOLS)}. '
                  f'Snapshot timestamps determine freshness; {feed_scope}')
         if not updated:message+=' No usable quotes were returned on this check; this can happen outside trading hours or for unavailable symbols.'
         self.store.source('alpaca',label,status,message,updated>0)
@@ -1946,7 +1955,7 @@ class Collector:
     def live_massive_delayed(self,symbols,label):
         """Read Massive's batched 15-minute delayed full-market snapshot endpoint."""
         active_symbols=set(symbols)
-        request_symbols=list(dict.fromkeys([*symbols,*MARKET_BENCHMARKS]))
+        request_symbols=list(dict.fromkeys([*symbols,*REFERENCE_SYMBOLS]))
         params=urllib.parse.urlencode({'tickers':','.join(request_symbols)})
         data=get_json('https://api.massive.com/v2/snapshot/locale/us/markets/stocks/tickers?'+params,
                       {'Authorization':'Bearer '+self.key,'Accept':'application/json'})
@@ -1981,7 +1990,7 @@ class Collector:
             if benchmark_saved:benchmark_updated+=1
         status='ok' if updated==len(symbols) else 'partial'
         message=(f'{updated} of {len(symbols)} confirmed symbols returned Massive consolidated snapshots; '
-                 f'{minute_count} delayed minute bars were saved. Market references saved: {benchmark_updated}/{len(MARKET_BENCHMARKS)}. '
+                 f'{minute_count} delayed minute bars were saved. Market references saved: {benchmark_updated}/{len(REFERENCE_SYMBOLS)}. '
                  'Massive Starter snapshots are delayed by 15 minutes; provider timestamps determine freshness.')
         if not updated:message+=' No usable minute bars were returned on this check; this can happen outside trading hours or for unavailable symbols.'
         self.store.source('massive-snapshot',label,status,message,updated>0)
@@ -1996,7 +2005,7 @@ class Collector:
         stamp=as_of.isoformat().replace('+00:00','Z')
         window_start=(as_of-dt.timedelta(minutes=5)).isoformat().replace('+00:00','Z')
         active_symbols=set(symbols)
-        request_symbols=list(dict.fromkeys([*symbols,*MARKET_BENCHMARKS]))
+        request_symbols=list(dict.fromkeys([*symbols,*REFERENCE_SYMBOLS]))
         common={'symbols':','.join(request_symbols),'feed':'sip','sort':'asc','limit':10000}
         minute_params=urllib.parse.urlencode({**common,'timeframe':'1Min','start':window_start,'end':stamp,'adjustment':'all'})
         minute_data=get_json('https://data.alpaca.markets/v2/stocks/bars?'+minute_params,headers)
@@ -2043,7 +2052,7 @@ class Collector:
             if benchmark_saved:benchmark_updated+=1
         status='ok' if updated==len(symbols) else 'partial'
         message=(f'{updated} of {len(symbols)} confirmed symbols returned consolidated SIP one-minute bars; '
-                 f'market references saved: {benchmark_updated}/{len(MARKET_BENCHMARKS)}. '
+                 f'market references saved: {benchmark_updated}/{len(REFERENCE_SYMBOLS)}. '
                  'The requested endpoint is kept at least 16 minutes behind current time and refreshed about once per minute. '
                  'Quotes show the bar timestamp; historical SIP prices may be unavailable for unsupported or inactive symbols.')
         if not updated:message+=' No usable bars were returned on this check; this can happen outside trading hours or when no eligible market data is available.'

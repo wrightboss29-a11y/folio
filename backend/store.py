@@ -13,7 +13,7 @@ from .indicators import calculate, calculate_intraday, position, finite
 from .universe import seed_instruments, RESEARCH_TOPICS
 from .company_alerts import COMPANY_ALERT_LABELS, company_alert_topics
 from .source_url_identity import source_url_identity
-from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, price_feed
+from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, REFERENCE_SYMBOLS, SECTOR_BENCHMARKS, price_feed
 
 UTC=dt.timezone.utc
 def now():return dt.datetime.now(UTC).isoformat()
@@ -262,7 +262,7 @@ class Store:
     def live_quotes(self):return {r['symbol']:r for r in self.rows('SELECT * FROM live_quotes')}
     def put_market_benchmark_quote(self,symbol,quote):
         """Persist a market reference separately from tracked companies and alerts."""
-        if symbol not in MARKET_BENCHMARKS:raise ValueError('Unknown market reference')
+        if symbol not in REFERENCE_SYMBOLS:raise ValueError('Unknown market reference')
         stamp=parse_time(quote['timestamp']).astimezone(UTC)
         if stamp>dt.datetime.now(UTC)+dt.timedelta(minutes=3):raise ValueError('Market timestamp is unexpectedly in the future')
         close=finite(quote['close'],'benchmark price',0)
@@ -284,10 +284,10 @@ class Store:
         raw=(current-stamp).total_seconds();age=max(0,raw);zone=ZoneInfo('America/New_York')
         # A reading stamped in the future is not fresh: the clock or the source is wrong.
         return {'age_seconds':int(age),'fresh':raw>=0 and age<=price_feed(feed)['freshness_minutes']*60 and stamp.astimezone(zone).date()==current.astimezone(zone).date()}
-    def market_benchmark_quotes(self,moment=None):
+    def market_benchmark_quotes(self,moment=None,benchmarks=None):
         saved={row['symbol']:row for row in self.rows('SELECT * FROM market_benchmark_quotes')}
         result=[]
-        for symbol,name in MARKET_BENCHMARKS.items():
+        for symbol,name in (MARKET_BENCHMARKS if benchmarks is None else benchmarks).items():
             row=saved.get(symbol)
             close=row['close'] if row else None;previous=row['previous_close'] if row else None
             change=100*(close/previous-1) if close is not None and previous is not None and previous>0 else None
@@ -708,7 +708,7 @@ class Store:
         for alert in alerts:
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
-        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
+        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
                 'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
                 'alerts':alerts,'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id
@@ -731,7 +731,7 @@ class Store:
                 'last_source_attempt':max((r['last_attempt'] for r in sources if r['last_attempt']),default=None),
                 'newest_live_quote':self.rows('SELECT MAX(timestamp) AS t FROM live_quotes')[0]['t'],
                 'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now()}
-    def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False):
+    def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False,kind=None):
         """Newest-first alert history beyond the 500 the dashboard snapshot carries; the cursor is (created_at,id) of the last row seen."""
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
         if (before_created_at is None)!=(before_id is None):raise ValueError('Send both parts of the page cursor')
@@ -740,10 +740,28 @@ class Store:
         if symbol:
             if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Invalid ticker')
             where.append('symbol=?');args.append(symbol)
+        if kind:
+            if not re.fullmatch(r'[a-z][a-z0-9_]{0,40}',kind):raise ValueError('Invalid alert kind')
+            where.append('kind=?');args.append(kind)
         if unread:where.append('read_at IS NULL')
         rows=self.rows('SELECT * FROM alerts'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY created_at DESC,id DESC LIMIT ?',(*args,limit+1))
         more=len(rows)>limit;rows=rows[:limit]
         return {'alerts':rows,'has_more':more,'next':{'before_created_at':rows[-1]['created_at'],'before_id':rows[-1]['id']} if more else None}
+    def events_page(self,limit=50,before_published_at=None,before_id=None,symbol=None,kind=None):
+        """Newest-first undated headlines/filings beyond the 1000 the dashboard snapshot carries; the cursor is (published_at,id) of the last row seen."""
+        if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
+        if (before_published_at is None)!=(before_id is None):raise ValueError('Send both parts of the page cursor')
+        where=['occurs_at IS NULL'];args=[]
+        if before_published_at is not None:where.append('(published_at<? OR (published_at=? AND id<?))');args+=[before_published_at,before_published_at,before_id]
+        if symbol:
+            if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Invalid ticker')
+            where.append('symbol=?');args.append(symbol)
+        if kind:
+            if not re.fullmatch(r'[a-z][a-z0-9_]{0,40}',kind):raise ValueError('Invalid event kind')
+            where.append('kind=?');args.append(kind)
+        rows=self.rows('SELECT * FROM events WHERE '+' AND '.join(where)+' ORDER BY published_at DESC,id DESC LIMIT ?',(*args,limit+1))
+        more=len(rows)>limit;rows=rows[:limit]
+        return {'events':rows,'has_more':more,'next':{'before_published_at':rows[-1]['published_at'],'before_id':rows[-1]['id']} if more else None}
     def register_push_subscription(self, endpoint, subscription):
         """Start a new device at a quiet baseline; preserve existing delivery history."""
         stamp=now()
@@ -796,6 +814,8 @@ class Store:
             try:
                 if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Backup failed the integrity check')
                 counts={t:c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('instruments','positions','events','alerts','bars')}
+                try:migrations=[r[0] for r in c.execute('SELECT version FROM schema_migrations ORDER BY version')]
+                except sqlite3.OperationalError:migrations=[]
             finally:c.close()
         except sqlite3.DatabaseError as e:raise ValueError(f'Not a usable Folio backup: {e}') from None
-        return {'ok':True,'bytes':path.stat().st_size,'rows':counts}
+        return {'ok':True,'bytes':path.stat().st_size,'rows':counts,'migrations':migrations}

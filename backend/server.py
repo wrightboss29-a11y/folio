@@ -157,11 +157,17 @@ class Handler(BaseHTTPRequestHandler):
                 store=self.app.store
                 if path=='/api/alerts':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=6)
-                    if set(query)-{'limit','before_created_at','before_id','symbol','unread'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid alert history query')
+                    if set(query)-{'limit','before_created_at','before_id','symbol','unread','kind'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid alert history query')
                     try:limit=int(query.get('limit',['50'])[0])
                     except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
                     if query.get('unread',['0'])[0] not in ('0','1'):raise ValueError('Invalid unread filter')
-                    return self.send(200,store.alerts_page(limit,query.get('before_created_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('unread',['0'])[0]=='1'))
+                    return self.send(200,store.alerts_page(limit,query.get('before_created_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('unread',['0'])[0]=='1',query.get('kind',[''])[0] or None))
+                if path=='/api/events/history':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=5)
+                    if set(query)-{'limit','before_published_at','before_id','symbol','kind'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid event history query')
+                    try:limit=int(query.get('limit',['50'])[0])
+                    except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
+                    return self.send(200,store.events_page(limit,query.get('before_published_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('kind',[''])[0] or None))
                 if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network})
                 if path=='/api/research/job':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
@@ -278,7 +284,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200,snap)
                 if path.startswith('/api/history/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/history/')).upper()
-                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    from .market_price_feeds import SECTOR_BENCHMARKS
+                    if not store.instrument(symbol) and symbol not in SECTOR_BENCHMARKS:return self.send(404,{'error':'Unknown instrument'})
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid history query')
                     try:limit=int(query['limit'][0]) if 'limit' in query else None
@@ -286,7 +293,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200,{'bars':store.bars(symbol,limit)})
                 if path.startswith('/api/intraday/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/intraday/')).upper()
-                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    from .market_price_feeds import REFERENCE_SYMBOLS
+                    if not store.instrument(symbol) and symbol not in REFERENCE_SYMBOLS:return self.send(404,{'error':'Unknown instrument'})
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid intraday query')
                     try:limit=int(query['limit'][0]) if 'limit' in query else 390
@@ -297,12 +305,12 @@ class Handler(BaseHTTPRequestHandler):
                     from .market_screen_moves import hourly_moves
                     return self.send(200,hourly_moves(store),headers={'Cache-Control':'no-store'})
                 if path=='/api/market-screen/charts':
-                    from .market_price_feeds import MARKET_BENCHMARKS
+                    from .market_price_feeds import REFERENCE_SYMBOLS
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     symbols=list(dict.fromkeys(query.get('symbols',[''])[-1].upper().split(',')))
                     if len(symbols)>25:raise ValueError('Choose at most 25 tickers')
                     active={item['symbol'] for item in store.instruments() if item['verified'] and item['status']=='watching'}
-                    allowed=active|set(MARKET_BENCHMARKS)
+                    allowed=active|set(REFERENCE_SYMBOLS)
                     if any(symbol not in allowed for symbol in symbols):raise ValueError('Unknown or inactive ticker')
                     feed=store.settings().get('alpaca_price_feed','iex')
                     return self.send(200,{'feed':feed,'bars':{symbol:store.intraday_bars(symbol,feed=feed) for symbol in symbols}},headers={'Cache-Control':'no-store'})
@@ -470,12 +478,18 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(description='Folio private stock monitor');p.add_argument('--host',default='127.0.0.1');p.add_argument('--port',type=int,default=8766)
-    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH');p.add_argument('--verify-backup',metavar='PATH')
+    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH');p.add_argument('--check',action='store_true',help='read-only integrity and schema report for the data folder, then exit');p.add_argument('--verify-backup',metavar='PATH')
     args=p.parse_args()
     if args.verify_backup:
         try:report=Store.verify_backup(args.verify_backup)
         except ValueError as e:raise SystemExit(f'Backup check failed: {e}')
         print(f"Backup is readable and passed the integrity check ({report['bytes']} bytes; rows: "+', '.join(f'{k} {v}' for k,v in report['rows'].items())+').');return
+    if args.check:
+        live=Path(args.data_dir)/'folio.sqlite3'
+        if not live.is_file():raise SystemExit(f'No Folio database found in {Path(args.data_dir).resolve()}; nothing to check.')
+        try:report=Store.verify_backup(live)
+        except ValueError as e:raise SystemExit(f'Database check failed: {e}')
+        print(f"Database passed the integrity check ({report['bytes']} bytes; SQLite {sqlite3.sqlite_version}; schema migrations: "+(', '.join(report['migrations']) or 'none')+'). Rows: '+', '.join(f'{k} {v}' for k,v in report['rows'].items())+'.');return
     if args.backup:
         live=Path(args.data_dir)/'folio.sqlite3'
         # Never create an empty database just to back it up: a wrong --data-dir would otherwise report success.
@@ -489,6 +503,10 @@ def main():
     try:
         app=App(args.data_dir,not args.no_network);server.app=app
         server.daemon_threads=True
+        # SIGTERM (launchd, Tauri, systemd) takes the same clean path as Ctrl+C so collectors are told to stop.
+        if hasattr(signal,'SIGTERM') and threading.current_thread() is threading.main_thread():signal.signal(signal.SIGTERM,signal.default_int_handler)
+        migrations=[r['version'] for r in app.store.rows('SELECT version FROM schema_migrations ORDER BY version')]
+        print(f"Database ready: SQLite {sqlite3.sqlite_version}, {len(migrations)} schema migrations applied (latest: {migrations[-1] if migrations else 'none'}).",flush=True)
         print(f'Folio is ready at http://{args.host}:{args.port}',flush=True)
         print(f'Remote device access key: stored in {Path(args.data_dir).resolve()/"access-key.txt"} (keep private).',flush=True)
         try:server.serve_forever()
