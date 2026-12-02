@@ -9,6 +9,7 @@ import './mobile-topbar.css';
 import './theme-polish.css';
 import './print.css';
 import { base, native } from './api';
+import { startPresetSync } from './presetSync';
 const MarketScreen = lazy(() => import('./MarketScreen'));
 // Dark is the default; the choice is remembered. Storage can be blocked (private mode), so never throw.
 const readTheme = () => { try { return localStorage.getItem('folio-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } };
@@ -32,6 +33,8 @@ const startup = macLocal ? invoke('start_mac_monitor')
     .then(() => '', error => String(error || 'Could not start the local Folio monitor.')) : null;
 
 function FolioRoot() {
+    const [restored, setRestored] = useState(false);
+    useEffect(() => startPresetSync(() => setRestored(true)), []);
     const [theme, setTheme] = useState(document.documentElement.dataset.theme);
     const [startupMessage, setStartupMessage] = useState<string | null>(startup ? null : '');
     useEffect(() => { void startup?.then(setStartupMessage); }, []);
@@ -43,7 +46,7 @@ function FolioRoot() {
     }, []);
     if (startupMessage === null) return <main className="loading-screen" role="status">Starting Folio on this Mac…</main>;
     if (isMarketScreen) return <Suspense fallback={<main role="status">Loading market screen…</main>}><MarketScreen/></Suspense>;
-    return <>{startupMessage&&<div className="panel research-pad" role="alert"><strong>Folio could not start its local monitor.</strong> {startupMessage} <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div>}<App/><button type="button" className="folio-theme-switch" onClick={() => {
+    return <>{startupMessage&&<div className="panel research-pad" role="alert"><strong>Folio could not start its local monitor.</strong> {startupMessage} <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div>}<App/>{restored&&<div className="preset-banner" role="status">Preferences restored from your saved copy — reload to apply <button className="button secondary" onClick={()=>location.reload()}>Reload</button></div>}<button type="button" className="folio-theme-switch" onClick={() => {
         const next = theme === 'dark' ? 'light' : 'dark';
         try { localStorage.setItem('folio-theme', next); } catch { /* not remembered, still applied */ }
         applyTheme(next);
