@@ -1,5 +1,27 @@
 # Folio on this Windows PC
 
+## Install the Windows desktop app (installer)
+
+The installer comes from the **Build desktop installers** run on GitHub (Actions, then the
+`folio-windows-latest` artifact, a `.exe`). It is **not code-signed**.
+
+1. Run the `.exe`. Windows SmartScreen says "Windows protected your PC": press **More info**, then **Run anyway**.
+   It installs for your user only and needs no administrator rights. It installs Microsoft WebView2 if missing.
+2. The installed app is only the Folio window. It does not contain the monitor, because a second bundled
+   monitor would start a second, empty database on port 8766. Keep using the existing launcher
+   (`scripts/Open-Folio-Windows.cmd`, or the sign-in shortcut) so the monitor with your saved data is running;
+   it needs Python 3.11 or newer on PATH. If the monitor is not running the app shows connection errors.
+3. Notifications: in Folio open **Settings > Desktop notifications**, press **Turn on desktop notifications**,
+   then **Send test notification**. Notifications show as "Folio" only for the installed app (a copy run from a
+   build folder shows as Windows PowerShell). If nothing appears, open **Settings > System > Notifications**, turn
+   on **Folio**, and check **Focus** (Do Not Disturb, called Focus assist on older Windows). The test says only
+   that the notification was handed to Windows, because Windows does not let an app confirm it was seen.
+4. The tray icon shows the unread alert count in its tooltip. App crashes are logged in
+   `%LOCALAPPDATA%\com.wright.folio\logs`.
+
+Not tested on a real Windows PC in this repository's checks: the installer, SmartScreen steps and toast delivery.
+
+
 # Latest reader update — November 22, 2026
 
 The article reader can now refresh a saved public-page capture even when it did not hit Folio's length limit. It keeps the current copy if a publisher blocks a refresh. The API now reports its loaded article-reader version, and the guarded launcher compares that with the installed version. An older service gets a local update-needed notice; the launcher does not restart an unidentified process. The reader, cache, and health checks passed 51 focused tests; the production TypeScript/Vite build passed. The existing service was not restarted: this session cannot identify its owner safely. See [STATUS.md](STATUS.md) for the verified activation state.
