@@ -1,0 +1,56 @@
+.news-archive-desk { min-width: 0; overflow: clip; }
+.news-archive-head, .news-source-view-header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+}
+.news-archive-head { padding: 18px clamp(14px, 3vw, 26px); }
+.news-archive-head h2, .news-source-view-header h2 { margin: 0 0 5px; }
+.news-archive-head p, .news-source-view-header p { margin: 0; color: #52634f; font-size: 13px; }
+.news-archive-controls { display: grid; gap: 12px; padding: 14px clamp(14px, 3vw, 26px); background: #f6f8f3; border-block: 1px solid #e2e8dd; }
+.news-filter-search { display: flex; align-items: stretch; gap: 10px; }
+.news-filter-search .search-field { flex: 1; min-width: 0; background: #fff; }
+.news-filter-search .button { flex: none; }
+.news-filter-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 155px),1fr)); gap: 8px 12px; }
+.news-filter-grid label { display: grid; gap: 5px; min-width: 0; color: #445b48; font-size: 12px; font-weight: 600; }
+.news-filter-grid select { min-width: 0; width: 100%; min-height: 38px; padding: 5px 8px; background: #fff; color: #203b2d; border: 1px solid #dce6d8; border-radius: 7px; }
+.news-extra-filters { padding-top: 11px; border-top: 1px solid #dce6d8; }
+.news-filter-grid .news-repeats { display: flex; align-items: center; gap: 8px; grid-column: 1/-1; }
+.news-results-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 9px clamp(14px,3vw,26px); border-bottom: 1px solid #e2e8dd; }
+.news-results-bar > div, .news-result-actions, .news-section-links { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 14px; }
+.news-results-bar strong { font-size: 13px; }
+.news-result.news-story { display: grid; gap: 5px; padding: 12px clamp(14px,3vw,26px); }
+.news-result:hover { background: #fbfcf9; }
+.news-result-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.news-result-meta small, .news-archive-message { color: #52634f; font-size: 12px; }
+.news-archive-message { padding-inline: 18px; }
+.news-result h3 { margin: 0; }
+.news-result-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; color: #203b2d; border: 0; padding: 4px 0; font: inherit; }
+.news-result-title svg { flex: none; align-self: center; }
+.news-result-title[aria-expanded="true"] svg { transform: rotate(180deg); }
+.news-result-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.news-result-actions .text-button { min-height: 28px; }
+.news-result-detail { border-left: 2px solid #acc6aa; margin-top: 5px; padding: 7px 0 8px 14px; min-width: 0; }
+.news-source-list { margin: 14px 0; }
+.discovery-status { margin-block: 14px; }
+.discovery-status-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); gap: 10px; }
+.discovery-status-grid article { padding: 12px; border: 1px solid #e2e8dd; border-radius: 8px; }
+.discovery-status-grid p, .discovery-status-grid dl { margin: 6px 0; }
+.discovery-status-grid dt { color: #52634f; font-size: 12px; }
+.discovery-status-grid dd { margin: 2px 0 8px; }
+.news-source-list details { border-bottom: 1px solid #e2e8dd; padding: 9px 0; }
+.news-source-list summary { cursor: pointer; color: #203b2d; font-weight: 600; }
+.news-source-list summary .research-badge { margin-left: 8px; }
+.news-source-list p, .news-source-list small { color: #52634f; margin: 7px 0; }
+.news-section-links { align-self: center; }
+.news-section-links .text-button { min-height: 36px; }
+.treasury-curve { margin-bottom: 14px; padding: 16px 20px; }
+.treasury-curve header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.treasury-curve header h2, .treasury-curve header p { margin: 0; }
+.treasury-curve header p, .treasury-curve dt { color: #52634f; font-size: 12px; }
+.treasury-curve-chart { display: block; width: min(100%, 440px); color: #327953; }
+.treasury-curve dl { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 0; }
+.treasury-curve dd { margin: 3px 0 0; font-weight: 650; }
+@media (max-width: 570px) {
+  .news-filter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .news-filter-grid select, .news-filter-search input { font-size: 16px; }
+  .news-result-title { font-size: 15px; }
+}

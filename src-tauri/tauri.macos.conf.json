@@ -1,0 +1,12 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm build && python3 scripts/package_folio_mac.py --stage-monitor"
+  },
+  "bundle": {
+    "macOS": {
+      "files": {
+        "Resources/folio-monitor": "folio-monitor"
+      }
+    }
+  }
+}

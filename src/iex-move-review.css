@@ -1,0 +1,27 @@
+.iex-move-review{display:grid;gap:12px;margin-top:14px;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--panel-soft,#f7f9fc)}
+.iex-move-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted)}
+.iex-move-heading h4{margin:4px 0 0;color:var(--ink);font-size:15px}
+.iex-move-review p,.iex-move-review small{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.iex-move-price{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 10px}
+.iex-move-price>strong{font-size:20px;font-variant-numeric:tabular-nums}
+.iex-move-price>span{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.iex-move-price>small{grid-column:1/-1}
+.iex-move-benchmarks,.iex-move-sources{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.iex-move-benchmarks>strong,.iex-move-sources>strong{font-size:12px;color:var(--ink)}
+.iex-move-benchmarks>div{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted)}
+.iex-move-benchmarks>div b{color:var(--ink)}
+.iex-move-sources article{display:grid;gap:5px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel,#fff)}
+.iex-move-sources article>div{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:10px}
+.iex-move-sources article>a{display:flex;align-items:center;gap:5px;color:var(--ink);font-size:12px;font-weight:650;text-decoration:none}
+.iex-move-sources article>a:hover{text-decoration:underline}
+.iex-move-caveat{padding-left:10px;border-left:2px solid var(--accent,#5075c5)}
+.iex-move-ai{display:grid;justify-items:start;gap:7px;padding-top:2px}
+.iex-move-ai>[role=alert]{display:grid;gap:5px}
+.iex-move-result{display:grid;gap:8px;width:100%;margin-top:5px;padding-top:10px;border-top:1px solid var(--line)}
+.iex-move-result h5{margin:5px 0 0;font-size:12px}
+.iex-move-result blockquote{margin:0;padding:8px 10px;border-left:2px solid var(--accent,#5075c5);background:var(--panel,#fff);font-size:12px}
+.iex-move-result ul{margin:0;padding-left:18px;color:var(--muted);font-size:12px}
+.iex-move-citations{display:inline-flex;flex-wrap:wrap;gap:5px 10px;margin-left:6px;font-size:11px}
+.iex-move-citations a{color:var(--accent,#315eae);text-decoration:none}
+.iex-move-citations a:hover{text-decoration:underline}
+@media(max-width:560px){.iex-move-review{padding:12px}.iex-move-benchmarks>div{align-items:flex-start;flex-direction:column;gap:2px}}

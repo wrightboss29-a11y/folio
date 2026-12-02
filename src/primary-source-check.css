@@ -1,0 +1,5 @@
+.primary-source-check{margin:8px 0;padding:10px 12px;border:1px solid #e5e9dd;border-left:3px solid #c59c54;border-radius:8px;background:#fbf8ef;color:#756340;font-size:11px;line-height:1.55}
+.primary-source-check.has-match{border-left-color:#62845a;background:#f5f8f2;color:#506348}
+.primary-source-check strong{display:block;margin-bottom:4px;font-size:11px}
+.primary-source-check p{margin:0 0 5px}
+.primary-source-check a{color:#42683e;font-weight:600;text-decoration:underline;text-underline-offset:2px}

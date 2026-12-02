@@ -1,0 +1,9 @@
+.shared-story-links{margin:8px 0 10px;padding:8px 10px;border:1px solid #e8ece3;border-radius:7px;background:#fafbf8}
+.shared-story-links>summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:#52684b;font-size:10px;font-weight:600}
+.shared-story-links>summary svg{flex:0 0 auto}
+.shared-story-links>p{margin:8px 0;color:#7b8575;font-size:9px;line-height:1.5}
+.shared-story-tickers{display:grid;gap:5px}
+.shared-story-tickers button{display:flex;align-items:baseline;gap:8px;padding:6px 7px;border:1px solid #e9eee4;border-radius:5px;background:#fff;color:#53654b;text-align:left}
+.shared-story-tickers button:hover{background:#f1f5ed}
+.shared-story-tickers strong{flex:0 0 auto;font-size:10px;color:#3f5c3d}
+.shared-story-tickers span,.shared-story-links>small{font-size:9px;line-height:1.45;color:#687564}

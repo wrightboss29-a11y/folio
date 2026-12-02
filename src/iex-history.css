@@ -1,0 +1,27 @@
+.iex-history-panel{border:1px solid var(--line);border-radius:9px;background:#fbfcf9;padding:15px 18px;margin:16px 0}
+.iex-history-panel .panel-heading{margin-bottom:7px}
+.iex-history-panel .panel-heading h3{font-size:14px;margin:0;color:#39503a}
+.iex-history-panel .panel-heading p{font-size:10px;margin:5px 0 0;color:#84917c}
+.iex-history-caveat{display:flex;align-items:flex-start;gap:6px;color:#78836f;font-size:10px;line-height:1.6;margin:10px 0}
+.iex-history-caveat svg{flex:none;margin-top:2px}
+.iex-history-toolbar{display:flex;align-items:center;gap:7px;margin:12px 0 9px}
+.iex-history-toolbar button{border:1px solid #dce3d6;background:#fff;border-radius:5px;padding:5px 10px;color:#687862;font:inherit;font-size:10px;cursor:pointer}
+.iex-history-toolbar button.selected{background:#eaf1e5;border-color:#9bb28a;color:#315938}
+.iex-history-toolbar span{margin-left:auto;color:#8a9482;font-size:9px}
+.iex-history-summary{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:10px 0 7px}
+.iex-history-summary strong{font-size:22px;color:#324a38}
+.iex-history-summary span{font-size:10px;color:#85917d}
+.iex-history-summary span.positive{color:#34804c}
+.iex-history-summary span.negative{color:#b0584d}
+.iex-history-plot-wrap{width:100%;overflow:hidden}
+.iex-history-plot-wrap svg{display:block;width:100%;height:190px;overflow:visible}
+.iex-history-gridline{stroke:#e4e9df;stroke-width:1;stroke-dasharray:3 4}
+.iex-history-axis-label{fill:#899482;font-size:10px}
+.iex-history-line{stroke:#32734b;stroke-width:2.5;vector-effect:non-scaling-stroke}
+.iex-history-point{fill:#fff;stroke:#32734b;stroke-width:2;vector-effect:non-scaling-stroke}
+.iex-history-axis-dates{display:flex;justify-content:space-between;gap:8px;color:#8a9482;font-size:9px}
+.iex-history-last-check{border-top:1px solid #e8ece4;padding-top:9px;margin:10px 0 0;color:#7e8976;font-size:9px}
+.iex-history-empty{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 0;margin:0;color:#77816f;font-size:11px;line-height:1.6}
+.iex-history-empty p{margin:0;max-width:540px}
+.iex-history-empty .button{font-size:10px;padding:7px 10px}
+@media(max-width:560px){.iex-history-panel{padding:13px 12px}.iex-history-plot-wrap svg{height:160px}.iex-history-toolbar{gap:5px}.iex-history-toolbar button{padding:5px 8px}.iex-history-summary strong{font-size:20px}}

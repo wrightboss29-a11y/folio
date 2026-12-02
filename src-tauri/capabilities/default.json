@@ -1,0 +1,22 @@
+{
+  "identifier": "default",
+  "description": "Folio's main window; no filesystem, shell, or broker execution access.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-focus",
+    "core:webview:allow-create-webview-window",
+    "notification:default",
+    "autostart:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://**"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+name: Build desktop installers
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundles: app,dmg
+          - os: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:frontend
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          pnpm desktop:build --target universal-apple-darwin --bundles ${{ matrix.bundles }}
+          test -f 'src-tauri/target/universal-apple-darwin/release/bundle/macos/Folio.app/Contents/Resources/folio-monitor/backend/server.py'
+          test -f 'src-tauri/target/universal-apple-darwin/release/bundle/macos/Folio.app/Contents/Resources/folio-monitor/dist/index.html'
+      - if: runner.os == 'Windows'
+        run: pnpm desktop:build --bundles ${{ matrix.bundles }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: folio-${{ matrix.os }}
+          path: |
+            src-tauri/target/release/bundle/
+            src-tauri/target/universal-apple-darwin/release/bundle/
+          if-no-files-found: error

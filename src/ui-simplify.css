@@ -1,0 +1,98 @@
+/* Shared Folio layout: clearer hierarchy, steadier spacing, and easier controls. */
+:root {
+  --line: #e2e8df;
+  --ink: #26372c;
+  --muted: #657367;
+  --green: #355b3d;
+}
+
+.app-shell { background: #f7f8f5; color: var(--ink); }
+.sidebar { padding: 25px 16px 0; }
+.sidebar nav { display: grid; gap: 4px; }
+.sidebar nav > button,
+.sidebar-extra button,
+.settings-nav {
+  min-height: 42px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  color: #536456;
+  font-size: 12px;
+}
+.sidebar nav > button.active,
+.sidebar-extra button.active,
+.settings-nav.active {
+  background: #edf3e9;
+  color: #2f5738;
+  font-weight: 650;
+}
+.sidebar nav > button:hover,
+.sidebar-extra button:hover,
+.settings-nav:hover { background: #f2f5ef; }
+.sidebar-disclosure > summary { min-height: 42px; font-size: 12px; }
+.workspace-label { font-size: 10px; letter-spacing: 1.25px; }
+.main-shell { min-width: 0; }
+main { padding: 29px clamp(18px, 3vw, 40px) 20px; }
+.page-heading { align-items: flex-end; gap: 18px; margin-bottom: 20px; }
+.page-heading h1 {
+  margin: 7px 0 6px;
+  color: #273a2d;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: clamp(23px, 2.1vw, 29px);
+  font-weight: 650;
+  letter-spacing: -.65px;
+  line-height: 1.22;
+}
+.page-heading p { max-width: 780px; color: #637266; font-size: 13px; line-height: 1.55; }
+.eyebrow { color: #6d806d; font-size: 10px; letter-spacing: 1.15px; }
+.panel { border-color: #e1e7df; border-radius: 11px; box-shadow: 0 2px 7px #1c32100a; }
+.panel-heading { padding: 18px 20px 15px; }
+.panel-heading h2 { color: #344b39; font-size: 14px; }
+.panel-heading p { color: #667468; font-size: 12px; line-height: 1.55; }
+.button { min-height: 40px; padding: 10px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+.text-button { min-height: 34px; color: #426342; font-size: 12px; }
+.icon-button { min-width: 36px; min-height: 36px; border-radius: 8px; }
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea { color: #33483a; font-size: 12px; }
+input:not([type="checkbox"]):not([type="radio"]), select { min-height: 39px; }
+input::placeholder, textarea::placeholder { color: #879287; }
+button:focus-visible, a:focus-visible, summary:focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid #a9c39a;
+  outline-offset: 2px;
+}
+.search-field { min-height: 42px; border-radius: 8px; }
+.search-field input { min-height: unset; }
+.select-wrap { border-radius: 8px; }
+.list-controls { gap: 10px; padding-inline: 18px; }
+.table-footer { color: #69766a; font-size: 11px; }
+th { color: #647265; font-size: 11px; }
+td { color: #405344; font-size: 12px; }
+.tag, .research-badge { border-radius: 999px; }
+.events-layout { gap: 16px; }
+.event-card { padding: 16px 19px; }
+.event-card h3 { color: #344b39; font-size: 14px; line-height: 1.45; }
+.event-card p { color: #59695d; font-size: 12px; line-height: 1.65; }
+.settings-tabs { gap: 5px; }
+.settings-tabs button, .settings-tab { min-height: 42px; font-size: 12px; }
+.settings-tab-content { display: grid; gap: 14px; }
+.settings-panel form { gap: 14px; }
+.empty h3 { color: #3c5141; font-size: 16px; }
+.empty p { color: #667468; font-size: 12px; line-height: 1.6; }
+
+@media (max-width: 900px) {
+  main { padding: 23px 20px 18px; }
+  .page-heading { align-items: flex-start; }
+  .panel-heading { padding: 16px; }
+}
+@media (max-width: 620px) {
+  main { padding: 17px 13px 14px; }
+  .page-heading { display: grid; gap: 10px; margin-bottom: 15px; }
+  .page-heading h1 { font-size: 23px; }
+  .page-heading p { font-size: 12px; }
+  .page-heading .heading-actions { justify-self: start; }
+  .panel { border-radius: 9px; }
+  .panel-heading { padding: 14px; }
+  .events-layout { gap: 12px; }
+  .list-controls { padding-inline: 13px; }
+}

@@ -1,0 +1,12 @@
+# Core server, ingestion, indicators, and storage use Python's standard library.
+# Trafilatura provides a second, local extraction strategy for already-fetched public article HTML.
+trafilatura>=2.3.1,<2.4
+
+# Install this optional dependency to enable Web Push delivery.
+pywebpush>=2.0.3,<3
+
+# Windows does not ship the IANA timezone database.
+tzdata>=2025.2; sys_platform == "win32"
+
+# Optional text extraction for uploaded company-report PDFs.
+pypdf>=6.0,<7

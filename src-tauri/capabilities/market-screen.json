@@ -1,0 +1,15 @@
+{
+  "identifier": "market-screen",
+  "description": "The dedicated Market Screen with notification and publisher-link access.",
+  "windows": ["market-screen"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-focus",
+    "core:webview:allow-create-webview-window",
+    "notification:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://**" }]
+    }
+  ]
+}

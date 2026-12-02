@@ -1,0 +1,61 @@
+.earnings-desk{display:grid;gap:18px;margin-top:18px;color:#26342c}
+.earnings-hero{display:flex;align-items:center;gap:16px;padding:22px;border:1px solid #e5eadf;background:linear-gradient(120deg,#f1f5ec,#fff)}
+.earnings-hero>div:nth-child(2){flex:1;min-width:0}
+.earnings-mark{display:grid;place-items:center;width:46px;height:46px;flex:none;border:1px solid rgba(133,172,230,.35);border-radius:14px;color:#9ec5ff;background:rgba(65,112,174,.15)}
+.earnings-hero h2{margin:5px 0 7px;font-size:clamp(1.25rem,2vw,1.7rem);letter-spacing:-.025em}
+.earnings-hero p,.earnings-list header p{margin:0;color:#6f7b6d;line-height:1.6}
+.earnings-switch{display:flex;gap:5px;padding:4px;width:max-content;border:1px solid #e3e8de;border-radius:10px;background:#f4f6f1}
+.earnings-switch button{border:0;border-radius:7px;padding:9px 13px;background:transparent;color:#687464;font:inherit;cursor:pointer}
+.earnings-switch button[aria-selected=true]{background:#fff;color:#36553a;box-shadow:0 1px 3px #28320f1a;font-weight:650}
+.earnings-switch span{margin-left:6px;color:#658057;font-variant-numeric:tabular-nums}
+.earnings-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.earnings-summary article{display:grid;gap:7px;padding:16px}
+.earnings-summary article>span,.earnings-summary small{color:#748071}
+.earnings-summary strong{font-size:1.7rem;font-variant-numeric:tabular-nums;color:#344b38}
+.earnings-list{padding:20px}
+.earnings-list>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.earnings-list header h3{margin:0 0 5px}
+.earnings-list header label{display:flex;align-items:center;gap:8px;color:var(--muted,#9ca8bb);white-space:nowrap}
+.earnings-list select{padding:8px;border:1px solid #dce2d3;border-radius:7px;background:#fff;color:#354c31}
+.earnings-event{padding:17px 0;border-top:1px solid #e7eae2}
+.earnings-event-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.earnings-event-top time{margin-left:auto;color:#788374;font-size:.84rem}
+.earnings-event h4{margin:11px 0 6px;font-size:1.05rem;color:#354b39}
+.earnings-event>p{margin:0 0 8px;color:#687565;line-height:1.55}
+.earnings-source{display:inline-flex;align-items:center;gap:5px;margin:3px 0 8px;color:#55764d;text-decoration:none;font-size:.87rem}
+.earnings-source:hover{text-decoration:underline}
+.earnings-reported-facts{display:grid;gap:6px;margin:10px 0;padding:12px;border:1px solid #dfe8d8;border-radius:9px;background:#f4f7f0;font-size:.86rem}
+.earnings-reported-facts span{color:#6f7b6d}
+.earnings-reported-facts .earnings-comparison-label{font-size:.8rem;color:#748071}
+.earnings-comparison{display:grid;grid-template-columns:minmax(90px,1fr) auto auto;align-items:center;gap:8px}
+.earnings-comparison>span{color:#405c3d;font-variant-numeric:tabular-nums;font-weight:650}
+.earnings-comparison>small{color:#7c8777;font-variant-numeric:tabular-nums}
+.earnings-reported-facts .earnings-comparison-label{font-size:.8rem;color:#748071}
+.earnings-comparison{display:grid;grid-template-columns:minmax(90px,1fr) auto auto;align-items:center;gap:8px}
+.earnings-comparison>span{color:#405c3d;font-variant-numeric:tabular-nums;font-weight:650}
+.earnings-comparison>small{color:#7c8777;font-variant-numeric:tabular-nums}
+.earnings-reported-facts b{color:#354b39}
+.earnings-fact-sources{padding-top:8px;border-top:1px solid #e0e8da}.earnings-fact-sources summary,.earnings-limited summary{cursor:pointer;color:#58734f;font-size:.82rem;font-weight:600}.earnings-fact-sources>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e7ece3}.earnings-fact-sources a{display:inline-flex;align-items:center;gap:4px;flex:none;color:#55764d;text-decoration:none}.earnings-limited{margin:10px 0;padding:12px;border:1px solid #e8dfcd;border-radius:8px;background:#fbf9f3;color:#756b56;font-size:.86rem;line-height:1.5}.earnings-limited p{margin:0 0 8px}.earnings-switch{max-width:100%;overflow-x:auto}.earnings-switch button{white-space:nowrap}
+.earnings-comparison small a{color:#55764d;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:680px){.earnings-comparison{grid-template-columns:1fr auto}.earnings-comparison>small{grid-column:1/-1}}
+.earnings-ai-summary{margin:10px 0 6px;padding:12px;border:1px solid #e2e9db;border-left:3px solid #819d6b;border-radius:0 8px 8px 0;background:#f7f9f4}
+.earnings-ai-summary .eyebrow{color:#70855f;font-size:.72rem;letter-spacing:.06em}
+.earnings-ai-summary>p{margin:7px 0;color:#40523d;line-height:1.6}
+.earnings-ai-summary>small{display:block;margin-top:7px;color:#788374;line-height:1.5}
+.earnings-ai-citations{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px}
+.earnings-ai-citations a{display:inline-flex;align-items:center;gap:5px;color:#55764d;text-decoration:none;font-size:.8rem}
+.earnings-ai-citations a:hover{text-decoration:underline}
+.earnings-ai-review{margin:10px 0;padding:12px;border:1px solid #e4e8df;border-radius:9px;background:#fff}
+.earnings-ai-review summary{display:flex;align-items:center;gap:7px;color:#567348;cursor:pointer;font-size:.88rem}
+.earnings-ai-review blockquote{display:grid;gap:6px;margin:12px 0;padding:10px 12px;border-left:2px solid #91a879;background:#f6f8f2;line-height:1.55;color:#43533e}
+.earnings-ai-review blockquote a{display:inline-flex;align-items:center;gap:5px;color:#55764d;text-decoration:none;font-size:.8rem}
+.earnings-ai-review>p{margin:10px 0;color:#40523d;line-height:1.55}
+.earnings-ai-review>small{display:block;margin-top:9px;color:#788374;line-height:1.5}
+.earnings-job-note{display:block;margin:9px 0;color:#788374;font-size:.84rem;line-height:1.5}
+.earnings-analyze{display:inline-flex;align-items:center;gap:6px;margin-top:5px}
+.earnings-empty{display:grid;justify-items:center;gap:8px;padding:35px 16px;text-align:center;color:#788374}
+.earnings-empty strong{color:#43533e}
+.earnings-empty p{max-width:520px;margin:0;line-height:1.5}
+@media(max-width:680px){.earnings-hero{align-items:flex-start;flex-wrap:wrap}.earnings-hero .button{margin-left:62px}.earnings-summary{grid-template-columns:1fr}.earnings-summary article{grid-template-columns:1fr auto;align-items:center}.earnings-summary small{grid-column:1/-1}.earnings-list{padding:15px}.earnings-list>header{flex-direction:column}.earnings-event-top time{width:100%;margin-left:0}.earnings-switch{width:100%}.earnings-switch button{flex:1;padding-inline:7px;font-size:.9rem}}
+.earnings-search{display:grid;gap:5px;max-width:340px;margin:12px 0;color:#748068;font-size:.78rem}.earnings-search input{width:100%;padding:8px 10px;border:1px solid #dfe7d9;border-radius:7px;background:#fff;color:#40563a;font:inherit}
+.earnings-history-note{color:#7d8879;font-size:.78rem;margin:5px 0 12px}.earnings-more{margin:14px 0}

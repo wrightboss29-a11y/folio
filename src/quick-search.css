@@ -1,0 +1,27 @@
+.quick-search-field{display:flex;align-items:center;gap:10px;border:1px solid #dbe5d5;border-radius:7px;padding:0 12px;color:#6a8065}.quick-search-field input{width:100%;border:0;outline:0;padding:13px 0;background:transparent;font-size:14px}.quick-search-hint{font-size:11px;color:#778673;line-height:1.5}.quick-search-results{max-height:min(50vh,400px);overflow:auto;display:grid;gap:3px}.quick-search-results button{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 12px;text-align:left;border-radius:6px}.quick-search-results button.active,.quick-search-results button:hover,.quick-search-results button:focus-visible{background:#edf3e7;color:#28553a}.quick-search-results button span{min-width:0}.quick-search-results strong,.quick-search-results small{display:block}.quick-search-results strong{font-size:12px}.quick-search-results small{font-size:10px;margin-top:4px;color:#7d897a;overflow:hidden;text-overflow:ellipsis}.quick-search-results p{font-size:12px;color:#788575;padding:10px}.quick-search-button{display:inline-flex;align-items:center;gap:7px;color:#5b7257;font-size:11px;border:1px solid #e0e8dc;border-radius:6px;padding:8px}.quick-search-button kbd{font:inherit;color:#879883}@media(max-width:760px){.quick-search-button kbd{display:none}.quick-search-field input{font-size:16px}}
+.quick-search-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 4px;border-bottom:1px solid #dbe5d5}
+.quick-search-toolbar button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 9px;border:0;border-bottom:2px solid transparent;background:transparent;color:#53634f;font:inherit;font-size:12px;cursor:pointer}
+.quick-search-toolbar button.selected{border-bottom-color:#278255;color:#174d35;font-weight:700}
+.quick-search-toolbar button span{font-size:10px;color:#697867;background:#edf3e7;border-radius:9px;padding:1px 6px}
+.quick-search-toolbar button.quick-search-clear{margin-left:auto;color:#556454;border:1px solid #dbe5d5;border-radius:6px;min-height:28px}
+.quick-search-toolbar button:focus-visible,.quick-search-results button:focus-visible{outline:2px solid #1684c4;outline-offset:2px}
+.quick-search-results button{min-height:50px}
+.quick-search-results button .quick-search-result-copy{flex:1;min-width:0}
+.quick-search-results button .quick-search-result-copy small{white-space:nowrap}
+.quick-search-result-kind{flex:none;padding:3px 7px;border:1px solid #dbe5d5;border-radius:99px;color:#53634f;font-size:10px}
+.quick-search-status:empty{display:none}
+.quick-search-status{min-height:0;margin:4px 0 0;font-size:11px;color:#49604b}
+html[data-theme="dark"] .quick-search-field{background:#111c2b;border-color:#4a6079;color:#c9d7e7}
+html[data-theme="dark"] .quick-search-field input{color:#f1f5fb}
+html[data-theme="dark"] .quick-search-field input::placeholder{color:#9eb0c7}
+html[data-theme="dark"] .quick-search-toolbar{border-color:#34455b}
+html[data-theme="dark"] .quick-search-toolbar button{color:#d1dced}
+html[data-theme="dark"] .quick-search-toolbar button.selected{border-bottom-color:#71d9aa;color:#91e7bb}
+html[data-theme="dark"] .quick-search-toolbar button span{background:#27384f;color:#d7e4f2}
+html[data-theme="dark"] .quick-search-toolbar button.quick-search-clear{border-color:#50647d;color:#d9e5f2}
+html[data-theme="dark"] .quick-search-results button{color:#eaf1fa}
+html[data-theme="dark"] .quick-search-results button.active,html[data-theme="dark"] .quick-search-results button:hover,html[data-theme="dark"] .quick-search-results button:focus-visible{background:#263a53;color:#fff}
+html[data-theme="dark"] .quick-search-results small,html[data-theme="dark"] .quick-search-results p,html[data-theme="dark"] .quick-search-hint{color:#b8c7d9}
+html[data-theme="dark"] .quick-search-result-kind{border-color:#536984;color:#cedbeb}
+html[data-theme="dark"] .quick-search-status{color:#b9d9c9}
+@media(max-width:520px){.quick-search-toolbar{gap:2px}.quick-search-toolbar button{padding-inline:6px;font-size:11px}.quick-search-toolbar button.quick-search-clear{margin-left:0}.quick-search-result-kind{display:none}.quick-search-results button .quick-search-result-copy small{white-space:normal}}

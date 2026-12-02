@@ -1,0 +1,16 @@
+.holding-correlation { padding: 16px 20px; }
+.holding-correlation summary { cursor: pointer; font-weight: 650; }
+.holding-correlation p { color: #536457; font-size: 13px; line-height: 1.5; }
+.holding-correlation fieldset { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; }
+.holding-correlation label { display: inline-flex; align-items: center; gap: 5px; }
+.holding-correlation .correlation-scroll { overflow: auto; }
+.holding-correlation table { min-width: 100%; }
+.holding-correlation caption { text-align: left; padding: 8px 4px; font-weight: 600; }
+.holding-correlation td { white-space: nowrap; }
+.holding-correlation td small { display: block; margin-top: 3px; }
+.correlation-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.correlation-summary span { font-size: 12px; color: var(--muted); }
+.correlation-summary strong { color: var(--ink); font-size: 14px; }
+.correlation-summary .button { margin-left: auto; }
+.holding-correlation td.correlation-positive,.holding-correlation td.correlation-negative { color: var(--ink); }
+.holding-correlation td.correlation-missing { color: var(--muted); }

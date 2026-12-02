@@ -1,0 +1,37 @@
+.pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health {
+  display: block;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health.ok {
+  color: #527448;
+}
+
+.pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health.warning {
+  color: #8b713d;
+}
+
+.pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health.error {
+  color: #a5544a;
+}
+
+.pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health.neutral {
+  color: #77816e;
+}
+
+.pulse-company-coverage-list>button>span:last-child small.pulse-company-source-detail {
+  display: block;
+  max-width: 520px;
+  color: #7d8879;
+  font-size: 8px;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+@media (max-width: 520px) {
+  .pulse-company-coverage-list>button>span:last-child small.pulse-company-source-detail {
+    max-width: 100%;
+  }
+}

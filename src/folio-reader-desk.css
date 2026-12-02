@@ -1,0 +1,54 @@
+.news-archive-desk .news-result-title,
+.news-pulse .pulse-story .pulse-title {
+  color: #1c352b;
+  font-family: Georgia, serif;
+  font-size: clamp(1.25rem, 1.1rem + .48vw, 1.65rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+}
+.news-date-divider {
+  color: #415c51;
+  margin: 18px 0 4px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: .83rem;
+  font-weight: 700;
+}
+.folio-breaking {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  border-inline-start: 4px solid #a44e2e;
+}
+.folio-breaking div { flex: 1 1 250px; }
+.folio-breaking p { margin: 4px 0 0; }
+.article-image { margin-block: 12px; }
+.article-image-pages {
+  margin: 12px 0;
+  max-height: 75vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+.article-image figure { margin: 0; border-bottom: 1px solid var(--line); }
+.article-image figure img { display: block; max-width: 100%; height: auto; }
+.article-image figcaption { padding: 10px; }
+.technical-group-guide { margin-block: 14px; padding: 16px; }
+.technical-group-guide summary, .article-image summary { cursor: pointer; font-weight: 700; }
+.technical-group-guide > details { border-top: 1px solid var(--line); padding: 11px 0; }
+.market-screen-nav { display: flex; gap: 12px; align-items: center; padding: 11px 16px; color: inherit; text-decoration: none; border-radius: 8px; font-size: 13px; }
+.market-screen-nav:hover { background: #e9f0e2; }
+.news-archive-desk { background: #f2f5f9; border: 0; }
+.news-archive-head { padding-block: 22px; }
+.news-archive-head h2 { font: 700 27px/1.2 system-ui, sans-serif; }
+.news-archive-controls { background: white; border: 1px solid #e0e5ec; border-radius: 14px; margin: 0 18px 12px; }
+.news-results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 14px 18px; align-items: start; }
+.news-results .news-date-divider { grid-column: 1/-1; margin: 2px 0; }
+.news-results .news-result.news-story { background: white; border: 1px solid #e0e5ec; border-radius: 14px; padding: 18px; }
+.news-results .news-result:hover { box-shadow: 0 3px 12px #192d4214; }
+.news-results .news-result-title { font: 700 19px/1.35 system-ui,sans-serif; color: #1d2b3b; }
+.news-results .research-empty { grid-column: 1/-1; }
+@media(max-width: 850px) { .news-results { grid-template-columns: 1fr; } }

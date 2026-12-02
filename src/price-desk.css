@@ -1,0 +1,47 @@
+.price-tape {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px clamp(12px, 3vw, 30px);
+  background: var(--panel, #fff);
+  border-bottom: 1px solid var(--line, #dce3e8);
+}
+.price-tape-heading { flex: none; font-size: 13px; }
+.price-tape-heading small, .price-tape-track small, .intraday-context small {
+  display: block;
+  color: var(--muted, #55616d);
+  font-size: 11px;
+}
+.price-tape-track { display: flex; flex: 1; gap: 8px; min-width: 0; overflow-x: auto; }
+.price-tape-track button {
+  flex: none;
+  text-align: left;
+  padding: 4px 8px;
+  background: transparent;
+  border: 1px solid var(--line, #dce3e8);
+  border-radius: 7px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.price-tape-track button > span { display: flex; gap: 8px; align-items: baseline; }
+.price-tape-empty { flex: 1; font-size: 12px; color: var(--muted, #55616d); }
+.price-tape-settings { flex: none; white-space: nowrap; }
+.intraday-context { padding: 12px; border: 1px solid var(--line, #dce3e8); border-radius: 9px; margin-bottom: 12px; }
+.intraday-context-header, .intraday-context-data { display: flex; align-items: center; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+.intraday-context-header strong { display: block; font-size: 20px; }
+.intraday-context-header span, .intraday-context dt { font-size: 12px; color: var(--muted, #55616d); }
+.intraday-context dl { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 0; }
+.intraday-context dd { margin: 2px 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.intraday-context meter { width: 100%; max-width: 110px; }
+.price-sparkline { width: 140px; height: 40px; color: #087d70; }
+.intraday-window-moves { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 12px; }
+.intraday-window-moves > span { color: #52634f; }
+.quote-uptick, .quote-downtick { border-radius: 3px; }
+.quote-uptick { animation: folio-quote-up 800ms ease-out; }
+.quote-downtick { animation: folio-quote-down 800ms ease-out; }
+@keyframes folio-quote-up { from { background: #a9eed8; color: #104b37; } }
+@keyframes folio-quote-down { from { background: #ffd1d7; color: #801b2e; } }
+@media (prefers-reduced-motion: reduce) {
+  .quote-uptick, .quote-downtick { animation: none; }
+}

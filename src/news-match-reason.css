@@ -1,0 +1,4 @@
+.news-match-reason{margin:8px 0 12px;padding:9px 11px;border:1px solid #e5e9dd;border-left:3px solid #8a9a75;border-radius:7px;background:#f8faf5;color:#65715e;font-size:11px;line-height:1.55}
+.news-match-reason summary{color:#50634a;font-weight:600;cursor:pointer}
+.news-match-reason p{margin:6px 0 0;color:#6b7565;font-size:11px;line-height:1.6}
+.news-match-reason[open]{background:#f5f8f1}

@@ -1,0 +1,40 @@
+.source-reader-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr);gap:18px;align-items:start;min-width:0}
+.source-reader-layout>section{min-width:0}
+.source-reader-capture,.source-reader-library{display:grid;gap:14px;align-content:start}
+.source-reader-heading{display:flex;align-items:center;gap:12px}
+.source-reader-heading h2,.source-reader-library-heading h2{margin:3px 0 0;font-size:21px;line-height:1.35}
+.source-reader-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#edf2e7;color:#426443;flex:none}
+.source-reader-capture>p,.source-reader-library-heading p{margin:0;font-size:12px;line-height:1.6;color:#6f796c}
+.source-reader-capture form{gap:12px}
+.source-reader-capture .form-grid{gap:12px}
+.source-reader-capture textarea{min-height:190px;line-height:1.6}
+.source-reader-text-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#7a8676;font-size:10px;line-height:1.5}
+.source-reader-text-meta span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.source-reader-capture .form-note{margin:0}
+.source-reader-library-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.source-reader-library-heading>div{min-width:0}
+.source-reader-count{display:grid;place-items:center;min-width:36px;height:36px;padding:0 9px;border:1px solid #dce6d7;border-radius:10px;background:#f4f7f0;color:#466345;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.source-reader-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.8fr);gap:9px;margin:0;padding:12px;border:1px solid #e8ece4;border-radius:9px;background:#fafbf8}
+.source-reader-filters label{min-width:0}
+.source-reader-filters input,.source-reader-filters select{box-sizing:border-box;width:100%;min-width:0}
+.source-reader-filters>small{grid-column:1/-1;padding:0;color:#7b8677}
+.source-reader-list{display:grid;gap:10px;max-height:780px;overflow:auto;overscroll-behavior:contain;padding-right:3px}
+.source-reader-document{min-width:0;padding:13px;border:1px solid #e5eae1;border-radius:9px;background:#fff}
+.source-reader-document-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.source-reader-document-title{display:grid;gap:5px;min-width:0}
+.source-reader-document-title strong{color:#3d513d;font-size:12px;line-height:1.45}
+.source-reader-document-title small{color:#778273;font-size:10px;line-height:1.45}
+.source-reader-document-title a{display:inline-flex;align-items:center;gap:5px;color:#4b713e;font-size:10px;text-decoration:underline}
+.source-reader-document-row>.text-button{flex:none;min-height:32px;padding:6px 8px;border:1px solid #e3e9df;border-radius:7px;background:#fafbf8;font-size:10px}
+.source-reader-review{padding:9px 0 0;margin-top:9px;border-top:1px solid #edf0e9}
+.source-reader-review summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;color:#53634e;font-size:10px;line-height:1.45}
+.source-reader-review summary::-webkit-details-marker{display:none}
+.source-reader-review summary>span{min-width:0;overflow-wrap:anywhere}
+.source-reader-status{margin:0;padding:9px 11px;border-radius:7px;background:#fbf5e8;color:#775f32!important;font-size:11px!important;line-height:1.5!important}
+.source-reader-empty{display:grid;justify-items:center;gap:7px;padding:30px 15px;border:1px dashed #dfe6dc;border-radius:9px;background:#fafbf8;color:#7b8878;text-align:center}
+.source-reader-empty svg{color:#70886a}
+.source-reader-empty strong{color:#52634e;font-size:12px}
+.source-reader-empty span{max-width:290px;font-size:10px;line-height:1.5}
+.source-reader-footnote{color:#7c8678;font-size:10px;line-height:1.5}
+@media(max-width:1180px){.source-reader-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){.source-reader-layout{gap:12px}.source-reader-capture,.source-reader-library{padding:18px}.source-reader-filters{grid-template-columns:1fr}.source-reader-filters>small{grid-column:auto}.source-reader-document-row{flex-direction:column}.source-reader-document-row>.text-button{align-self:flex-start}.source-reader-list{max-height:none}}

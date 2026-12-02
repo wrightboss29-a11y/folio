@@ -1,0 +1,78 @@
+/* Keep research pages and their nested tabs calm and consistent with the main desk. */
+.research-desk { gap: 16px; }
+.research-banner {
+  align-items: flex-start;
+  padding: 18px 21px;
+  border-color: #e1e7df;
+  border-radius: 11px;
+  background: #f7f9f5;
+}
+.research-banner-icon { width: 40px; height: 40px; border-radius: 10px; }
+.research-banner h2 { margin: 2px 0 4px; color: #314637; font: 620 19px/1.35 system-ui, sans-serif; }
+.research-banner p { color: #647267; font-size: 12px; line-height: 1.55; }
+.research-banner > .research-badge { margin-left: auto; }
+.research-tabs {
+  gap: 4px;
+  border-bottom: 1px solid #dfe6dd;
+  scrollbar-width: thin;
+}
+.research-tabs button {
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-bottom-width: 2px;
+  border-radius: 8px 8px 0 0;
+  color: #5c6d60;
+  font-size: 12px;
+}
+.research-tabs button[aria-selected="true"] {
+  border-color: #e1e7df;
+  border-bottom-color: #355b3d;
+  background: #fff;
+  color: #2f5639;
+  font-weight: 650;
+}
+.research-more-tools { gap: 4px; color: #5d6d60; font-size: 11px; }
+.research-more-tools select { min-height: 40px; border-radius: 8px; color: #405344; font-size: 12px; }
+.research-columns { gap: 16px; }
+.research-columns > div, .research-columns > aside { gap: 14px; }
+.research-pad { padding: 20px; }
+.research-pad h2 { color: #344b39; font-family: system-ui, sans-serif; font-size: 19px; font-weight: 620; }
+.research-pad h3 { color: #3d5442; font-family: system-ui, sans-serif; font-size: 14px; font-weight: 620; }
+.research-pad p { color: #5f6f63; font-size: 12px; line-height: 1.6; }
+.research-empty { padding: 36px 24px; }
+.research-empty h3 { color: #344b39; font-family: system-ui, sans-serif; font-size: 17px; font-weight: 620; }
+.research-empty p { color: #627266; font-size: 12px; line-height: 1.6; }
+.research-coverage details { padding: 11px 16px; }
+.research-coverage summary { min-height: 38px; gap: 10px; color: #405344; font-size: 12px; }
+.news-archive-head { padding: 15px 19px; }
+.news-archive-head h2 { color: #344b39; font: 620 16px/1.4 system-ui, sans-serif; }
+.news-archive-head p { color: #627266; font-size: 12px; line-height: 1.5; }
+.news-archive-controls { gap: 10px; padding: 12px 16px; background: #f8faf7; }
+.news-filter-grid { gap: 8px; }
+.news-filter-grid label { color: #526456; font-size: 11px; }
+.news-filter-grid select { min-height: 39px; border-radius: 8px; color: #33483a; font-size: 12px; }
+.news-results-bar { padding: 10px 17px; }
+.news-results-bar strong { color: #354b3b; font-size: 12px; }
+.news-result.news-story { gap: 7px; padding: 14px 18px; }
+.news-result-title { color: #2e4434; font-size: 14px; font-weight: 620; line-height: 1.5; }
+.news-result-meta small { color: #647267; font-size: 11px; }
+.news-result-detail { border-color: #bacbb1; }
+.news-result-actions .text-button,
+.news-section-links .text-button { min-height: 34px; font-size: 11px; }
+
+.settings-tabs { overflow-x: auto; scrollbar-width: thin; }
+.settings-tabs button, .settings-tab { flex: 0 0 auto; min-height: 42px; padding: 9px 12px; border-radius: 8px; color: #5a6b5e; font-size: 12px; }
+.settings-tabs button[aria-selected="true"], .settings-tab.active { background: #edf3e9; color: #2f5639; font-weight: 650; }
+
+@media (max-width: 650px) {
+  .research-desk { gap: 12px; }
+  .research-banner { padding: 15px; }
+  .research-banner > .research-badge { margin-left: 0; }
+  .research-tabs { gap: 2px; }
+  .research-tabs button { min-height: 39px; padding: 8px 10px; font-size: 11px; }
+  .research-pad { padding: 15px; }
+  .news-archive-head { padding: 14px; }
+  .news-archive-controls { padding: 10px 12px; }
+  .news-result.news-story { padding: 12px 13px; }
+}

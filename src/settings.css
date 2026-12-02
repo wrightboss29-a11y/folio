@@ -1,0 +1,22 @@
+.settings-center{display:grid;grid-template-columns:225px minmax(0,1fr);gap:20px;align-items:start}
+.settings-tabs{display:grid;gap:5px;position:sticky;top:84px}
+.settings-tab{display:flex;align-items:center;gap:11px;width:100%;padding:12px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#819173;text-align:left;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.settings-tab>svg:first-child{flex-shrink:0;color:#9aab87}
+.settings-tab>svg:last-child{margin-left:auto;flex-shrink:0;opacity:.45}
+.settings-tab span{display:grid;gap:4px;min-width:0}
+.settings-tab strong{font-size:11px;font-weight:600;color:#607550}
+.settings-tab small{font-size:9px;line-height:1.45;color:#a0ad91}
+.settings-tab:hover,.settings-tab.active{background:#f5f8f0;border-color:#e7eddf}
+.settings-tab.active{color:#536b42;box-shadow:inset 2px 0 #8ea876}
+.settings-tab.active>svg:first-child{color:#728b59}
+.settings-tab.active>svg:last-child{opacity:.8}
+.settings-tab-content{display:grid;gap:16px;min-width:0}
+.settings-inline-note{padding:0 20px 18px}
+.settings-tab-content>.panel{min-width:0}
+.settings-tab-content .research-pad{padding:22px}
+.settings-tab-content .research-pad>h2{margin-top:0}
+@media(max-width:900px){.settings-center{grid-template-columns:1fr;gap:12px}.settings-tabs{position:static;display:flex;gap:6px;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:thin}.settings-tab{width:auto;min-width:145px;flex-shrink:0;padding:10px}.settings-tab>svg:last-child{display:none}.settings-tab span{gap:3px}.settings-tab small{white-space:normal}}
+@media(max-width:580px){.settings-tabs{margin:0 -2px}.settings-tab{min-width:128px;gap:8px;padding:9px}.settings-tab small{font-size:8px}.settings-tab strong{font-size:10px}.settings-tab-content{gap:13px}.settings-tab-content .research-pad{padding:16px}.settings-tab-content .form-grid{grid-template-columns:1fr}.settings-tab-content .feed-row{align-items:flex-start;flex-direction:column}.settings-tab-content .feed-row-actions{align-self:flex-end}}
+
+.settings-tab-content > [hidden]{display:none!important}
+.settings-shortcuts{display:flex;flex-wrap:wrap;gap:10px;padding:16px 20px}

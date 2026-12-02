@@ -1,0 +1,20 @@
+.news-source-summary {
+  display: grid;
+  gap: 7px;
+  padding: 13px 15px;
+  margin: 13px 0;
+  border-left: 3px solid #8aa77e;
+  border-radius: 0 8px 8px 0;
+  background: #f4f7f0;
+}
+
+.news-source-summary h4,
+.news-source-summary p { margin: 0; }
+
+.news-source-summary > p {
+  color: #394735;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.news-source-summary > .research-muted { font-size: 10px; }

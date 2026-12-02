@@ -1,0 +1,449 @@
+"""Private single-user server. Run: python -m backend.server"""
+import argparse
+import collections
+import datetime as dt
+import hashlib
+import http.cookies
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import secrets
+import signal
+import socket
+import threading
+import time
+import urllib.parse
+from .store import Store, now
+from .providers import Collector, discover_feeds, public_url, resolve_public
+from .push import PushService
+from .research.engine import Research
+from .web_discovery import LocalWebDiscovery
+from .credentials import load as load_credentials,save_market_key,save_alpaca_keys,has_foreign_protected_credentials
+from .featured_events import add_featured_events
+from .tracking import seed_official_feeds,seed_official_research_feeds,seed_official_technical_feeds
+from .local_runtime import LocalRuntime
+from .market_price_feeds import PRICE_FEEDS
+from .publisher_reader import ARTICLE_TEXT_VERSION
+from . import reflexio_bridge
+
+ROOT=Path(__file__).resolve().parents[1]
+class App:
+    def __init__(self,directory,network=True):
+        self.directory=Path(directory).resolve();self.directory.mkdir(parents=True,exist_ok=True)
+        try:self.directory.chmod(0o700)
+        except OSError:pass
+        self.store=Store(self.directory/'folio.sqlite3')
+        if not self.store.rows("SELECT 1 FROM rules WHERE id='macro'"):
+            self.store.save_rule(dict(id='macro',kind='macro',target_type='all',target='',threshold=None,enabled=True))
+        if not self.store.rows("SELECT 1 FROM rules WHERE id='nuclear-sector-milestones'"):
+            self.store.save_rule(dict(id='nuclear-sector-milestones',kind='sector_nuclear',target_type='all',target='',threshold=None,enabled=True))
+        seed_official_feeds(self.store)
+        if network:
+            with self.store.db() as connection:
+                add_featured_events(connection)
+        keyfile=self.directory/'access-key.txt'
+        configured=os.environ.get('STOCK_MONITOR_TOKEN')
+        if configured:self.secret=configured
+        else:
+            if not keyfile.exists():keyfile.write_text(secrets.token_urlsafe(32));keyfile.chmod(0o600)
+            self.secret=keyfile.read_text().strip()
+        self.collector=Collector(self.store)
+        self.credential_notice=''
+        if has_foreign_protected_credentials(self.directory):
+            self.credential_notice='Provider keys protected by Windows cannot be used on this Mac. Enter each key you need again in Settings → Market data.'
+        saved=load_credentials(self.directory)
+        saved_key=saved.get('massive_api_key','')
+        if saved_key:self.collector.key=saved_key
+        self.collector.alpaca_key=saved.get('alpaca_key_id',self.collector.alpaca_key)
+        self.collector.alpaca_secret=saved.get('alpaca_secret_key',self.collector.alpaca_secret)
+        self.push=PushService(self.store,self.directory);self.research=Research(self.store);self.web_discovery=LocalWebDiscovery(self.store)
+        self.collector.web_discovery=self.web_discovery
+        self.local_runtime=LocalRuntime(ROOT,self.directory,self.store,self.research.config,on_ready=self.research.wake.set,managed=False if not network else None)
+        self.research.local_runtime=self.local_runtime
+        seed_official_research_feeds(self.store)
+        seed_official_technical_feeds(self.store)
+        self.store.source('calendar:bls','BLS economic release calendar','setup',
+                          'Waiting for the first check of the official BLS calendar subscription.')
+        self.store.source('calendar:nbis','Nebius event calendar','setup',
+                          'Official Nebius investor-events connector is configured in the updated monitor. Its first check is pending a monitor reload.')
+        self.failures=collections.defaultdict(list);self.auth_lock=threading.Lock()
+        if network:self.collector.start();self.push.start();self.local_runtime.start();self.research.start()
+        else:self.store.source('monitor','Background monitor','paused','Network collectors disabled for this local preview.')
+        self.network=network
+    def close(self):
+        self.collector.stop.set();self.collector.wake.set();self.collector.live_wake.set();self.push.stop.set();self.research.stop.set();self.research.wake.set()
+        self.local_runtime.stop.set();self.local_runtime.wake.set()
+
+class FolioHTTPServer(ThreadingHTTPServer):
+    # Windows permits two listeners on the same address with SO_REUSEADDR.
+    # Exclusive binding keeps one collector and research worker per port.
+    allow_reuse_address=os.name!='nt'
+    def server_bind(self):
+        if os.name=='nt' and hasattr(socket,'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        super().server_bind()
+
+class Handler(BaseHTTPRequestHandler):
+    server_version='Folio/0.3'
+    @property
+    def app(self):return self.server.app
+    def log_message(self,fmt,*args):pass # Avoid putting tokens, source identifiers, or holdings in logs.
+    def origin_allowed(self):
+        origin=self.headers.get('Origin','')
+        if not origin:return True
+        host=self.headers.get('Host','')
+        allowed={f'http://{host}',f'https://{host}','tauri://localhost','http://tauri.localhost','https://tauri.localhost','http://localhost:5173','http://127.0.0.1:5173','http://localhost:4173','http://127.0.0.1:4173'}
+        allowed.update(x.strip() for x in os.environ.get('FOLIO_ALLOWED_ORIGINS','').split(',') if x.strip())
+        return origin in allowed
+    def headers_common(self):
+        self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Frame-Options','DENY')
+        if self.headers.get('Origin') and self.origin_allowed():
+            self.send_header('Access-Control-Allow-Origin',self.headers['Origin']);self.send_header('Access-Control-Allow-Credentials','true');self.send_header('Vary','Origin')
+    def send(self,status,data=None,headers=None):
+        body=json.dumps(data,allow_nan=False).encode() if data is not None else b''
+        try:
+            self.send_response(status);self.headers_common();self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)))
+            for k,v in (headers or {}).items():self.send_header(k,v)
+            self.end_headers();self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
+            # Clients can close a request during navigation or a timeout.
+            # Do not attempt a second response on the same closed connection.
+            self.close_connection=True
+    def do_OPTIONS(self):
+        if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
+        self.send(204,headers={'Access-Control-Allow-Methods':'GET, POST, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'})
+    def authorized(self):
+        token=self.headers.get('Authorization','').removeprefix('Bearer ')
+        if not token:
+            try:
+                c=http.cookies.SimpleCookie(self.headers.get('Cookie',''));token=c['folio_session'].value if 'folio_session' in c else ''
+            except http.cookies.CookieError:return False
+        return self.app.store.valid_session(token) if token else False
+    def body(self):
+        try:size=int(self.headers.get('Content-Length','0'))
+        except ValueError:raise ValueError('Invalid request size')
+        maximum=7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document' else 200_000
+        if size>maximum or size<0:raise ValueError('Request too large')
+        if self.headers.get_content_type()!='application/json':raise ValueError('Send JSON requests')
+        data=json.loads(self.rfile.read(size))
+        if not isinstance(data,dict):raise ValueError('Send a JSON object')
+        return data
+    def do_GET(self):
+        try:
+            path=urllib.parse.urlsplit(self.path).path
+            if path=='/api/health':return self.send(200,{'ok':True,'version':'0.3.0','network':self.app.network,'article_reader_version':ARTICLE_TEXT_VERSION})
+            if path.startswith('/api/'):
+                if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
+                if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
+                store=self.app.store
+                if path=='/api/research/job':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)!={'id'} or len(query['id'])!=1:raise ValueError('Choose one analysis job')
+                    return self.send(200,self.app.research.job(query['id'][0]))
+                if path=='/api/research/event-jobs':return self.send(200,self.app.research.event_jobs())
+                if path=='/api/research/earnings-jobs':return self.send(200,self.app.research.earnings_jobs())
+                if path=='/api/research/document-jobs':return self.send(200,self.app.research.document_jobs())
+                if path=='/api/research/news/related':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                    source_id=query.get('id',[''])[-1];origin=query.get('origin',[''])[-1]
+                    return self.send(200,self.app.research.semantic_news.related(source_id,origin))
+                if path=='/api/research/news/coverage':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'hours'} or any(len(values)!=1 for values in query.values()):
+                        raise ValueError('Invalid coverage window')
+                    try:hours=int(query.get('hours',['168'])[0])
+                    except ValueError:raise ValueError('Invalid coverage window') from None
+                    return self.send(200,self.app.research.news_coverage(hours))
+                if path=='/api/research/news/cross-source':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    return self.send(200,self.app.research.related_news(query.get('id',[''])[-1]))
+                if path=='/api/research/news/history':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=4)
+                    if set(query)-{'id','offset','limit','head'} or any(len(values)!=1 for values in query.values()):
+                        raise ValueError('Invalid revision query')
+                    if 'id' not in query:raise ValueError('Choose a saved news item')
+                    def history_int(name,default):
+                        try:return int(query.get(name,[str(default)])[0])
+                        except ValueError:raise ValueError('Invalid revision page') from None
+                    head=history_int('head',0) if 'head' in query else None
+                    return self.send(200,self.app.research.news_history(query['id'][0],history_int('limit',10),history_int('offset',0),head))
+                if path=='/api/research/topics/history':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=4)
+                    if set(query)-{'id','offset','limit','head'} or any(len(values)!=1 for values in query.values()):
+                        raise ValueError('Invalid topic history query')
+                    if 'id' not in query:raise ValueError('Choose a saved topic-feed item')
+                    def topic_history_int(name,default):
+                        try:return int(query.get(name,[str(default)])[0])
+                        except ValueError:raise ValueError('Invalid topic history page') from None
+                    head=topic_history_int('head',0) if 'head' in query else None
+                    return self.send(200,self.app.research.topic_history(query['id'][0],topic_history_int('limit',10),topic_history_int('offset',0),head))
+                if path=='/api/research/discovery/related':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    lead_id=query.get('id',[''])[-1]
+                    return self.send(200,self.app.research.semantic_news.related_lead(lead_id))
+                if path=='/api/research/web-search':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    return self.send(200,self.app.web_discovery.search(query.get('q',[''])[-1]))
+                if path=='/api/research/discovery/archive-search':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=3)
+                    if 'q' not in query or set(query)-{'q','before_seen','before_id'} or any(len(values)!=1 for values in query.values()):
+                        raise ValueError('Invalid saved-lead search')
+                    return self.send(200,self.app.web_discovery.search_saved(query['q'][0],query.get('before_seen',[None])[0],query.get('before_id',[None])[0]))
+                if path=='/api/research/discovery':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=3)
+                    if set(query)-{'limit','before_seen','before_id'} or any(len(values)!=1 for values in query.values()):
+                        raise ValueError('Invalid discovery page')
+                    if ('before_seen' in query) != ('before_id' in query):
+                        raise ValueError('Invalid discovery page')
+                    try:limit=int(query.get('limit',['100'])[0])
+                    except ValueError:raise ValueError('Invalid discovery page') from None
+                    return self.send(200,self.app.web_discovery.state(
+                        limit=limit,before_seen=query.get('before_seen',[None])[-1],before_id=query.get('before_id',[None])[-1]))
+                if path=='/api/research/news':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=120)
+                    def one(name,default=''):return query.get(name,[default])[-1]
+                    try:limit=int(one('limit','50'));offset=int(one('offset','0'));days=int(one('days','0'))
+                    except ValueError:raise ValueError('Invalid archive page')
+                    raw_snapshot=one('snapshot','')
+                    try:snapshot=int(raw_snapshot) if raw_snapshot else None
+                    except ValueError:raise ValueError('Invalid archive snapshot')
+                    restricted=one('restrict','0')=='1'
+                    if one('restrict','0') not in ('0','1'):raise ValueError('Invalid company filter')
+                    unique=one('unique','0')
+                    if unique not in ('0','1'):raise ValueError('Invalid archive grouping')
+                    return self.send(200,self.app.research.news_archive(one('q'),one('kind','all'),query.get('symbol',[]),restricted,limit,offset,one('reading','all'),one('sort','latest'),snapshot,one('as_of',''),days=days,source_label=one('source'),text_scope=one('text','all'),unique=unique=='1',page_access=one('page_access','all')))
+                if path=='/api/research':return self.send(200,self.app.research.state())
+                if path=='/api/integrations/reflexio':return self.send(200,reflexio_bridge.status())
+                if path.startswith('/api/integrations/reflexio/report/'):
+                    run_id=urllib.parse.unquote(path.removeprefix('/api/integrations/reflexio/report/'))
+                    return self.send(200,reflexio_bridge.report(run_id))
+                if path.startswith('/api/financials/'):
+                    symbol=urllib.parse.unquote(path.removeprefix('/api/financials/')).upper()
+                    instrument=store.instrument(symbol)
+                    if not instrument:return self.send(404,{'error':'Unknown instrument'})
+                    source=store.rows('SELECT status,message,last_success FROM sources WHERE id=?',('sec-facts:'+symbol,))
+                    return self.send(200,{'symbol':symbol,'name':instrument['name'],'cik':instrument['cik'],
+                        'facts':store.financial_facts(symbol),'source':source[0] if source else None})
+                if path.startswith('/api/research/report/'):
+                    return self.send(200,{'markdown':self.app.research.markdown(path.removeprefix('/api/research/report/'))})
+                if path=='/api/market-data/history-audit':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Price history audit does not take query options')
+                    return self.send(200,store.market_data_history_audit(),headers={'Cache-Control':'no-store'})
+                if path=='/api/portfolio/correlation':
+                    args=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                    if set(args)-{'sessions','symbols'} or any(len(values)!=1 for values in args.values()):raise ValueError('Use one correlation window and one ticker list')
+                    sessions_raw=args.get('sessions',['60'])[0]
+                    if not re.fullmatch(r'\d{1,3}',sessions_raw):raise ValueError('Choose 20, 60, 120, or 252 trading sessions')
+                    raw=args.get('symbols',[''])[0].strip();symbols=raw.split(',') if raw else None
+                    return self.send(200,store.portfolio_return_correlation(int(sessions_raw),symbols),headers={'Cache-Control':'no-store'})
+                if path=='/api/state':
+                    snap=store.snapshot();snap['market_price_feeds']=list(PRICE_FEEDS);snap['push']={'available':self.app.push.available,'public_key':self.app.push.public_key};snap['connections']={'market_key_configured':bool(self.app.collector.key),'alpaca_key_configured':bool(self.app.collector.alpaca_key and self.app.collector.alpaca_secret),'credential_notice':self.app.credential_notice}
+                    pause_notice=self.app.directory/'ai-paused-disk-space.txt'
+                    try:snap['ai_pause_notice']=pause_notice.read_text(encoding='utf-8').strip() if pause_notice.is_file() else ''
+                    except OSError:snap['ai_pause_notice']=''
+                    research_config=self.app.research.config()
+                    if not research_config['enabled'] or research_config['node']!='local':snap['ai_pause_notice']=''
+                    snap['local_ai_runtime']=self.app.local_runtime.status()
+                    model_status=self.app.research.model_status
+                    snap['article_ai_ready']=bool(research_config['enabled'] and research_config['model']
+                                              and model_status.get('status')=='ready'
+                                              and research_config['model'] in model_status.get('models',[]))
+                    return self.send(200,snap)
+                if path.startswith('/api/history/'):
+                    symbol=urllib.parse.unquote(path.removeprefix('/api/history/')).upper()
+                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    return self.send(200,{'bars':store.bars(symbol)})
+                if path.startswith('/api/intraday/'):
+                    symbol=urllib.parse.unquote(path.removeprefix('/api/intraday/')).upper()
+                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    return self.send(200,{'bars':store.intraday_bars(symbol,feed=store.settings().get('alpaca_price_feed','iex'))})
+                if path=='/api/market-screen/moves':
+                    from .market_screen_moves import hourly_moves
+                    return self.send(200,hourly_moves(store),headers={'Cache-Control':'no-store'})
+                if path=='/api/market-screen/charts':
+                    from .market_price_feeds import MARKET_BENCHMARKS
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    symbols=list(dict.fromkeys(query.get('symbols',[''])[-1].upper().split(',')))
+                    if len(symbols)>25:raise ValueError('Choose at most 25 tickers')
+                    active={item['symbol'] for item in store.instruments() if item['verified'] and item['status']=='watching'}
+                    allowed=active|set(MARKET_BENCHMARKS)
+                    if any(symbol not in allowed for symbol in symbols):raise ValueError('Unknown or inactive ticker')
+                    feed=store.settings().get('alpaca_price_feed','iex')
+                    return self.send(200,{'feed':feed,'bars':{symbol:store.intraday_bars(symbol,feed=feed) for symbol in symbols}},headers={'Cache-Control':'no-store'})
+                if path=='/api/market-screen/news':
+                    items=self.app.research.recent_market_evidence(limit=200)
+                    return self.send(200,{'market_evidence':items},headers={'Cache-Control':'no-store'})
+                if path=='/api/iex-prices/history':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                    if set(query)-{'symbol','days'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid sampled-price history query')
+                    symbol=query.get('symbol',[''])[0].upper()
+                    try:days=int(query.get('days',['30'])[0])
+                    except ValueError:raise ValueError('Invalid sampled-price history window') from None
+                    instrument=store.instrument(symbol)
+                    if not instrument or not instrument['verified'] or instrument['status']!='watching':return self.send(404,{'error':'Sampled history is available for confirmed active companies'})
+                    samples=store.iex_trade_history(symbol,days)
+                    return self.send(200,{'symbol':symbol,'days':days,'retention_days':35,'sample_interval_seconds':7200,
+                                          'checked_at':samples[-1]['checked_at'] if samples else None,'samples':samples})
+                if path=='/api/export':
+                    snap=store.snapshot();return self.send(200,{k:snap[k] for k in ['instruments','events','rules','alerts','topics']},headers={'Content-Disposition':'attachment; filename="folio-records.json"'})
+                return self.send(404,{'error':'Not found'})
+            self.static(path)
+        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':str(e)[:200]})
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
+        except Exception:self.send(500,{'error':'The monitor could not complete this request.'})
+    def do_POST(self):
+        try:
+            if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
+            path=urllib.parse.urlsplit(self.path).path;data=self.body();store=self.app.store
+            if path in ['/api/login','/api/local-session']:
+                ip=self.client_address[0]
+                with self.app.auth_lock:
+                    attempts=[t for t in self.app.failures[ip] if time.monotonic()-t<300];self.app.failures[ip]=attempts
+                    if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'})
+                host=urllib.parse.urlsplit('http://'+self.headers.get('Host','')).hostname
+                local=path=='/api/local-session' and ip in ['127.0.0.1','::1'] and host in ['localhost','127.0.0.1','::1'] and not self.headers.get('X-Forwarded-For') and not self.headers.get('Forwarded')
+                if not local and not secrets.compare_digest(str(data.get('key','')),self.app.secret):
+                    with self.app.auth_lock:self.app.failures[ip].append(time.monotonic())
+                    return self.send(401,{'error':'The access key is incorrect.'})
+                token=store.session();secure='; Secure' if self.headers.get('X-Forwarded-Proto')=='https' else ''
+                return self.send(200,{'token':token},headers={'Set-Cookie':f'folio_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000{secure}'})
+            if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
+            if path=='/api/logout':
+                token=self.headers.get('Authorization','').removeprefix('Bearer ')
+                if not token:
+                    c=http.cookies.SimpleCookie(self.headers.get('Cookie',''));token=c['folio_session'].value if 'folio_session' in c else ''
+                with store.db() as c:c.execute('DELETE FROM sessions WHERE token_hash=?',(hashlib.sha256(token.encode()).hexdigest(),))
+                return self.send(200,{'ok':True},headers={'Set-Cookie':'folio_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})
+            if path=='/api/research/discovery/review':
+                result=self.app.web_discovery.review_lead(data)
+                if result.get('status')=='useful' and result.get('auto_read_enabled'):
+                    self.app.research.wake.set()
+            elif path.startswith('/api/research/'):
+                result=self.app.research.post(path.removeprefix('/api/research/'),data)
+                if path=='/api/research/feed':self.app.collector.request_refresh()
+            elif path=='/api/instruments':result=store.save_instrument(data)
+            elif path=='/api/connections/market':
+                collector=self.app.collector
+                with collector.live_lock:
+                    save_market_key(self.app.directory,data.get('key'))
+                    collector.key=data['key']
+                    collector.reset_live_prices()
+                result=True
+            elif path=='/api/connections/alpaca':
+                key=data.get('key_id');secret=data.get('secret_key')
+                collector=self.app.collector
+                with collector.live_lock:
+                    save_alpaca_keys(self.app.directory,key,secret)
+                    collector.alpaca_key=key;collector.alpaca_secret=secret
+                    collector.reset_live_prices()
+                result=True
+            elif path=='/api/positions':store.save_position(data);result=True
+            elif path=='/api/settings':
+                collector=self.app.collector
+                with collector.live_lock:
+                    previous_feed=store.settings().get('alpaca_price_feed','iex')
+                    store.update_settings(data)
+                    if store.settings().get('alpaca_price_feed','iex')!=previous_feed:
+                        store.clear_live_quotes()
+                        collector.reset_live_prices()
+                result=True
+            elif path=='/api/rules':result=store.save_rule(data)
+            elif path=='/api/events':result=store.save_event(data)
+            elif path=='/api/alerts/action':
+                action=data.get('action');ids=data.get('ids',[data.get('id')])
+                if not isinstance(ids,list) or len(ids)>500:raise ValueError('Invalid alert selection')
+                for id in ids:store.mark_alert(str(id),action,data.get('hours',1))
+                result=True
+            elif path=='/api/feeds':
+                symbol=str(data.get('symbol','')).upper();i=store.instrument(symbol)
+                if not i or not i['verified']:raise ValueError('Confirm the instrument first')
+                url=resolve_public(data.get('url',''));label=str(data.get('label','')).strip()[:160]
+                if not label:raise ValueError('Provide a source label')
+                id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+                with store.db() as c:
+                    c.execute('INSERT INTO feeds VALUES(?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET label=excluded.label,enabled=excluded.enabled',(id,symbol,url,label,1))
+                    c.execute('UPDATE feed_polling SET failures=0,next_attempt_at=NULL WHERE source_id=?',('feed:'+id,))
+                result=id
+            elif path=='/api/feeds/discover':
+                symbol=str(data.get('symbol','')).upper();instrument=store.instrument(symbol)
+                if not instrument or not instrument['verified'] or instrument['status']!='watching':
+                    raise ValueError('Choose a confirmed active company first')
+                page_url=data.get('page_url','')
+                if not isinstance(page_url,str) or len(page_url)>2048:
+                    raise ValueError('Enter a valid public issuer page URL')
+                page_url=resolve_public(page_url)
+                result={'symbol':symbol,'page_url':page_url,'feeds':discover_feeds(page_url,self.app.research.article_robots_cache)}
+            elif path=='/api/refresh':
+                result=self.app.collector.request_refresh()
+                discovery=getattr(self.app,'web_discovery',None)
+                if result and discovery:discovery.request_background_refresh()
+            elif path=='/api/push/subscribe':
+                if not self.app.push.available:raise ValueError('Install the optional push dependency on the service first')
+                subscription=data.get('subscription',{});endpoint=public_url(subscription.get('endpoint',''))
+                # Subscription delivery is an outbound HTTP request: restrict it to known push providers.
+                host=urllib.parse.urlsplit(endpoint).hostname
+                if not any(host==h or host.endswith('.'+h) for h in ['push.apple.com','fcm.googleapis.com','updates.push.services.mozilla.com','notify.windows.com']):raise ValueError('This browser uses a Web Push provider Folio cannot deliver to. Desktop alerts can still work on this computer; try a supported browser or device for Web Push.')
+                keys=subscription.get('keys',{})
+                if not isinstance(keys.get('p256dh'),str) or not isinstance(keys.get('auth'),str):raise ValueError('Invalid notification subscription')
+                store.register_push_subscription(endpoint,subscription)
+                result=True
+            elif path=='/api/push/test':
+                store.create_alert('test:'+secrets.token_hex(8),None,'FOLIO','system','Your Folio notifications are connected','This is a test notification. Quiet hours still apply.','/');result=True
+            else:return self.send(404,{'error':'Not found'})
+            self.app.collector.wake.set();return self.send(200,{'ok':True,'result':result})
+        except (ValueError,KeyError,TypeError,json.JSONDecodeError) as e:self.send(400,{'error':str(e)[:200]})
+        except Exception:self.send(500,{'error':'The monitor could not save this change.'})
+    def do_DELETE(self):
+        try:
+            if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
+            if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
+            path=urllib.parse.urlsplit(self.path).path
+            routes={'/api/rules/':('rules','id'),'/api/feeds/':('feeds','id'),'/api/events/':('events','id')}
+            for prefix,(table,key) in routes.items():
+                if path.startswith(prefix):
+                    id=urllib.parse.unquote(path.removeprefix(prefix))
+                    with self.app.store.db() as c:
+                        c.execute(f'DELETE FROM {table} WHERE {key}=?',(id,))
+                        if table=='events':c.execute('DELETE FROM alerts WHERE event_id=?',(id,))
+                        if table=='feeds':c.execute('DELETE FROM sources WHERE id=?',('feed:'+id,))
+                    return self.send(200,{'ok':True})
+            return self.send(404,{'error':'Not found'})
+        except Exception:self.send(400,{'error':'Could not remove this record'})
+    def static(self,path):
+        base=ROOT/'dist';candidate=(base/urllib.parse.unquote(path).lstrip('/')).resolve()
+        if not candidate.is_relative_to(base.resolve()):return self.send(404,{'error':'Not found'})
+        if path=='/':candidate=base/'index.html'
+        if not candidate.is_file():
+            if '.' not in Path(path).name:candidate=base/'index.html'
+            else:return self.send(404,{'error':'Not found'})
+        if not candidate.is_file():return self.send(503,{'error':'Build the frontend first; see README.md.'})
+        body=candidate.read_bytes();self.send_response(200);self.headers_common()
+        self.send_header('Content-Type',mimetypes.guess_type(candidate)[0] or 'application/octet-stream');self.send_header('Content-Length',str(len(body)))
+        self.send_header('Cache-Control','no-cache' if candidate.name in ['index.html','sw.js'] else 'public, max-age=3600')
+        self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:8766 http://localhost:8766; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+        self.end_headers();self.wfile.write(body)
+
+def main():
+    p=argparse.ArgumentParser(description='Folio private stock monitor');p.add_argument('--host',default='127.0.0.1');p.add_argument('--port',type=int,default=8766)
+    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH')
+    args=p.parse_args()
+    if args.backup:
+        Store(Path(args.data_dir)/'folio.sqlite3').backup(args.backup);print('Database backup created. Keep it private.');return
+    # Bind first: a duplicate launch must not initialize the shared database,
+    # recover another worker's jobs, or start any background collectors.
+    server=FolioHTTPServer((args.host,args.port),Handler)
+    try:
+        app=App(args.data_dir,not args.no_network);server.app=app
+        server.daemon_threads=True
+        print(f'Folio is ready at http://{args.host}:{args.port}',flush=True)
+        print(f'Remote device access key: stored in {Path(args.data_dir).resolve()/"access-key.txt"} (keep private).',flush=True)
+        try:server.serve_forever()
+        except KeyboardInterrupt:pass
+        finally:app.close()
+    finally:server.server_close()
+
+if __name__=='__main__':main()
