@@ -155,3 +155,39 @@ class MigrateCase(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class HardeningCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dst = mk(self.tmp.name, 'dst')
+
+    def export_with(self, **extra):
+        base = {'format': 'folio-export', 'version': 1, 'instruments': [{'symbol': 'AAPL', 'name': 'Apple', 'groups': [], 'status': 'watching', 'verified': True}],
+                'positions': [], 'rules': [], 'feeds': [], 'settings': {}, 'ui_presets': {}}
+        base.update(extra)
+        return base
+
+    def test_presets_that_steer_requests_or_look_secret_are_refused(self):
+        for key in ('folio-server', 'folio-session', 'folio-api-url', 'folio-auth-state', 'folio-credential-x', 'folio-x\n'):
+            with self.assertRaises(ValueError, msg=key):
+                migrate.check_presets({key: 'https://evil.example'})
+        self.assertEqual(migrate.check_presets({'folio-theme': 'light'}), {'folio-theme': 'light'})
+
+    def test_feeds_to_private_or_plain_http_addresses_are_skipped(self):
+        feeds = [{'symbol': 'AAPL', 'url': u, 'label': 'x', 'enabled': 1} for u in
+                 ('http://169.254.169.254/latest', 'https://127.0.0.1:443/api', 'https://localhost/x', 'https://news.example.com/rss.xml')]
+        result = migrate.apply_export(self.dst, self.export_with(feeds=feeds), dry_run=False)
+        self.assertEqual(result['applied']['feeds'], 1)
+        urls = [r['url'] for r in self.dst.rows('SELECT url FROM feeds')]
+        self.assertEqual(urls, ['https://news.example.com/rss.xml'])
+        self.assertEqual(len([s for s in result['skipped'] if s['section'] == 'feeds']), 3)
+
+    def test_database_path_with_uri_characters_opens_only_that_file(self):
+        folder = Path(self.tmp.name) / 'odd#name?x=1'
+        folder.mkdir()
+        old = Store(folder / 'folio.sqlite3')
+        old.save_instrument({'symbol': 'ZZ', 'name': 'Zed', 'groups': [], 'status': 'watching', 'verified': True})
+        result = migrate.apply_database(self.dst, str(folder / 'folio.sqlite3'), dry_run=True)
+        self.assertGreaterEqual(result['applied']['instruments'], 1)

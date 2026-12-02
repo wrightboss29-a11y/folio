@@ -1,6 +1,7 @@
 import { request } from './api.ts';
 const KEY_RE = /^folio-[A-Za-z0-9:_.-]{1,80}$/;
-const SECRET_RE = /token|key|secret|password/i;
+// Same rule as the service: secrets and anything that decides where requests go (folio-server) are never synced.
+const SECRET_RE = /token|key|secret|password|credential|auth|session|server|url|origin|host/i;
 
 /** Local folio-* settings that may be copied to the server (never secrets, bounded size and count). */
 export function collectPresets(store: { length: number; key(i: number): string | null; getItem(k: string): string | null }): Record<string, string> {

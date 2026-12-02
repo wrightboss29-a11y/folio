@@ -17,14 +17,17 @@ import json
 import re
 import secrets
 import sqlite3
+import urllib.parse
 from pathlib import Path
 
 from . import extras
 from .indicators import finite
+from .providers import public_url
 from .store import DEFAULTS, RULE_KINDS, now
 
 PRESET_KEY = re.compile(r'^folio-[A-Za-z0-9:_.-]{1,80}$')
-PRESET_SECRET = re.compile(r'token|key|secret|password', re.I)
+# Never stored or synced: secrets, and anything that decides where the app sends its requests (folio-server).
+PRESET_SECRET = re.compile(r'token|key|secret|password|credential|auth|session|server|url|origin|host', re.I)
 DB_SUFFIXES = ('.sqlite3', '.db', '.sqlite')
 
 
@@ -34,11 +37,19 @@ class ImportProblems(ValueError):
         self.problems = problems
 
 
+def _public_https(url):
+    try:
+        public_url(url)
+        return True
+    except ValueError:
+        return False
+
+
 def check_presets(presets):
     if not isinstance(presets, dict) or len(presets) > 100:
         raise ValueError('presets must be an object with at most 100 keys')
     for k, v in presets.items():
-        if not isinstance(k, str) or not PRESET_KEY.match(k) or PRESET_SECRET.search(k):
+        if not isinstance(k, str) or not PRESET_KEY.fullmatch(k) or PRESET_SECRET.search(k):
             raise ValueError(f'Invalid preset key: {str(k)[:40]}')
         if not isinstance(v, str) or len(v) > 20000:
             raise ValueError(f'Preset {k} must be text of at most 20000 characters')
@@ -162,8 +173,10 @@ def apply_export(store, export, dry_run=True, overwrite_positions=False):
             skip('feeds', symbol or None, 'feed needs an address under 2000 characters and a label')
         elif url in have_urls:
             skip('feeds', symbol or None, 'feed already present')
-        elif symbol and symbol not in final:
-            skip('feeds', symbol, 'feed ticker not on this monitor')
+        elif not symbol or symbol not in final:
+            skip('feeds', symbol or None, 'feed ticker not on this monitor')
+        elif not _public_https(url):
+            skip('feeds', symbol, 'feed address is not a public HTTPS address')
         else:
             have_urls.add(url)
             feed_writes.append((hashlib.sha256((symbol + url).encode()).hexdigest()[:20], symbol, url, label, int(f.get('enabled', 1) not in (0, False))))
@@ -218,7 +231,8 @@ def read_database(path, live_path):
     if p == Path(live_path).resolve():
         raise ValueError('That is the database this Folio is running on; choose the old copy')
     try:
-        c = sqlite3.connect(f'file:{p.as_posix()}?mode=ro', uri=True, timeout=5)
+        c = sqlite3.connect('file:' + urllib.parse.quote(p.as_posix()) + '?mode=ro', uri=True, timeout=5)
+        c.execute('PRAGMA query_only=ON')
     except sqlite3.Error:
         raise ValueError('That file could not be opened as a database') from None
     c.row_factory = sqlite3.Row
