@@ -799,6 +799,8 @@ class Store:
             try:
                 if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Backup failed the integrity check')
                 counts={t:c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('instruments','positions','events','alerts','bars')}
+                try:migrations=[r[0] for r in c.execute('SELECT version FROM schema_migrations ORDER BY version')]
+                except sqlite3.OperationalError:migrations=[]
             finally:c.close()
         except sqlite3.DatabaseError as e:raise ValueError(f'Not a usable Folio backup: {e}') from None
-        return {'ok':True,'bytes':path.stat().st_size,'rows':counts}
+        return {'ok':True,'bytes':path.stat().st_size,'rows':counts,'migrations':migrations}

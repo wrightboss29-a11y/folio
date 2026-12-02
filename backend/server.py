@@ -472,12 +472,18 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(description='Folio private stock monitor');p.add_argument('--host',default='127.0.0.1');p.add_argument('--port',type=int,default=8766)
-    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH');p.add_argument('--verify-backup',metavar='PATH')
+    p.add_argument('--data-dir',default=str(ROOT/'data'));p.add_argument('--no-network',action='store_true');p.add_argument('--backup',metavar='PATH');p.add_argument('--check',action='store_true',help='read-only integrity and schema report for the data folder, then exit');p.add_argument('--verify-backup',metavar='PATH')
     args=p.parse_args()
     if args.verify_backup:
         try:report=Store.verify_backup(args.verify_backup)
         except ValueError as e:raise SystemExit(f'Backup check failed: {e}')
         print(f"Backup is readable and passed the integrity check ({report['bytes']} bytes; rows: "+', '.join(f'{k} {v}' for k,v in report['rows'].items())+').');return
+    if args.check:
+        live=Path(args.data_dir)/'folio.sqlite3'
+        if not live.is_file():raise SystemExit(f'No Folio database found in {Path(args.data_dir).resolve()}; nothing to check.')
+        try:report=Store.verify_backup(live)
+        except ValueError as e:raise SystemExit(f'Database check failed: {e}')
+        print(f"Database passed the integrity check ({report['bytes']} bytes; SQLite {sqlite3.sqlite_version}; schema migrations: "+(', '.join(report['migrations']) or 'none')+'). Rows: '+', '.join(f'{k} {v}' for k,v in report['rows'].items())+'.');return
     if args.backup:
         live=Path(args.data_dir)/'folio.sqlite3'
         # Never create an empty database just to back it up: a wrong --data-dir would otherwise report success.
@@ -491,6 +497,10 @@ def main():
     try:
         app=App(args.data_dir,not args.no_network);server.app=app
         server.daemon_threads=True
+        # SIGTERM (launchd, Tauri, systemd) takes the same clean path as Ctrl+C so collectors are told to stop.
+        if hasattr(signal,'SIGTERM') and threading.current_thread() is threading.main_thread():signal.signal(signal.SIGTERM,signal.default_int_handler)
+        migrations=[r['version'] for r in app.store.rows('SELECT version FROM schema_migrations ORDER BY version')]
+        print(f"Database ready: SQLite {sqlite3.sqlite_version}, {len(migrations)} schema migrations applied (latest: {migrations[-1] if migrations else 'none'}).",flush=True)
         print(f'Folio is ready at http://{args.host}:{args.port}',flush=True)
         print(f'Remote device access key: stored in {Path(args.data_dir).resolve()/"access-key.txt"} (keep private).',flush=True)
         try:server.serve_forever()
