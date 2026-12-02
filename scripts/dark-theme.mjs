@@ -347,6 +347,7 @@ export default function folioDarkTheme() {
       for (const rule of rules) {
         if (inKeyframes(rule) || /data-theme|data-screen/.test(rule.selector)) continue;
         const ctx = context(rule);
+        if (/@media[^@]*print/.test(ctx)) continue; // paper is always light
         const island = [], normal = [];
         for (const s of splitSelectors(rule.selector)) (isIsland(s, ctx) ? island : normal).push(s);
         const added = [];

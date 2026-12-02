@@ -135,3 +135,11 @@ test('colors the generator cannot map are reported in a build warning', async ()
   assert.match(warnings[0].text, /1 color value\(s\).*line 1 color: lch\(50% 40 30\)/);
   assert.equal((await postcss([folioDarkTheme()]).process('.a { color: #fff; }', { from: '/app/src/test.css' })).warnings().length, 0);
 });
+
+test('print rules get no dark twin', async () => {
+  const root = await generate('@media print { .x { background: #fff; color: #000; } }\n@media screen { .y { color: #000; } }');
+  let inPrint = 0, inScreen = 0;
+  root.walkAtRules('media', a => a.walkRules(r => { if (r.selector.includes('data-theme')) (/print/.test(a.params) ? inPrint++ : inScreen++); }));
+  assert.equal(inPrint, 0);
+  assert.equal(inScreen, 1);
+});
