@@ -199,5 +199,21 @@ class ServerCase(unittest.TestCase):
                 c.execute("DELETE FROM intraday_bars WHERE symbol='NVDA'")
 
 
+    def test_absurd_position_sizes_are_refused_before_they_break_the_state(self):
+        self.app.store.save_instrument({'symbol': 'BIGP', 'name': 'Big position fixture', 'status': 'watching', 'verified': True, 'groups': []})
+        self.app.store.put_bars('BIGP', [{'date': '2026-01-02', 'close': 1e9, 'volume': 1}, {'date': '2026-01-05', 'close': 1e9, 'volume': 1}])
+        try:
+            for payload in ({'quantity': 1e300, 'avg_cost': 1e300}, {'quantity': 1e13, 'avg_cost': 1}, {'quantity': 1, 'avg_cost': 1e10}):
+                status, _, body = self.post('/api/positions', {'symbol': 'BIGP', **payload})
+                self.assertIn('400', status, payload)
+            status, _, _ = self.post('/api/positions', {'symbol': 'BIGP', 'quantity': 1234.5678, 'avg_cost': 99999})
+            self.assertIn('200', status)
+            self.assertIn('200', self.get('/api/state')[0])
+        finally:
+            self.post('/api/positions', {'symbol': 'BIGP', 'quantity': 0, 'avg_cost': 0})
+            with self.app.store.db() as c:
+                c.execute("DELETE FROM bars WHERE symbol='BIGP'")
+
+
 if __name__ == '__main__':
     unittest.main()

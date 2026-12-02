@@ -184,6 +184,8 @@ class Store:
         symbol=str(p.get('symbol','')).upper();i=self.instrument(symbol)
         if not i:raise ValueError('Add the instrument first')
         q=finite(p.get('quantity'),'quantity',0);cost=finite(p.get('avg_cost'),'average cost',0)
+        # Finite but absurd values would overflow portfolio totals to infinity and make the whole state unreadable.
+        if q>1e12 or cost>1e9:raise ValueError('Quantity or average cost is larger than Folio can total safely')
         if q>0 and i['status'] in ['sold','archived','unverified']:raise ValueError('Verify and reactivate this instrument before adding a holding')
         if q>0 and not i['verified']:raise ValueError('Confirm the instrument identity before adding a holding')
         with self.db() as c:
