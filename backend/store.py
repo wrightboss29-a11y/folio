@@ -68,6 +68,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS alerts_event_idx ON alerts(event_id);
             CREATE TABLE IF NOT EXISTS rules(id TEXT PRIMARY KEY,kind TEXT NOT NULL,target_type TEXT NOT NULL,target TEXT NOT NULL,enabled INTEGER NOT NULL,threshold REAL);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS position_archive(id INTEGER PRIMARY KEY AUTOINCREMENT,symbol TEXT NOT NULL,quantity REAL NOT NULL,avg_cost REAL NOT NULL,removed_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,label TEXT,status TEXT,message TEXT,last_success TEXT,last_attempt TEXT);
             CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY,applied_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS feeds(id TEXT PRIMARY KEY,symbol TEXT,url TEXT UNIQUE,label TEXT,enabled INTEGER DEFAULT 1);
@@ -126,7 +127,7 @@ class Store:
     @contextlib.contextmanager
     def db(self):
         with self.lock:
-            c=sqlite3.connect(self.path,timeout=20);c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON')
+            c=sqlite3.connect(self.path,timeout=20);c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');c.execute('PRAGMA synchronous=NORMAL') # safe with WAL and much cheaper per commit than FULL
             c.create_function('folio_source_url_identity',1,source_url_identity,deterministic=True)
             try:
                 if self._url_identity_ready and c.execute('SELECT 1 FROM event_url_identities WHERE needs_normalization=1 LIMIT 1').fetchone():
@@ -190,8 +191,22 @@ class Store:
         if q>0 and i['status'] in ['sold','archived','unverified']:raise ValueError('Verify and reactivate this instrument before adding a holding')
         if q>0 and not i['verified']:raise ValueError('Confirm the instrument identity before adding a holding')
         with self.db() as c:
-            if q==0:c.execute('DELETE FROM positions WHERE symbol=?',(symbol,))
+            if q==0:
+                # Keep the removed row so a mistaken removal can be undone (restore_position); nothing is lost.
+                c.execute('INSERT INTO position_archive(symbol,quantity,avg_cost,removed_at) SELECT symbol,quantity,avg_cost,? FROM positions WHERE symbol=?',(now(),symbol))
+                c.execute('DELETE FROM positions WHERE symbol=?',(symbol,))
             else:c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)',(symbol,q,cost,now()))
+    def removed_positions(self):
+        """Newest removed holding per ticker that has not been restored or replaced by a current holding."""
+        return self.rows('SELECT symbol,quantity,avg_cost,removed_at FROM position_archive WHERE id IN (SELECT MAX(id) FROM position_archive GROUP BY symbol) AND symbol NOT IN (SELECT symbol FROM positions) ORDER BY removed_at DESC')
+    def restore_position(self,symbol):
+        symbol=str(symbol or '').upper()
+        if self.rows('SELECT 1 FROM positions WHERE symbol=?',(symbol,)):raise ValueError('This ticker already has a current holding')
+        row=next((r for r in self.removed_positions() if r['symbol']==symbol),None)
+        if not row:raise ValueError('There is no removed holding to restore for this ticker')
+        self.save_position({'symbol':symbol,'quantity':row['quantity'],'avg_cost':row['avg_cost']}) # same checks as a new holding
+        with self.db() as c:c.execute('DELETE FROM position_archive WHERE symbol=?',(symbol,))
+        return {'symbol':symbol,'quantity':row['quantity'],'avg_cost':row['avg_cost']}
     def bars(self,symbol,limit=None):
         if limit is None:return self.rows('SELECT * FROM bars WHERE symbol=? ORDER BY date',(symbol,))
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=5000:raise ValueError('Choose a bar count from 1 to 5000')

@@ -17,7 +17,7 @@ def push_test_report(settings,available,subscriptions,moment=None):
     return {'queued':True,'delivered':False,'blockers':blockers}
 class PushService:
     def __init__(self,store,directory):
-        self.store=store;self.directory=Path(directory);self.available=False;self.public_key=None;self.private=None;self.stop=threading.Event()
+        self.store=store;self.directory=Path(directory);self.available=False;self.reason='The optional pywebpush package is not installed (pip install -r requirements.txt).';self.public_key=None;self.private=None;self.stop=threading.Event()
         try:
             from pywebpush import webpush
             from cryptography.hazmat.primitives.asymmetric import ec
@@ -27,8 +27,9 @@ class PushService:
                 key=ec.generate_private_key(ec.SECP256R1());path.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()));path.chmod(0o600)
             key=serialization.load_pem_private_key(path.read_bytes(),password=None)
             public=key.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
-            self.public_key=base64.urlsafe_b64encode(public).rstrip(b'=').decode();self.private=str(path);self.webpush=webpush;self.available=True
+            self.public_key=base64.urlsafe_b64encode(public).rstrip(b'=').decode();self.private=str(path);self.webpush=webpush;self.available=True;self.reason=None
         except ImportError:pass
+        except Exception as e:self.reason=f'Web Push could not start ({type(e).__name__}); check the push key file in the data folder.' # a broken key file must not stop the whole service
     def start(self):threading.Thread(target=self.run,daemon=True,name='folio-push').start()
     def run(self):
         while not self.stop.wait(15):
