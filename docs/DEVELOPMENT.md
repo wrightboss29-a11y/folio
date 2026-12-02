@@ -6,7 +6,7 @@ calls, keep line endings). `docs/ARCHITECTURE.md` explains how the pieces fit.
 ## Setup
 
 You need Node.js, pnpm, Python 3.11+ and git. Verified in CI and in this repo's tooling session: Node 22 with
-pnpm 10 (`.github/workflows/checks.yml`); the desktop release workflow uses Node 24 with pnpm 11. Rust is only
+pnpm 10 (`.github/workflows/checks.yml`); the desktop release workflow uses the same versions. Rust is only
 needed for the Tauri shell (`pnpm desktop:dev`, `pnpm desktop:build`).
 
 ```bash
@@ -112,6 +112,22 @@ endings, commit small and often, do not push, report only what you verified. Wor
 The Claude Code hooks (`.claude/settings.json`) block edits to runtime data, databases, `.env*` files and
 credentials (`protect-data.mjs`) and report line-ending flips, Python syntax errors and invalid JSON after an
 edit (`edit-check.mjs`). They are tested by `tests/hooks.test.mjs`.
+
+## Notifications and desktop builds
+
+- Desktop app: `src/desktopNotifications.ts` picks the runtime (Tauri, the Claude app window, or a browser).
+  Tauri's notification plugin always reports "granted" on desktop, so the real switch is the operating system's and
+  cannot be read; the Settings panel (`src/NotificationSetup.tsx`) says so and the test result says "handed to the
+  system" unless a browser `show` event confirmed it. The Rust commands are `send_test_notification`,
+  `desktop_info` and `set_tray_unread` (`src-tauri/src/main.rs`).
+- Claude app window: `claude-desktop/folio-claude.js` exposes `window.__FOLIO_CLAUDE_NOTIFY__`, which runs
+  `osascript` (macOS) or a PowerShell toast (Windows) through the full-access shell. Exit code 0 means the
+  command ran, not that the toast was seen.
+- Installers: `node scripts/desktop-preflight.mjs [--monitor]` checks `dist/`, icons, matching versions and the
+  staged service before the slow Tauri build. The workflow can be started by hand on any branch (Actions, Run
+  workflow). It uses pnpm 10 and Node 22, like `checks.yml` and the lockfile. The macOS app is ad-hoc signed
+  (`signingIdentity "-"`) and not notarized; Windows is unsigned. The Windows installer has no bundled monitor on
+  purpose (see `START-WINDOWS.md`).
 
 ## Releasing
 
