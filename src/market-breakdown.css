@@ -64,3 +64,16 @@ html[data-theme="dark"] .market-breakdown-track { background: linear-gradient(to
 
 .most-active-note { display: block; margin-top: 8px; color: #5b7062; font-size: 10px; line-height: 1.5; }
 .most-active-panel .market-screen-tiles button > span { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* The Market screen has its own navy dark palette (market-screen.css is hand-written), so match it here. */
+html[data-theme="dark"] .market-screen .market-breakdown { background: #151f2e; border-color: #34455b; color: #f3f6fc; }
+html[data-theme="dark"] .market-screen .market-breakdown :is(h3, strong, summary) { color: #f3f6fc; }
+html[data-theme="dark"] .market-screen .market-breakdown :is(p, small, label, .market-breakdown-legend) { color: #c8d6e8; }
+html[data-theme="dark"] .market-screen .market-breakdown .market-breakdown-row { background: #223149; border-color: #465975; }
+html[data-theme="dark"] .market-screen .market-breakdown .market-breakdown-row.missing { background: #192638; }
+html[data-theme="dark"] .market-screen .market-breakdown .market-breakdown-track { background: linear-gradient(to right, transparent calc(50% - 1px), #8ea0b8 calc(50% - 1px), #8ea0b8 calc(50% + 1px), transparent calc(50% + 1px)), #182538; }
+html[data-theme="dark"] .market-screen .market-breakdown :is(select, button.market-breakdown-controls, .market-breakdown-controls button) { background: #223149; border-color: #526782; color: #f3f6fc; }
+html[data-theme="dark"] .market-screen .market-breakdown .market-breakdown-change.gain { color: #74e2a0; }
+html[data-theme="dark"] .market-screen .market-breakdown .market-breakdown-change.loss { color: #ff9b9b; }
+html[data-theme="dark"] .market-screen .market-breakdown .market-breakdown-empty { background: #192638; border-color: #465975; }
+html[data-theme="dark"] .market-screen .market-breakdown .market-breakdown-name small { color: #c8d6e8; }
