@@ -747,6 +747,21 @@ class Store:
         rows=self.rows('SELECT * FROM alerts'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY created_at DESC,id DESC LIMIT ?',(*args,limit+1))
         more=len(rows)>limit;rows=rows[:limit]
         return {'alerts':rows,'has_more':more,'next':{'before_created_at':rows[-1]['created_at'],'before_id':rows[-1]['id']} if more else None}
+    def events_page(self,limit=50,before_published_at=None,before_id=None,symbol=None,kind=None):
+        """Newest-first undated headlines/filings beyond the 1000 the dashboard snapshot carries; the cursor is (published_at,id) of the last row seen."""
+        if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
+        if (before_published_at is None)!=(before_id is None):raise ValueError('Send both parts of the page cursor')
+        where=['occurs_at IS NULL'];args=[]
+        if before_published_at is not None:where.append('(published_at<? OR (published_at=? AND id<?))');args+=[before_published_at,before_published_at,before_id]
+        if symbol:
+            if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Invalid ticker')
+            where.append('symbol=?');args.append(symbol)
+        if kind:
+            if not re.fullmatch(r'[a-z][a-z0-9_]{0,40}',kind):raise ValueError('Invalid event kind')
+            where.append('kind=?');args.append(kind)
+        rows=self.rows('SELECT * FROM events WHERE '+' AND '.join(where)+' ORDER BY published_at DESC,id DESC LIMIT ?',(*args,limit+1))
+        more=len(rows)>limit;rows=rows[:limit]
+        return {'events':rows,'has_more':more,'next':{'before_published_at':rows[-1]['published_at'],'before_id':rows[-1]['id']} if more else None}
     def register_push_subscription(self, endpoint, subscription):
         """Start a new device at a quiet baseline; preserve existing delivery history."""
         stamp=now()

@@ -1125,6 +1125,12 @@ class Collector:
             self.store.source(id,label,'paused',f'HTTP {cause.code} from this source. Folio paused the feed to stop repeated requests; re-enable it only after the source allows access.')
             return
         if isinstance(e,urllib.error.HTTPError) and e.code==403:msg='This source denied automated requests (HTTP 403). Folio will retry at the next scheduled check; use the source link for updates in the meantime.'
+        elif isinstance(e,urllib.error.HTTPError) and e.code==429:
+            retry=(e.headers.get('Retry-After') if e.headers else None) or ''
+            hint=f' The source asked for a wait of {int(retry)} seconds.' if retry.isdigit() and 0<int(retry)<=86400 else ''
+            msg='The source is rate-limiting Folio (HTTP 429).'+hint+' Folio will back off and retry on the next source cycle.'
+        elif isinstance(e,urllib.error.HTTPError) and e.code>=500:msg=f'The source had a server error (HTTP {e.code}); this is on its side. Folio will retry on the next source cycle.'
+        elif isinstance(e,urllib.error.HTTPError) and e.code in (401,404):msg=f'The source returned HTTP {e.code} ('+('credentials were not accepted' if e.code==401 else 'address not found')+'); check its settings or link. Folio will keep retrying on the next source cycle.'
         elif isinstance(e,urllib.error.HTTPError):msg=f'HTTP {e.code}; check source access or rate limits.'
         elif isinstance(e,socket.gaierror) or (isinstance(e,urllib.error.URLError) and isinstance(e.reason,socket.gaierror)):msg='DNS lookup failed; check the internet connection or DNS settings. Folio will retry on the next source cycle.'
         elif isinstance(e,urllib.error.URLError) and isinstance(e.reason,TimeoutError):msg='Source request timed out; Folio will retry on the next source cycle.'

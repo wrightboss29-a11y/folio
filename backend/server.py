@@ -162,6 +162,12 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
                     if query.get('unread',['0'])[0] not in ('0','1'):raise ValueError('Invalid unread filter')
                     return self.send(200,store.alerts_page(limit,query.get('before_created_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('unread',['0'])[0]=='1',query.get('kind',[''])[0] or None))
+                if path=='/api/events/history':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=5)
+                    if set(query)-{'limit','before_published_at','before_id','symbol','kind'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid event history query')
+                    try:limit=int(query.get('limit',['50'])[0])
+                    except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
+                    return self.send(200,store.events_page(limit,query.get('before_published_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('kind',[''])[0] or None))
                 if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network})
                 if path=='/api/research/job':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
