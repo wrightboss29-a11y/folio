@@ -87,7 +87,10 @@ function pageAudit(theme) {
   const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   const parse = s => { const m = String(s).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { rgb: p.slice(0, 3), a: p[3] == null ? 1 : p[3] }; };
   const pageBg = parse(getComputedStyle(document.documentElement).backgroundColor);
-  const effBg = el => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } }
+  // An opaque gradient (e.g. the dark welcome banner) counts as its average stop color.
+  const grad = s => { if (!/gradient\(/.test(s)) return null; const cs = [...String(s).matchAll(/rgba?\([^)]+\)/g)].map(m => parse(m[0]));
+    return cs.length && cs.every(c => c.a >= 1) ? { rgb: [0, 1, 2].map(i => cs.reduce((t, c) => t + c.rgb[i], 0) / cs.length), a: 1 } : null; };
+  const effBg = el => { const stack = []; for (let e = el; e; e = e.parentElement) { const g = grad(getComputedStyle(e).backgroundImage); if (g) { stack.push(g); break; } const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } }
     let rgb = pageBg && pageBg.a ? pageBg.rgb : (theme === 'dark' ? [15, 20, 17] : [255, 255, 255]); for (const c of stack.reverse()) rgb = rgb.map((v, i) => v * (1 - c.a) + c.rgb[i] * c.a); return rgb; };
   const desc = e => (e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '')).slice(0, 70);
   const bright = new Set(), low = new Set(), wide = new Set();

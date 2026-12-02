@@ -1,3 +1,11 @@
+# December 2, 2026 — readable muted text in light mode
+
+Light-mode secondary text (labels, table headers, footers, timestamps, group chips, calendar days, `--muted`) is darker so it meets WCAG AA: 4.5:1 for normal text, on panels down to the tinted `#f3f5ee`. Each failing text color was darkened only as far as the threshold, with the same hue, so muted text is still clearly lighter than primary ink. Colors that already passed, placeholders, disabled states and text on the dark welcome banner were not changed. A few chips on tinted backgrounds (avatar, ticker logos, quiet-hours card, calendar view switch) were tuned against their own background. Dark mode follows automatically through `scripts/dark-theme.mjs`; `src/dark-mode.css` gains overrides for calendar day numbers and the welcome banner's date and back card, which the generator either left without a dark color or dimmed.
+
+The verify-folio audit now treats an opaque gradient background as its average color, so text on the welcome banner is measured against the banner instead of the page.
+
+Checked with `/verify-folio`: low-contrast text went from 47/37/30/23/18/18/18/14/4 (overview, analysis, watchlists, events, alerts, settings, portfolio, news, market screen) to 0 on every screen, at 1280px and 380px, in light and dark. No overflow or bright-surface problems. 423 Python tests passed (8 skipped), 100/100 frontend tests passed, type check and build passed. Not verified: screens that need live prices or AI results, since the audit runs with no market data.
+
 # November 22, 2026 — show article text availability in News
 
 News Pulse now reports whether an item has publisher-provided feed text, a recently saved public-page capture, a blocked/unavailable page, an expired capture, or no access check. **More filters → Article text** lets you find stories by those states. Company-feed text and market-feed text both open in the existing expandable reader; its labels distinguish publisher feed excerpts from publicly readable page captures and link back to the original source.

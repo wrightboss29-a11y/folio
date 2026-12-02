@@ -16,7 +16,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 9px;
-  color: #758174;
+  color: #667165;
   font-size: 10px;
   font-weight: 650;
   letter-spacing: .09em;
@@ -24,7 +24,7 @@
 }
 
 .price-action-symbol span {
-  color: #9aa296;
+  color: #697165;
   font-size: 10px;
   font-weight: 450;
   letter-spacing: 0;
@@ -49,7 +49,7 @@
 
 .price-action-value > span,
 .price-action-value > small {
-  color: #818b80;
+  color: #687167;
   font-size: 10px;
 }
 
@@ -60,7 +60,7 @@
 
 .price-action-value .positive small,
 .price-action-value .negative small {
-  color: #899287;
+  color: #687167;
   font-size: 9px;
   font-weight: 450;
 }
@@ -70,7 +70,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 5px 12px;
-  color: #8a9389;
+  color: #687168;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
 }
@@ -109,7 +109,7 @@
   gap: 4px;
   padding: 4px 8px;
   border-radius: 5px;
-  color: #758073;
+  color: #677165;
   font-size: 9px;
   font-weight: 550;
   white-space: nowrap;
@@ -126,12 +126,12 @@
 }
 
 .price-action-overlays button.active.sma20 { color: #36795d; background: #edf5ef; }
-.price-action-overlays button.active.sma50 { color: #9a7430; background: #f8f2e5; }
+.price-action-overlays button.active.sma50 { color: #8e6822; background: #f8f2e5; }
 .price-action-overlays button.active.sma200 { color: #6d64a1; background: #f1eff9; }
 
 .price-action-volume {
   border: 1px solid transparent;
-  color: #879084;
+  color: #687166;
 }
 
 .price-action-volume.active {
@@ -174,13 +174,13 @@
   min-height: 220px;
   align-content: center;
   padding: 28px 18px;
-  color: #7a8878;
+  color: #657263;
   text-align: center;
 }
 
 .price-action-empty > svg { color: #71896d; }
 .price-action-empty strong { color: #415443; font-size: 12px; font-weight: 620; }
-.price-action-empty p { max-width: 460px; margin: 0; color: #7c877c; font-size: 10px; line-height: 1.65; }
+.price-action-empty p { max-width: 460px; margin: 0; color: #677167; font-size: 10px; line-height: 1.65; }
 .price-action-empty .button { min-height: 32px; margin-top: 4px; font-size: 10px; }
 
 .price-action-source-context {
@@ -219,7 +219,7 @@
 .price-action-source-context > small {
   display: block;
   margin: 0 11px 9px;
-  color: #7c877c;
+  color: #677167;
   font-size: 9px;
   line-height: 1.55;
 }
@@ -246,7 +246,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  color: #818b80;
+  color: #687167;
   font-size: 8px;
 }
 
@@ -264,8 +264,8 @@
 
 .price-action-source-list article > a:hover { color: #245c38; text-decoration: underline; }
 .price-action-source-list article > a svg { flex: 0 0 auto; margin-top: 1px; }
-.price-action-source-list article > small { color: #8a9389; font-size: 8px; }
-.price-action-source-list > small { grid-column: 1 / -1; color: #899287; font-size: 8px; }
+.price-action-source-list article > small { color: #687168; font-size: 8px; }
+.price-action-source-list > small { grid-column: 1 / -1; color: #687167; font-size: 8px; }
 
 .price-action-footer {
   display: flex;
@@ -277,13 +277,13 @@
   border-top: 1px solid #edf0e9;
 }
 
-.price-action-footer > small { color: #899287; font-size: 9px; line-height: 1.5; }
+.price-action-footer > small { color: #687167; font-size: 9px; line-height: 1.5; }
 .price-action-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; }
-.price-action-legend span { display: inline-flex; align-items: center; gap: 5px; color: #727e71; font-size: 9px; font-variant-numeric: tabular-nums; }
+.price-action-legend span { display: inline-flex; align-items: center; gap: 5px; color: #667165; font-size: 9px; font-variant-numeric: tabular-nums; }
 .price-action-legend i { width: 12px; height: 2px; border-radius: 2px; background: currentColor; }
-.price-action-legend .sma20 { color: #4b9271; }
-.price-action-legend .sma50 { color: #b88734; }
-.price-action-legend .sma200 { color: #8178b5; }
+.price-action-legend .sma20 { color: #347b5c; }
+.price-action-legend .sma50 { color: #936610; }
+.price-action-legend .sma200 { color: #7067a2; }
 
 .modal .price-action-chart { padding: 0 0 15px; }
 

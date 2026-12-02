@@ -2,7 +2,7 @@
 :root {
   --line: #e2e8df;
   --ink: #26372c;
-  --muted: #657367;
+  --muted: #657266;
   --green: #355b3d;
 }
 
@@ -43,11 +43,11 @@ main { padding: 29px clamp(18px, 3vw, 40px) 20px; }
   line-height: 1.22;
 }
 .page-heading p { max-width: 780px; color: #637266; font-size: 13px; line-height: 1.55; }
-.eyebrow { color: #6d806d; font-size: 10px; letter-spacing: 1.15px; }
+.eyebrow { color: #617361; font-size: 10px; letter-spacing: 1.15px; }
 .panel { border-color: #e1e7df; border-radius: 11px; box-shadow: 0 2px 7px #1c32100a; }
 .panel-heading { padding: 18px 20px 15px; }
 .panel-heading h2 { color: #344b39; font-size: 14px; }
-.panel-heading p { color: #667468; font-size: 12px; line-height: 1.55; }
+.panel-heading p { color: #657266; font-size: 12px; line-height: 1.55; }
 .button { min-height: 40px; padding: 10px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; }
 .text-button { min-height: 34px; color: #426342; font-size: 12px; }
 .icon-button { min-width: 36px; min-height: 36px; border-radius: 8px; }
@@ -65,7 +65,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .search-field input { min-height: unset; }
 .select-wrap { border-radius: 8px; }
 .list-controls { gap: 10px; padding-inline: 18px; }
-.table-footer { color: #69766a; font-size: 11px; }
+.table-footer { color: #657266; font-size: 11px; }
 th { color: #647265; font-size: 11px; }
 td { color: #405344; font-size: 12px; }
 .tag, .research-badge { border-radius: 999px; }
@@ -78,7 +78,7 @@ td { color: #405344; font-size: 12px; }
 .settings-tab-content { display: grid; gap: 14px; }
 .settings-panel form { gap: 14px; }
 .empty h3 { color: #3c5141; font-size: 16px; }
-.empty p { color: #667468; font-size: 12px; line-height: 1.6; }
+.empty p { color: #657266; font-size: 12px; line-height: 1.6; }
 
 @media (max-width: 900px) {
   main { padding: 23px 20px 18px; }

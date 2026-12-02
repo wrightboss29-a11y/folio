@@ -9,7 +9,7 @@
 }
 
 .pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health.warning {
-  color: #8b713d;
+  color: #846b37;
 }
 
 .pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health.error {
@@ -17,13 +17,13 @@
 }
 
 .pulse-company-coverage-list>button>span:last-child small.pulse-company-source-health.neutral {
-  color: #77816e;
+  color: #68715f;
 }
 
 .pulse-company-coverage-list>button>span:last-child small.pulse-company-source-detail {
   display: block;
   max-width: 520px;
-  color: #7d8879;
+  color: #677163;
   font-size: 8px;
   font-weight: 400;
   line-height: 1.45;
