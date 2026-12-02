@@ -27,6 +27,7 @@ from .featured_events import add_featured_events
 from .tracking import seed_official_feeds,seed_official_research_feeds,seed_official_technical_feeds
 from .local_runtime import LocalRuntime
 from .market_price_feeds import PRICE_FEEDS
+from . import migrate
 from .publisher_reader import ARTICLE_TEXT_VERSION
 from . import reflexio_bridge
 import gzip
@@ -145,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection=True
     def do_OPTIONS(self):
         if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
-        self.send(204,headers={'Access-Control-Allow-Methods':'GET, POST, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'})
+        self.send(204,headers={'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'})
     def authorized(self):
         token=self.headers.get('Authorization','').removeprefix('Bearer ')
         if not token:
@@ -156,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
     def body(self):
         try:size=int(self.headers.get('Content-Length','0'))
         except ValueError:raise ValueError('Invalid request size')
-        maximum=7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/research/document','/api/import/validate') else 200_000
+        maximum=8_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/import/apply','/api/import/from-database') else 7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/research/document','/api/import/validate') else 200_000
         if size>maximum or size<0:raise ValueError('Request too large')
         if self.headers.get_content_type()!='application/json':raise ValueError('Send JSON requests')
         try:data=json.loads(self.rfile.read(size))
@@ -194,6 +195,7 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/capabilities':return self.send(200,extras.capabilities(self.app))
                 if path=='/api/market/session':return self.send(200,session_detail(dt.datetime.now(dt.timezone.utc)))
                 if path=='/api/positions/removed':return self.send(200,{'removed':store.removed_positions()})
+                if path=='/api/ui-presets':return self.send(200,{'presets':migrate.get_presets(store)})
                 if path=='/api/export/full':return self.send(200,extras.full_export(store),headers={'Content-Disposition':'attachment; filename="folio-export.json"'})
                 if path=='/api/research/job':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
@@ -420,6 +422,12 @@ class Handler(BaseHTTPRequestHandler):
             elif path=='/api/positions':store.save_position(data);result=True
             elif path=='/api/positions/restore':result=store.restore_position(data.get('symbol'))
             elif path=='/api/import/validate':result=extras.validate_import(store,data)
+            elif path in ('/api/import/apply','/api/import/from-database'):
+                try:
+                    flags=(data.get('dry_run',True),data.get('overwrite_positions',False))
+                    if not all(isinstance(x,bool) for x in flags):raise ValueError('dry_run and overwrite_positions must be true or false')
+                    result=migrate.apply_export(store,data.get('export'),*flags) if path=='/api/import/apply' else migrate.apply_database(store,data.get('path'),*flags)
+                except migrate.ImportProblems as e:return self.send(400,{'error':'The import has problems; nothing was changed.','problems':e.problems})
             elif path=='/api/settings':
                 collector=self.app.collector
                 with collector.live_lock:
@@ -484,6 +492,15 @@ class Handler(BaseHTTPRequestHandler):
             # A list or object where a text id belongs is a bad request, not a server fault.
             if 'binding parameter' in str(e):self.send(400,{'error':'A field in the request has the wrong type.'})
             else:self.send(500,{'error':'The monitor could not save this change.'})
+        except Exception:self.send(500,{'error':'The monitor could not save this change.'})
+    def do_PUT(self):
+        try:
+            if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
+            if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
+            if urllib.parse.urlsplit(self.path).path!='/api/ui-presets':return self.send(404,{'error':'Not found'})
+            data=self.body();presets=data.get('presets')
+            return self.send(200,{'ok':True,'result':migrate.put_presets(self.app.store,presets)})
+        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
         except Exception:self.send(500,{'error':'The monitor could not save this change.'})
     def do_DELETE(self):
         try:

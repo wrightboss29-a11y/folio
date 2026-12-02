@@ -31,6 +31,8 @@ DEFAULTS={'timezone':'America/New_York','quiet_enabled':True,'quiet_start':'22:0
           'sec_user_agent':'','reminder_hours':[24,1],'push_enabled':False,'source_interval_minutes':5,
           'alpaca_price_feed':'iex'}
 
+RULE_KINDS=['filing','company','earnings','macro','rsi_below','rsi_above','daily_move','intraday_high','high52','low52','price_above','price_below','volume','drawdown','sma20_cross','sma50_cross','sma252_cross','macd_bullish_cross','macd_bearish_cross','bb_upper_cross','bb_lower_cross',*COMPANY_ALERT_LABELS]
+
 class Store:
     def __init__(self,path):
         self.path=str(path);Path(path).parent.mkdir(parents=True,exist_ok=True);self.lock=threading.RLock();self._url_identity_ready=False
@@ -106,6 +108,7 @@ class Store:
                     c.execute('INSERT OR IGNORE INTO rules VALUES(?,?,?,?,?,?)',(kind,kind,'all','',1,None))
                 c.execute('INSERT INTO settings VALUES(?,?)',('initialized','true'))
             c.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',('alpaca_price_feed',json.dumps(DEFAULTS['alpaca_price_feed'])))
+            c.execute('CREATE TABLE IF NOT EXISTS ui_presets(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS story_flags(story_id TEXT PRIMARY KEY,read_at TEXT,saved_at TEXT,updated_at TEXT NOT NULL)')
             intraday_columns={row['name'] for row in c.execute('PRAGMA table_info(intraday_bars)')}
             if 'feed' not in intraday_columns:
@@ -140,7 +143,7 @@ class Store:
     def rows(self,query,args=()):
         with self.db() as c:return [dict(x) for x in c.execute(query,args).fetchall()]
     def settings(self):return {r['key']:json.loads(r['value']) for r in self.rows('SELECT * FROM settings') if r['key']!='initialized'}
-    def update_settings(self,values):
+    def checked_settings(self,values):
         old=self.settings();new={**old,**{k:v for k,v in values.items() if k in DEFAULTS}}
         try:ZoneInfo(new['timezone'])
         except (KeyError,ValueError,TypeError,OSError):raise ValueError('Choose a valid time zone such as America/New_York') from None
@@ -155,8 +158,12 @@ class Store:
         if new['source_interval_minutes']!=5:raise ValueError('Source polling interval is 5 minutes in this version')
         selected_feed=new.get('alpaca_price_feed','iex')
         if not isinstance(selected_feed,str) or selected_feed not in PRICE_FEEDS:raise ValueError('Choose a supported market-data feed')
-        with self.db() as c:
-            for k in DEFAULTS:c.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(k,json.dumps(new[k])))
+        return new
+    def write_settings(self,c,new,values=None):
+        for k in (DEFAULTS if values is None else [k for k in DEFAULTS if k in values]):c.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(k,json.dumps(new[k])))
+    def update_settings(self,values):
+        new=self.checked_settings(values)
+        with self.db() as c:self.write_settings(c,new)
     def instruments(self):
         out=self.rows('SELECT * FROM instruments ORDER BY symbol')
         profiles={r['symbol']:json.loads(r['body']) for r in self.rows('SELECT * FROM instrument_profiles')}
@@ -485,7 +492,7 @@ class Store:
         return r['threshold'] is None or value is not None and (value<=r['threshold'] if r['kind'] in ['rsi_below','price_below','drawdown'] else value>=r['threshold'])
     def save_rule(self,r):
         kind=r.get('kind');typ=r.get('target_type');target=str(r.get('target',''))
-        if kind not in ['filing','company','earnings','macro','rsi_below','rsi_above','daily_move','intraday_high','high52','low52','price_above','price_below','volume','drawdown','sma20_cross','sma50_cross','sma252_cross','macd_bullish_cross','macd_bearish_cross','bb_upper_cross','bb_lower_cross',*COMPANY_ALERT_LABELS]:raise ValueError('Unknown alert type')
+        if kind not in RULE_KINDS:raise ValueError('Unknown alert type')
         if typ not in ['all','symbol','group']:raise ValueError('Unknown rule target')
         if typ=='symbol' and not self.instrument(target):raise ValueError('Unknown ticker')
         if typ=='group' and target not in {g for i in self.instruments() for g in i['groups']}:raise ValueError('Unknown group')
