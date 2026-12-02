@@ -315,6 +315,32 @@ ${info?.update ? `<div>A newer Folio service (${esc(info.update)}) is included i
     return c.toDataURL("image/png");
   }
 
+  /* ---------- OS notifications ----------
+     The artifact window may not allow the Notification API, so Folio's alerts use the same full-access shell
+     as the service: osascript on macOS, a Windows PowerShell toast on Windows. ok:true means the command exited 0, not that
+     the notification was seen (Focus / Do Not Disturb and per-app switches can still hide it). */
+  async function osNotify(title, body) {
+    const clean = (v, n) => String(v ?? "").replace(/[\r\n]+/g, " ").slice(0, n);
+    const t = clean(title, 120), b = clean(body, 240);
+    try {
+      let cmd;
+      if (plat === "darwin") {
+        const as = (v) => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+        cmd = `osascript -e ${q(`display notification ${as(b)} with title ${as(t)}`)}`;
+      } else if (plat === "win32") {
+        const x = (v) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+        const ps = `[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];[void][Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime];` +
+          `$x=New-Object Windows.Data.Xml.Dom.XmlDocument;$x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>${x(t)}</text><text>${x(b)}</text></binding></visual></toast>');` +
+          `[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))`;
+        const u = new Uint8Array(ps.length * 2);
+        for (let i = 0; i < ps.length; i++) { u[2 * i] = ps.charCodeAt(i) & 255; u[2 * i + 1] = ps.charCodeAt(i) >> 8; }
+        cmd = `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${b64(u)}`;
+      } else return { ok: false, message: "System notifications from this window are supported on macOS and Windows only." };
+      const r = await D.childProcess.exec(cmd, { timeout: 20000 });
+      return r.code === 0 ? { ok: true } : { ok: false, message: String(r.stderr || "").trim().slice(0, 200) || `The notification command exited with code ${r.code}.` };
+    } catch (e) { return { ok: false, message: String(e?.message || e).slice(0, 200) }; }
+  }
+
   async function boot() {
     D = window.claude?.use ? await window.claude.use("desktop").catch(() => null) : null;
     if (!D?.fs) {
@@ -322,6 +348,7 @@ ${info?.update ? `<div>A newer Folio service (${esc(info.update)}) is included i
       return showInstall(st || "unavailable");
     }
     plat = await D.os.platform(); sep = plat === "win32" ? "\\" : "/";
+    window.__FOLIO_CLAUDE_NOTIFY__ = osNotify;
     D.app?.dock?.setIcon(drawIcon()).catch(() => {});
     const st = await D.permissions.state("full-access");
     st === "granted" ? start() : showPermission(st);
