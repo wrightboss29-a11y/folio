@@ -378,8 +378,8 @@ export default function MarketScreen() {
   const percent = (value?:number|null) => value == null || !Number.isFinite(value) ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
   const price = (item:Instrument) => item.market_quote?.close ?? item.quote?.close;
   const priceButton = (item:Instrument) => {
-    const quote=item.market_quote, age=quote ? Date.now()-Date.parse(quote.timestamp) : NaN;
-    const older=quote && (quote.feed!==selectedFeed || !Number.isFinite(age) || age<0 || age>marketPriceFeedInfo(quote.feed).freshnessMinutes*60000);
+    const quote=item.market_quote;
+    const older=quote && (quote.feed!==selectedFeed || !isFreshQuote(quote,snapshot.settings.timezone));
     return <QuotePreviewTarget key={item.symbol} instrument={item} className={item.indicators.daily_pct == null ? '' : item.indicators.daily_pct >= 0 ? 'up' : 'down'}
       title={`${item.name} · ${item.groups.join(', ')} · ${quote ? marketPriceFeedInfo(quote.feed).clockLabel : 'Daily close'}${older ? ' · older snapshot' : ''}`}
       onOpen={setSelectedSymbol}>
