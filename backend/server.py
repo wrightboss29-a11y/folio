@@ -546,9 +546,11 @@ def main():
         extras.setup_logging(app.directory)
         backup=extras.AutoBackup(app.store,app.directory,extras.auto_backup_keep());backup.start()
         print('Startup self-check:',*extras.startup_lines(extras.capabilities(app)),sep='\n',flush=True)
-        print(f'Folio is ready at http://{args.host}:{args.port}',flush=True)
-        print(f'Remote device access key: stored in {Path(args.data_dir).resolve()/"access-key.txt"} (keep private).',flush=True)
-        try:server.serve_forever()
+        # The prints sit inside the try: a stop signal right after "ready" must still shut down cleanly.
+        try:
+            print(f'Folio is ready at http://{args.host}:{args.port}',flush=True)
+            print(f'Remote device access key: stored in {Path(args.data_dir).resolve()/"access-key.txt"} (keep private).',flush=True)
+            server.serve_forever()
         except KeyboardInterrupt:pass
         finally:backup.stop.set();app.close()
     finally:server.server_close()
