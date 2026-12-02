@@ -1,0 +1,20 @@
+/* Shared UX helpers (light mode only; the build generates the dark twin). */
+.ux-sort{display:inline-flex;align-items:center;gap:4px;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ux-sort:hover{text-decoration:underline}
+.ux-sort:focus-visible,.ux-copy:focus-visible,.ux-scroll:focus-visible{outline:2px solid #1684c4;outline-offset:2px}
+.ux-copy-wrap{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+button.ux-copy{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 10px;border:1px solid #cfdac9;border-radius:6px;background:#fff;color:#304334;font:inherit;font-size:12px;font-weight:500;width:auto;cursor:pointer}
+.ux-copy:hover{background:#f2f6ee}
+.ux-copy-status{font-size:11px;color:#49604b}
+.ux-copy-status:empty{display:none}
+.ux-table-tools{display:flex;justify-content:flex-end;margin:0 0 6px}
+.ux-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.ux-panel-error{padding:16px 18px;margin:12px 0;border:1px solid #e0c3bf;background:#fff6f4;color:#6b2d27}
+.ux-panel-error h3{margin:0 0 6px;font-size:15px}
+.ux-panel-error p{margin:0 0 8px;font-size:13px}
+.ux-panel-error details{margin:0 0 10px;font-size:12px}
+.calendar-week{display:contents}
+.ux-fresh{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid #cfdac9;border-radius:99px;background:#f2f6ee;color:#2f5a3a;font-size:11px;font-weight:600}
+.ux-fresh-aging{background:#fff7e0;border-color:#e6d49a;color:#6b5210}
+.ux-fresh-stale{background:#fdecea;border-color:#e0b4ae;color:#8a2c22}
+.ux-fresh-unknown{background:#f3f4f1;border-color:#d8dcd4;color:#5a6657;font-weight:500}

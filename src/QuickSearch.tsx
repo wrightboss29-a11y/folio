@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Clock3, Search, Trash2 } from 'lucide-react';
 import type { Instrument } from './types';
 import './quick-search.css';
@@ -91,6 +91,8 @@ export default function QuickSearch({ instruments, sections, onCompany, onSectio
     { value: 'recent', label: 'Recent', count: groups.recentItems.length },
   ];
   const listId = 'quick-search-results';
+  // Keep the arrow-key selection visible inside the scrolling list.
+  useEffect(() => { document.getElementById(`${listId}-${current}`)?.scrollIntoView({ block: 'nearest' }); }, [current, results.length]);
 
   return <div className="quick-search">
     <div className="quick-search-field"><Search size={18}/><input data-quick-search autoComplete="off" type="search" role="combobox" aria-label="Search companies and sections" aria-autocomplete="list" aria-expanded={results.length > 0} aria-controls={listId} aria-activedescendant={results.length ? `${listId}-${current}` : undefined} placeholder="Search a ticker, company, group, or section" value={query} onChange={event => { setQuery(event.target.value); setActive(0); setStatus(''); }} onKeyDown={event => {
@@ -99,6 +101,7 @@ export default function QuickSearch({ instruments, sections, onCompany, onSectio
       else if (event.key === 'Home' && results.length) { event.preventDefault(); setActive(0); }
       else if (event.key === 'End' && results.length) { event.preventDefault(); setActive(results.length - 1); }
       else if (event.key === 'Enter' && results[current]) { event.preventDefault(); choose(results[current]); }
+      else if (event.key === 'Escape' && query) { event.preventDefault(); event.stopPropagation(); setQuery(''); setActive(0); setStatus('Search cleared. Press Escape again to close.'); }
     }}/></div>
     <div className="quick-search-toolbar" role="group" aria-label="Filter search results">
       {tabs.map(tab => <button key={tab.value} type="button" aria-pressed={scope === tab.value} className={scope === tab.value ? 'selected' : ''} onClick={() => { setScope(tab.value); setActive(0); }}>

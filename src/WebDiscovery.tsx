@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
+import { startVisibleInterval } from './visibleInterval';
 import { BookmarkPlus, Check, ExternalLink, RefreshCw, Search } from 'lucide-react';
 import { request } from './api';
 import SavedArticleReader, { type ReaderJob } from './SavedArticleReader';
@@ -43,7 +45,7 @@ function mergeLeadPages(current:DiscoveryState,fresh:DiscoveryState):DiscoverySt
  return {...fresh,items,has_more:hasMore};
 }
 
-export default function WebDiscovery({symbol,jobs,aiReady,onRefresh}:{symbol:string;jobs:ReaderJob[];aiReady:boolean;onRefresh:()=>void}){
+function WebDiscovery({symbol,jobs,aiReady,onRefresh}:{symbol:string;jobs:ReaderJob[];aiReady:boolean;onRefresh:()=>void}){
  const [query,setQuery]=useState(''),[busy,setBusy]=useState(false),[result,setResult]=useState<SearchResponse|null>(null),[error,setError]=useState('');
  const [leadSaveState,setLeadSaveState]=useState<Record<string,{status:'saving'|'saved'|'error';message?:string}>>({});
  const [background,setBackground]=useState<DiscoveryState|null>(null),[backgroundError,setBackgroundError]=useState(''),[backgroundBusy,setBackgroundBusy]=useState(false),[olderBusy,setOlderBusy]=useState(false);
@@ -53,7 +55,7 @@ export default function WebDiscovery({symbol,jobs,aiReady,onRefresh}:{symbol:str
  const [reviewFilter,setReviewFilter]=useState<LeadReviewFilter>('all'),[engineFilter,setEngineFilter]=useState(''),[reviewBusy,setReviewBusy]=useState(''),[reviewErrors,setReviewErrors]=useState<Record<string,string>>({});
  const [related,setRelated]=useState<Record<string,RelatedResponse>>({}),[relatedBusy,setRelatedBusy]=useState('');
  const refreshBackground=async()=>{try{const params=new URLSearchParams({limit:'500'});const fresh=await request<DiscoveryState>(`/api/research/discovery?${params}`);setBackground(current=>current?mergeLeadPages(current,fresh):fresh);setBackgroundError('');}catch(reason){setBackgroundError(reason instanceof Error?reason.message:'Background search status is unavailable.');}};
- useEffect(()=>{void refreshBackground();const interval=window.setInterval(()=>void refreshBackground(),60000);return()=>window.clearInterval(interval);},[]);
+ useEffect(()=>{void refreshBackground();return startVisibleInterval(()=>void refreshBackground(),60000);},[]);
  const leadProbeId=background?.items[0]?.id;
  const checkLeadArticleSupport=async(id:string|undefined=leadProbeId)=>{if(!id){setLeadArticleSupport(null);return;}setLeadArticleSupport(null);try{await request<{result:{job:unknown|null}}>('/api/research/article/job',{id,origin:'lead'});setLeadArticleSupport(true);}catch{setLeadArticleSupport(false);}};
  useEffect(()=>{if(leadProbeId)void checkLeadArticleSupport(leadProbeId);},[leadProbeId]);
@@ -191,3 +193,4 @@ export default function WebDiscovery({symbol,jobs,aiReady,onRefresh}:{symbol:str
   </details>
  </section>;
 }
+export default withPanelBoundary(WebDiscovery, 'Web discovery');

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Activity } from 'lucide-react';
 import type { Instrument, Source } from './types';
 import { marketPriceFeedInfo, type MarketPriceFeed } from './marketPriceFeed';
+import { FreshnessChip } from './Timestamp';
 import './market-data-status.css';
 
 const RECENT_TRADE_MS = 15 * 60 * 1000;
@@ -99,7 +100,7 @@ export default function MarketDataStatus({ configured, massiveDelayedSupported, 
         <div><strong>{coverage.missing.length}</strong><span>Missing quotes</span></div>
         <div><strong>{coverage.daily}/{coverage.active}</strong><span>Daily history</span></div>
       </div>
-      <p className="market-data-last-check">Last successful check: {checkedAt(source?.last_success)}</p>
+      <p className="market-data-last-check">Last successful check: {checkedAt(source?.last_success)} {source?.last_success && <FreshnessChip value={source.last_success} label="" freshMs={5 * 60 * 1000} source={source.label}/>}</p>
       {coverage.holdings > 0 && <p className="form-note">Entered holdings: {coverage.holdingsWithQuotes}/{coverage.holdings} have a saved quote; {coverage.holdingsRecent}/{coverage.holdings} have a fresh one.</p>}
       {!configured && <div className="market-data-connect-note"><div><strong>No price source connected</strong><span>Use the setup below when you are ready. Folio only reads prices; it does not place trades.</span></div><a href="#market-price-setup">Go to price setup <span aria-hidden="true">↓</span></a></div>}
       {source?.message && <p className="form-note" role={source.status === 'error' ? 'alert' : 'status'}>{source.message}</p>}

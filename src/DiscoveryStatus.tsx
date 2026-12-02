@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { request } from './api';
 
 type Source = {status:string; message:string; last_success:string|null};
@@ -12,7 +13,7 @@ const formatDate = (value?:string|null) => {
   return Number.isFinite(stamp) ? new Date(stamp).toLocaleString() : 'Unavailable';
 };
 
-export default function DiscoveryStatus({ onOpen }: {onOpen:()=>void}) {
+function DiscoveryStatus({ onOpen }: {onOpen:()=>void}) {
   const [data,setData]=useState<Discovery|null>(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
@@ -53,3 +54,4 @@ export default function DiscoveryStatus({ onOpen }: {onOpen:()=>void}) {
     })}</div>}
   </section>;
 }
+export default withPanelBoundary(DiscoveryStatus, 'Background news searches');

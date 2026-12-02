@@ -1,8 +1,11 @@
 import { ArrowDownRight, ArrowUpRight, BarChart3, Minus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
+import { useMemo, useRef, useState } from 'react';
 import type { Instrument } from './types';
 import { isFreshMarketSnapshot } from './marketBreadth';
 import { marketPriceFeedInfo } from './marketPriceFeed';
+import { CopyTableButton, SortableTh } from './TableTools';
+import { sortRows, type SortState } from './tableSort';
 import './relative-strength.css';
 
 type Horizon = 'day' | 'month' | 'quarter' | 'year';
@@ -21,9 +24,11 @@ const median = (values: number[]) => {
 const signed = (value: number | null) => value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 const dailyQuote = (item: Instrument) => item.daily_quote === undefined ? (item.market_quote ? null : item.quote) : item.daily_quote;
 
-export default function RelativeStrength({ instruments, timeZone, pricesConfigured, onConnect }: { instruments: Instrument[]; timeZone: string; pricesConfigured: boolean; onConnect: () => void }) {
+function RelativeStrength({ instruments, timeZone, pricesConfigured, onConnect }: { instruments: Instrument[]; timeZone: string; pricesConfigured: boolean; onConnect: () => void }) {
   const [horizon, setHorizon] = useState<Horizon>('month');
   const [group, setGroup] = useState('All groups');
+  const [sort, setSort] = useState<SortState<'symbol' | 'value' | 'diff' | 'rsi' | 'avg'>>(null);
+  const scope = useRef<HTMLElement>(null);
   const tracked = useMemo(() => instruments.filter(item => item.verified && item.status === 'watching'), [instruments]);
   const groups = useMemo(() => [...new Set(tracked.flatMap(item => item.groups))].sort((a, b) => a.localeCompare(b)), [tracked]);
   const latestDailySession = useMemo(() => tracked.map(item => dailyQuote(item)?.date).filter((date): date is string => Boolean(date)).sort().at(-1) ?? null, [tracked]);
@@ -51,6 +56,11 @@ export default function RelativeStrength({ instruments, timeZone, pricesConfigur
   const up = covered.filter(item => item.value > 0).length;
   const down = covered.filter(item => item.value < 0).length;
   const rows = [...readings].sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || a.instrument.symbol.localeCompare(b.instrument.symbol));
+  const rankOf = new Map(rows.map((row, index) => [row.instrument.symbol, index + 1]));
+  const shown = sortRows(rows, sort, (row, key) => {
+    const daily = dailyQuote(row.instrument)?.date === latestDailySession ? (row.instrument.daily_indicators ?? row.instrument.indicators) : {};
+    return key === 'symbol' ? row.instrument.symbol : key === 'value' ? row.value : key === 'diff' ? (row.value == null || center == null ? null : row.value - center) : key === 'rsi' ? daily.rsi14 : daily.vs_sma252_pct;
+  });
   const freshFeed=tracked.find(item=>item.market_quote&&isFreshMarketSnapshot(item.market_quote.timestamp,timeZone,Date.now(),item.market_quote.feed))?.market_quote?.feed||'iex';
   const asOf = horizon === 'day' && isLive
     ? `${marketPriceFeedInfo(freshFeed).snapshotSummary} · ${marketPriceFeedInfo(freshFeed).freshnessMinutes}-minute freshness window`
@@ -58,10 +68,10 @@ export default function RelativeStrength({ instruments, timeZone, pricesConfigur
       ? `Completed daily closes${latestDailySession ? ` · session ending ${latestDailySession}` : ''}`
       : `Completed daily indicators${latestDailySession ? ` · ${latestDailySession}` : ''} · returns exclude dividends`;
 
-  return <section className="panel relative-strength">
+  return <section className="panel relative-strength" ref={scope}>
     <header className="relative-strength-head">
       <div><div className="eyebrow">PRICE PERFORMANCE · TRACKED UNIVERSE</div><h2>Relative strength</h2><p>Compare your tracked names across time horizons. This ranks observed price history; it does not explain a move or forecast what comes next.</p></div>
-      <span className="relative-strength-stamp"><BarChart3 size={14}/>{asOf}</span>
+      <span className="relative-strength-stamp"><BarChart3 size={14}/>{asOf}</span>{rows.length > 0 && covered.length > 0 && <CopyTableButton scope={scope} label="Copy table"/>}
     </header>
     <div className="relative-strength-toolbar">
       <div className="relative-strength-horizons" role="group" aria-label="Performance horizon">{HORIZONS.map(item => <button key={item.id} type="button" aria-pressed={horizon === item.id} onClick={() => setHorizon(item.id)}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>
@@ -73,13 +83,13 @@ export default function RelativeStrength({ instruments, timeZone, pricesConfigur
       <article><span>Negative</span><strong className="rs-negative">{down}</strong></article>
       <article><span>Universe median</span><strong className={center == null ? '' : center >= 0 ? 'rs-positive' : 'rs-negative'}>{signed(center)}</strong></article>
     </div>
-    {rows.length && !covered.length ? <div className="movers-empty"><div><strong>No comparable price history for this selection.</strong><p>{pricesConfigured ? 'Check the price provider in Settings and refresh its data. Longer horizons also need enough daily history.' : 'Connect a price source to populate daily history and performance comparisons.'}</p></div><button type="button" className="button secondary" onClick={onConnect}>{pricesConfigured ? 'Check price settings' : 'Connect prices'}</button></div> : rows.length ? <div className="relative-strength-table-wrap"><table className="relative-strength-table"><thead><tr><th scope="col">Rank</th><th scope="col">Company</th><th scope="col">{selection.label}</th><th scope="col">vs. median</th><th scope="col">RSI (14)</th><th scope="col">vs. 52-week avg.</th></tr></thead><tbody>{rows.map((row, index) => {
+    {rows.length && !covered.length ? <div className="movers-empty"><div><strong>No comparable price history for this selection.</strong><p>{pricesConfigured ? 'Check the price provider in Settings and refresh its data. Longer horizons also need enough daily history.' : 'Connect a price source to populate daily history and performance comparisons.'}</p></div><button type="button" className="button secondary" onClick={onConnect}>{pricesConfigured ? 'Check price settings' : 'Connect prices'}</button></div> : rows.length ? <div className="relative-strength-table-wrap ux-scroll" role="region" aria-label="Relative strength table, scrollable" tabIndex={0}><table className="relative-strength-table"><caption className="ux-sr-only">Tracked names ranked by {selection.label}. Rank always follows the performance column; use the column buttons to reorder rows. Missing readings stay last.</caption><thead><tr><th scope="col">Rank</th><SortableTh label="Company" sortKey="symbol" sort={sort} onSort={setSort} first="asc"/><SortableTh label={selection.label} sortKey="value" sort={sort} onSort={setSort}/><SortableTh label="vs. median" sortKey="diff" sort={sort} onSort={setSort}/><SortableTh label="RSI (14)" sortKey="rsi" sort={sort} onSort={setSort}/><SortableTh label="vs. 52-week avg." sortKey="avg" sort={sort} onSort={setSort}/></tr></thead><tbody>{shown.map(row => {
       const difference = row.value == null || center == null ? null : row.value - center;
       const daily = dailyQuote(row.instrument)?.date === latestDailySession ? (row.instrument.daily_indicators ?? row.instrument.indicators) : {};
       const changeIcon = row.value == null ? Minus : row.value >= 0 ? ArrowUpRight : ArrowDownRight;
       const ChangeIcon = changeIcon;
       return <tr key={row.instrument.symbol}>
-        <td className="rs-rank">{row.value == null ? '—' : index + 1}</td>
+        <td className="rs-rank">{row.value == null ? '—' : rankOf.get(row.instrument.symbol)}</td>
         <th scope="row"><strong>{row.instrument.symbol}</strong><small>{row.instrument.name}</small></th>
         <td className={row.value == null ? 'rs-missing' : row.value >= 0 ? 'rs-positive' : 'rs-negative'}>{row.value == null ? '—' : <><ChangeIcon size={13}/>{signed(row.value)}</>}</td>
         <td className={difference == null ? 'rs-missing' : difference >= 0 ? 'rs-positive' : 'rs-negative'}>{signed(difference)}</td>
@@ -90,3 +100,4 @@ export default function RelativeStrength({ instruments, timeZone, pricesConfigur
     <footer>Daily indicators use the latest shared saved session; stale names are excluded. Group membership can overlap. “vs. median” compares against the displayed universe or selected group; missing price history stays blank. The 52-week column is distance from the 252-session average, not a 52-week return.</footer>
   </section>;
 }
+export default withPanelBoundary(RelativeStrength, 'Relative strength');

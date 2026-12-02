@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { LoaderCircle,RefreshCw } from 'lucide-react';
 import { request } from './api';
 import './priceHistoryAudit.css';
@@ -7,7 +8,7 @@ type PriceAuditItem={symbol:string;name:string|null;bar_count:number;bars_inspec
 type PriceAudit={checked_at:string;timezone:string;calendar_basis:string;universe_truncated:number;thresholds:{stale_after_calendar_days:number;long_gap_over_calendar_days:number;short_history_under_bars:number};summary:{names_checked:number;names_with_history:number;no_history:number;stale_close:number;long_calendar_gap:number;invalid_rows:number;short_history:number;mixed_sources:number;weekend_date:number;weekend_rows:number;missing_market_sessions:number;missing_session_rows:number;needs_review:number;bars_scanned:number};items:PriceAuditItem[];note:string};
 const labels:Record<string,string>={no_history:'No saved history',future_date:'Future-dated row',stale_close:'Latest close is stale',short_history:'Short history',long_calendar_gap:'Long calendar gap',missing_market_sessions:'Missing expected trading session(s)',invalid_rows:'Malformed row',mixed_sources:'Multiple sources',weekend_date:'Weekend-dated bar'};
 
-export default function PriceHistoryAudit(){
+function PriceHistoryAudit(){
   const [result,setResult]=useState<PriceAudit|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const refresh=async()=>{setBusy(true);setError('');try{setResult(await request<PriceAudit>('/api/market-data/history-audit'));}catch(reason){setError((reason as Error).message||'Price history audit is unavailable.');}finally{setBusy(false);}};
   return <section className="panel price-history-audit"><div className="panel-heading"><div><h2>Saved price-history audit</h2><p>Coverage and row checks for confirmed, active names. No provider calls.</p></div><button className="button secondary" aria-label="Check saved price history" onClick={()=>void refresh()} disabled={busy}>{busy?<LoaderCircle size={15} className="spin"/>:<RefreshCw size={15}/>} {busy?'Checking…':result?'Check again':'Check history'}</button></div>
@@ -19,3 +20,4 @@ export default function PriceHistoryAudit(){
       <p className="price-audit-note">{result.note} Thresholds: stale after {result.thresholds.stale_after_calendar_days} calendar days; long gap over {result.thresholds.long_gap_over_calendar_days} calendar days; short history under {result.thresholds.short_history_under_bars} bars.</p></>}
   </section>;
 }
+export default withPanelBoundary(PriceHistoryAudit, 'Price-history audit');
