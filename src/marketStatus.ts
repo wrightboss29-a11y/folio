@@ -1,0 +1,47 @@
+import { isFreshQuote } from './marketBreadth.ts';
+import type { MarketPriceFeed } from './marketPriceFeed.ts';
+
+type QuoteLike = { timestamp: string | null; feed?: MarketPriceFeed | null; fresh?: boolean | null };
+export type MarketStatusKind = 'live' | 'stale' | 'none';
+export type MarketStatus = {
+  kind: MarketStatusKind;
+  /** Newest saved price time (ms), whatever feed it came from; null when nothing is saved. */
+  latestAt: number | null;
+  /** Quotes from the selected feed inside its freshness window, and all saved quotes. */
+  fresh: number;
+  total: number;
+  /** Saved quotes that come from a different feed than the selected one. */
+  otherFeed: number;
+};
+
+/**
+ * Data-derived market state. It never claims the exchange is open or closed: "live" means at least one
+ * saved quote from the selected feed is inside that feed's freshness window.
+ */
+export function computeMarketStatus(quotes: QuoteLike[], selectedFeed: MarketPriceFeed, timeZone: string, now = Date.now()): MarketStatus {
+  const saved = quotes.filter(quote => quote.timestamp && Number.isFinite(Date.parse(quote.timestamp)));
+  const fresh = saved.filter(quote => (quote.feed ?? selectedFeed) === selectedFeed && isFreshQuote(quote, timeZone, now)).length;
+  const latestAt = saved.reduce<number | null>((best, quote) => Math.max(best ?? 0, Date.parse(quote.timestamp!)), null);
+  return { kind: fresh ? 'live' : saved.length ? 'stale' : 'none', latestAt, fresh, total: saved.length,
+    otherFeed: saved.filter(quote => quote.feed && quote.feed !== selectedFeed).length };
+}
+
+/** U.S. regular cash-session clock in New York (weekdays 9:30-16:00). Exchange holidays are NOT checked. */
+export function regularHours(now = Date.now()): 'regular' | 'outside' {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date(now)).map(part => [part.type, part.value]));
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  return !['Sat', 'Sun'].includes(parts.weekday) && minutes >= 570 && minutes < 960 ? 'regular' : 'outside';
+}
+
+/** "4 min", "3 h", "2 days"; null for a missing or future time. */
+export function compactAge(from: number | null, now = Date.now()): string | null {
+  if (from == null || !Number.isFinite(from)) return null;
+  const seconds = Math.floor((now - from) / 1000);
+  if (seconds < -60) return null;
+  if (seconds < 90) return 'under a minute';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 90) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`;
+}
