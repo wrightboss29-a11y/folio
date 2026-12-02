@@ -54,7 +54,8 @@ Never claim more items than were actually delivered.
 
 ## Notes
 
-- A second opinion on a hard design question: use the advisor (`advisorModel` in
-  `.claude/settings.json` is set to Opus 5.5 at high effort).
+- A second opinion on a hard design question: use the advisor sparingly (`advisorModel` in
+  `.claude/settings.json`, currently Sonnet 5.5).
+- Agents run tests once at the end of their batch, not per item; you run the full verify once after merging.
 - Subagents cannot start their own subagents; keep the lead (you) in charge of coordination.
 - Do not push or open a pull request unless Wright asked.

@@ -20,5 +20,6 @@
 - Rules for every agent: own your files and edit only those; add new files rather than editing the
   huge one-line stylesheets (`src/style.css`, `src/ui-simplify.css`) and `src/App.tsx`; keep line
   endings; commit on your branch; do not push; report real, verified items only.
-- The advisor (a second opinion on hard design calls) is Opus 5.5 at high effort, set in
-  `.claude/settings.json` (`advisorModel`, `modelSettings`).
+- The advisor (a second opinion on hard design calls, used sparingly) is Sonnet 5.5, set in
+  `.claude/settings.json` (`advisorModel`). To use Opus again set it to `claude-opus-5-5`.
+- Save usage: run tests, builds and the UI audit once after a batch of work, not after each item.
