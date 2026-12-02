@@ -138,5 +138,36 @@ class ServerCase(unittest.TestCase):
         self.assertIsNotNone(details['last_source_success'])
 
 
+    def test_alert_history_pages_past_the_snapshot_limit_without_gaps_or_repeats(self):
+        with self.app.store.db() as c:
+            c.execute("DELETE FROM alerts WHERE id LIKE 'page-%'")
+            for i in range(120):  # pairs share a timestamp to exercise the tie-break
+                c.execute('INSERT INTO alerts VALUES(?,?,?,?,?,?,?,?,?,?)', (f'page-{i:03d}', None, 'NVDA' if i % 2 else 'AMD', 'company', 'T', 'B', 'https://example.com', f'2030-01-01T{i // 2 // 60:02d}:{i // 2 % 60:02d}:00+00:00', 'x' if i % 3 == 0 else None, None))
+        try:
+            seen, query = [], '/api/alerts?limit=50'
+            while True:
+                status, page = self.get(query)
+                self.assertIn('200', status)
+                seen += [a['id'] for a in page['alerts']]
+                if not page['has_more']:
+                    self.assertIsNone(page['next'])
+                    break
+                query = '/api/alerts?limit=50&before_created_at=' + page['next']['before_created_at'].replace('+', '%2B') + '&before_id=' + page['next']['before_id']
+            self.assertEqual(len(seen), len(set(seen)))
+            self.assertEqual([a for a in seen if a.startswith('page-')], sorted((a for a in seen if a.startswith('page-')), reverse=True))
+            self.assertEqual(len([a for a in seen if a.startswith('page-')]), 120)
+            self.assertEqual({a['symbol'] for a in self.get('/api/alerts?limit=200&symbol=nvda')[1]['alerts']}, {'NVDA'})
+            unread = self.get('/api/alerts?limit=200&unread=1')[1]['alerts']
+            self.assertTrue(unread and all(a['read_at'] is None for a in unread))
+        finally:
+            with self.app.store.db() as c:
+                c.execute("DELETE FROM alerts WHERE id LIKE 'page-%'")
+
+    def test_alert_history_rejects_bad_queries(self):
+        for query in ('limit=0', 'limit=201', 'limit=x', 'before_id=a', 'symbol=%24%24', 'unread=2', 'bogus=1', 'limit=1&limit=2'):
+            self.assertIn('400', self.get('/api/alerts?' + query)[0], query)
+        self.assertIn('401', self.get('/api/alerts', token=False)[0])
+
+
 if __name__ == '__main__':
     unittest.main()
