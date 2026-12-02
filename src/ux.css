@@ -13,3 +13,4 @@ button.ux-copy{white-space:nowrap;display:inline-flex;align-items:center;gap:5px
 .ux-panel-error h3{margin:0 0 6px;font-size:15px}
 .ux-panel-error p{margin:0 0 8px;font-size:13px}
 .ux-panel-error details{margin:0 0 10px;font-size:12px}
+.calendar-week{display:contents}
