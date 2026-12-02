@@ -57,7 +57,7 @@ The existing local Qdrant news index now uses publisher-supplied feed text and r
 
 The service normally runs at **http://127.0.0.1:8766**. Open that URL on the service computer. Localhost sign-in is automatic. Other devices must use your private HTTPS address and access key.
 
-For the source project, install Node.js 22 or newer, pnpm 10 or newer, and Python 3.11+ (Python 3.12 recommended), then (CI builds and tests with Node 22 and pnpm 10; the desktop release workflow uses Node 24 and pnpm 11; see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)):
+For the source project, install Node.js 22 or newer, pnpm 10 or newer, and Python 3.11+ (Python 3.12 recommended), then (CI builds and tests with Node 22 and pnpm 10; the desktop release workflow uses Node 22 and pnpm 10; see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)):
 
 ```sh
 pnpm install --frozen-lockfile

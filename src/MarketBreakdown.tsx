@@ -6,6 +6,7 @@ import { barGeometry, buildSectorRows, describeSectorRow, filterSectorRows, form
 import type { SectorFilter, SectorRow, SectorSort } from './sectorBreakdown';
 import { useSessionBars } from './useSessionCharts';
 import { overlaySectorBenchmarks } from './sectorBenchmarkRows';
+import { fiveSessionRows } from './sectorPeriod';
 import type { Instrument, SectorBenchmarkQuote } from './types';
 import './market-breakdown.css';
 
@@ -13,25 +14,27 @@ const PREFS_KEY = 'folio-market-breakdown-v1';
 const SORTS: SectorSort[] = ['strongest', 'weakest', 'sector', 'ticker'];
 const FILTERS: SectorFilter[] = ['all', 'advancing', 'declining', 'with-data', 'missing'];
 
-function readPrefs(): { sort: SectorSort; filter: SectorFilter; open: boolean } {
+type Period = '1d' | '5d';
+function readPrefs(): { sort: SectorSort; filter: SectorFilter; open: boolean; period: Period } {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
-    return { sort: SORTS.includes(raw.sort) ? raw.sort : 'strongest', filter: FILTERS.includes(raw.filter) ? raw.filter : 'all', open: raw.open !== false };
-  } catch { return { sort: 'strongest', filter: 'all', open: true }; }
+    return { sort: SORTS.includes(raw.sort) ? raw.sort : 'strongest', filter: FILTERS.includes(raw.filter) ? raw.filter : 'all', open: raw.open !== false, period: raw.period === '5d' ? '5d' : '1d' };
+  } catch { return { sort: 'strongest', filter: 'all', open: true, period: '1d' }; }
 }
 
 /**
  * Sector funds as bars of change from the previous close, on one scale around zero.
  * Only saved quotes and closes are used; a fund without a price gets an explicit row, never a bar.
  */
-export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,feed,onCompany,onAddCompany,collapsible=false}:{instruments:Instrument[];sectorBenchmarks?:SectorBenchmarkQuote[];timeZone:string;feed?:MarketPriceFeed;onCompany:(symbol:string)=>void;onAddCompany?:()=>void;collapsible?:boolean}) {
+export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,feed,onCompany,onAddCompany,collapsible=false,quietSource=false}:{instruments:Instrument[];sectorBenchmarks?:SectorBenchmarkQuote[];timeZone:string;feed?:MarketPriceFeed;onCompany:(symbol:string)=>void;onAddCompany?:()=>void;collapsible?:boolean;/** Hide per-row source and time when they match the screen-wide status line; only exceptions are shown. */quietSource?:boolean}) {
   const [prefs,setPrefs]=useState(readPrefs);
   const update=(next:Partial<typeof prefs>)=>{
     const value={...prefs,...next};
     setPrefs(value);
     try{localStorage.setItem(PREFS_KEY,JSON.stringify(value));}catch{/* Preferences are optional. */}
   };
-  const rows=useMemo(()=>{const now=Date.now();return overlaySectorBenchmarks(buildSectorRows(instruments,timeZone,now,feed),sectorBenchmarks,timeZone,now,feed);},[instruments,sectorBenchmarks,timeZone,feed]);
+  const fiveDay=prefs.period==='5d';
+  const rows=useMemo(()=>{const now=Date.now();const today=overlaySectorBenchmarks(buildSectorRows(instruments,timeZone,now,feed),sectorBenchmarks,timeZone,now,feed);return fiveDay?fiveSessionRows(today,instruments):today;},[instruments,sectorBenchmarks,timeZone,feed,fiveDay]);
   const summary=useMemo(()=>summarizeSectors(rows),[rows]);
   const extent=symmetricExtent(rows);
   const shown=useMemo(()=>sortSectorRows(filterSectorRows(rows,prefs.filter),prefs.sort),[rows,prefs.filter,prefs.sort]);
@@ -60,13 +63,14 @@ export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,f
   }
 
   const rowSource=(row:SectorRow)=>row.state!=='priced'?null:row.basis==='snapshot'
-    ?`${marketPriceFeedInfo(row.feed).shortName} · ${time(row.asOf!)}${row.fresh?'':' · older snapshot'}`
+    ?(quietSource&&row.fresh?null:`${marketPriceFeedInfo(row.feed).shortName} · ${time(row.asOf!)}${row.fresh?'':' · older snapshot'}`)
     :`Daily close · ${row.asOf}`;
   const body=<>
-    <div className="market-breakdown-heading"><div><div className="eyebrow">MARKET BREAKDOWN</div><h3>Sector funds, change from previous close</h3>
-      <p>{summary.priced?`Market date ${summary.session} · ${summary.priced} of ${summary.total} sector funds priced · ${summary.advancing} up, ${summary.declining} down${summary.unchanged?`, ${summary.unchanged} unchanged`:''}${summary.average==null?'':` · equal-weight average ${formatChange(summary.average)}`}`:'No sector fund has a saved price to compare yet.'}</p>
+    <div className="market-breakdown-heading"><div><div className="eyebrow">MARKET BREAKDOWN</div><h3>{fiveDay?'Sector funds, 5-session price return':'Sector funds, change from previous close'}</h3>
+      <p>{summary.priced?`${fiveDay?'Daily bars through':'Market date'} ${summary.session} · ${summary.priced} of ${summary.total} sector funds ${fiveDay?'with a saved return':'priced'} · ${summary.advancing} up, ${summary.declining} down${summary.unchanged?`, ${summary.unchanged} unchanged`:''}${summary.average==null?'':` · equal-weight average ${formatChange(summary.average)}`}`:'No sector fund has a saved price to compare yet.'}</p>
       {summary.priced>0&&<p className="market-breakdown-source">{[snapshotRows?`${snapshotRows} saved quote${snapshotRows===1?'':'s'}${sources.length?` (${sources.join(', ')})`:''}, ${freshSnapshots} within the freshness window`:'',closeRows?`${closeRows} daily close${closeRows===1?'':'s'}`:''].filter(Boolean).join(' · ')}</p>}</div>
       <div className="market-breakdown-controls">
+        <div className="market-breakdown-period" role="group" aria-label="Change period">{(['1d','5d'] as const).map(value=><button type="button" key={value} aria-pressed={prefs.period===value} onClick={()=>update({period:value})} title={value==='1d'?'Change since the previous close':'Price return over the last 5 completed sessions, tracked funds only'}>{value==='1d'?'Today':'5 sessions'}</button>)}</div>
         <label>Order<select value={prefs.sort} onChange={event=>update({sort:event.target.value as SectorSort})}><option value="strongest">Strongest first</option><option value="weakest">Weakest first</option><option value="sector">Sector A–Z</option><option value="ticker">Ticker A–Z</option></select></label>
         <label>Show<select value={prefs.filter} onChange={event=>update({filter:event.target.value as SectorFilter})}><option value="all">All 11 funds</option><option value="advancing">Advancing</option><option value="declining">Declining</option><option value="with-data">With a price</option><option value="missing">Without a price</option></select></label>
         <button type="button" onClick={exportCsv} disabled={!shown.length} title="Save the rows shown as a CSV file"><Download size={13}/>CSV</button>
@@ -74,8 +78,8 @@ export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,f
     {summary.notTracked===rows.length&&<div className="market-breakdown-empty" role="status"><strong>No sector funds are on your tracked list</strong>
       <p>Folio only shows prices it has saved for companies you track. Add the sector funds (XLK, XLC, XLY, XLF, XLV, XLI, XLE, XLP, XLU, XLB, XLRE) as confirmed companies to see them here. Nothing is estimated in the meantime.</p>
       {onAddCompany&&<button type="button" className="button secondary" onClick={onAddCompany}>Add a company</button>}</div>}
-    <div className="market-breakdown-legend" aria-hidden="true"><span><i className="loss"/>Below previous close</span><span><i className="gain"/>Above previous close</span><span><i className="axis"/>0% = previous close</span><span>Scale ±{extent}%</span></div>
-    <div className="market-breakdown-rows" role="list" aria-label="Sector funds" onKeyDown={onKeyDown}>
+    <div className="market-breakdown-legend" aria-hidden="true"><span><i className="loss"/>{fiveDay?'Negative return':'Below previous close'}</span><span><i className="gain"/>{fiveDay?'Positive return':'Above previous close'}</span><span><i className="axis"/>{fiveDay?'0% = 5 sessions earlier':'0% = previous close'}</span><span>Scale ±{extent}%</span></div>
+    <div className={`market-breakdown-rows${fiveDay?' no-spark':''}`} role="list" aria-label="Sector funds" onKeyDown={onKeyDown}>
       {shown.map(row=>{
         const geometry=barGeometry(row.changePct,extent);
         const tone=geometry?.side??'none';
@@ -86,7 +90,7 @@ export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,f
           <span className={`market-breakdown-change ${tone}`}>{row.state==='priced'?formatChange(row.changePct):'No price data'}</span>
           {row.state==='not-tracked'
             ?<small className="market-breakdown-note">{row.reason}</small>
-            :<span className="market-breakdown-spark"><SessionSparkline compact symbol={row.symbol} bars={charts.barsFor(row.symbol)} status={charts.statusFor(row.symbol)} session={row.session||undefined}/></span>}
+            :fiveDay?null:<span className="market-breakdown-spark"><SessionSparkline compact symbol={row.symbol} bars={charts.barsFor(row.symbol)} status={charts.statusFor(row.symbol)} session={row.session||undefined}/></span>}
           {row.state!=='not-tracked'&&<small className="market-breakdown-note">{source??row.reason}</small>}
         </>;
         return row.state==='not-tracked'
@@ -96,7 +100,8 @@ export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,f
     </div>
     {!shown.length&&<p className="market-breakdown-none" role="status">No sector funds match this filter.</p>}
     {summary.priced>0&&summary.strongest&&summary.weakest&&summary.strongest!==summary.weakest&&<p className="market-breakdown-foot">Widest gap between funds: {formatChange(summary.strongest.changePct)} {summary.strongest.symbol} versus {formatChange(summary.weakest.changePct)} {summary.weakest.symbol} ({summary.spread!.toFixed(2)} percentage points).</p>}
-    <p className="market-breakdown-foot">Change is measured from each fund’s previous close using saved quotes, or the latest daily close when no quote is saved. Funds from an earlier session{summary.olderSession?` (${summary.olderSession} now)`:''} are listed after current ones and marked. It describes price moves, not their cause, and is not a recommendation.{summary.noPrice+summary.notTracked>0?` ${summary.noPrice+summary.notTracked} fund${summary.noPrice+summary.notTracked===1?' has':'s have'} no price data and ${summary.noPrice+summary.notTracked===1?'shows':'show'} an explicit row instead of a bar.`:''}</p>
+    {fiveDay&&<p className="market-breakdown-foot">5-session return comes from each tracked fund’s saved completed daily bars. Funds you do not track, or without a saved return, show an explicit row instead of a bar. It describes price moves, not their cause, and is not a recommendation.</p>}
+    {!fiveDay&&<p className="market-breakdown-foot">Change is measured from each fund’s previous close using saved quotes, or the latest daily close when no quote is saved. Funds from an earlier session{summary.olderSession?` (${summary.olderSession} now)`:''} are listed after current ones and marked. It describes price moves, not their cause, and is not a recommendation.{summary.noPrice+summary.notTracked>0?` ${summary.noPrice+summary.notTracked} fund${summary.noPrice+summary.notTracked===1?' has':'s have'} no price data and ${summary.noPrice+summary.notTracked===1?'shows':'show'} an explicit row instead of a bar.`:''}</p>}
   </>;
   return collapsible
     ?<details className="panel market-breakdown" open={prefs.open} onToggle={event=>{if(event.currentTarget.open!==prefs.open)update({open:event.currentTarget.open});}}><summary>Market breakdown · sector funds</summary>{body}</details>

@@ -1,3 +1,13 @@
+# December 2, 2026 — notifications setup, desktop build fixes, service extras
+
+**Notifications:** Settings has a **Notifications** section (`NotificationSetup`) that detects where Folio is running (desktop app, browser or the Claude window), shows the real permission state, turns notifications on, sends a test and says exactly what happened. It reports "shown" only when the browser confirmed it; the desktop app and the Claude window can only report "handed to the system" (the Tauri plugin always reports permission as granted, so the real macOS or Windows switch cannot be read) and the section says so, with macOS and Windows troubleshooting steps. In the Claude window, alerts go through `osascript` on macOS or a PowerShell toast on Windows. The desktop app also gained a tray unread count, a single-instance lock (new Rust crate `tauri-plugin-single-instance`), a crash log, a `send_test_notification` command and ad-hoc signing on macOS.
+
+**Desktop build:** `.github/workflows/desktop.yml` now runs on demand from any branch (and on `v*` tags) with Node 22 and pnpm 10 to match the lockfile, runs a preflight (`scripts/desktop-preflight.mjs`) before the Tauri build, and uploads the macOS dmg and app archive and the Windows installer. START-MAC.md and START-WINDOWS.md have first-run steps (unidentified developer, SmartScreen, notification permission, Python 3.11+). The Windows installer still has no bundled monitor on purpose: starting one at sign-in could create a second, empty database beside your own. Nothing here has been built or run on a real Mac or Windows PC.
+
+**Service:** `GET /api/capabilities`, `GET /api/market/session`, `GET /api/export/full` (no credentials, keys or sessions) with `POST /api/import/validate` (dry run, writes nothing), removed holdings can be restored (`position_archive`, additive), opt-in daily backup rotation (`FOLIO_AUTO_BACKUP_KEEP`), ETag and gzip on `/api/state`, a slow-request log without tickers or bodies, `synchronous=NORMAL`, a `code` field on every error, a startup self-check, and a broken push key no longer stops the service starting. Market session state reads "unavailable" until `exchange_calendars` is installed: it is imported but not listed in `requirements.txt`.
+
+Checked: Python, frontend, type check, build and UI audit (see the verification run below this session's entries). Not verified: any notification appearing on a real Mac or Windows PC, the installers, the new workflow on GitHub, and the new screens with real prices and holdings.
+
 # December 2, 2026 — simpler shell, calmer Overview, sortable portfolio
 
 **Shell:** pages are titled by their name (the tagline headings and repeated eyebrow are gone) and the browser tab shows the section. The sidebar privacy card became a Keyboard shortcuts button; press **?** anywhere for the list. Sidebar groups now come from your saved groups (they were a fixed list) and the More tools / groups / pinned open-or-closed choice is remembered. The duplicate Market screen button and Private pill left the top bar.
@@ -9,6 +19,9 @@
 **Settings:** a search box shows every matching panel across tabs; Data & privacy starts with where your data lives. Lazy pages show a skeleton while loading.
 
 Not done: the Notifications section in Settings (waits for `NotificationSetup`); quick search already had recents and section jump.
+# December 2, 2026 — Market screen: status bar, views, wall display
+
+**Market screen (`?view=screen`):** a data-status bar states freshness once (prices current, no recent prices or no saved prices, feed, newest price time and age, current quote count, regular-hours clock with holidays not checked, when the monitor last answered, and a connection-lost state); per-tile and per-row source/time lines now appear only when a reading is older or a daily close. Overview, Movers, News and All panels views (keys 1-4, remembered in validated local storage; Overview lists the breakdown first, then movers, news, alerts, upcoming); mover and panel filters sit in collapsed rows that open with `/` and Ctrl/Cmd+K; a Today / 5 sessions switch on the sector breakdown (5 sessions uses only each tracked fund's saved daily-bar return, otherwise an explicit gap row); a Wall display (`W` or `&wall=1`) with large type, panels that rotate every 20 s (pause, step, wake lock when the browser allows it, Esc to leave) and a Full screen button (`F`); a loading skeleton and a clear could-not-connect state; compact header with a More menu; tabular numbers. Nothing is estimated; missing data stays missing.
 
 # December 2, 2026 — News read and saved marks, alert bulk actions and snooze
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Download, Keyboard, RefreshCw } from 'lucide-react';
+import { Bell, Download, Keyboard, Maximize, Monitor, RefreshCw } from 'lucide-react';
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import MarketBenchmarkStrip from './MarketBenchmarkStrip';
 import SessionSparkline from './SessionSparkline';
@@ -22,7 +22,13 @@ import type { MarketMoverFilters } from './marketMoverFilters';
 import MarketHeatmap from './LazyMarketHeatmap';
 import SavedArticleReader from './SavedArticleReader';
 import type { Bar, EventItem, Instrument, Snapshot } from './types';
+import MarketStatusBar from './MarketStatusBar';
+import { computeMarketStatus } from './marketStatus';
+import { SCREEN_VIEWS, VIEW_FULL, VIEW_KEY, VIEW_LABEL, VIEW_PANELS, WALL_ROTATE_MS, nextWallPage, readView, viewForKey, wallPages, wallRequested } from './marketScreenPrefs';
+import type { ScreenView } from './marketScreenPrefs';
+import { startVisibleInterval } from './visibleInterval';
 import './market-screen.css';
+import './market-screen-ui.css';
 
 const InteractiveProChart = lazy(() => import('./InteractiveProChart'));
 
@@ -88,6 +94,17 @@ export default function MarketScreen() {
   const [sizes, setSizes] = useState(savedPanelSizes);
   const [visiblePanels, setVisiblePanels] = useState<Record<PanelId,boolean>>(savedPanelVisibility);
   const [layoutPreset, setLayoutPreset] = useState<LayoutPresetId>(savedLayoutPreset);
+  const [view, setView] = useState<ScreenView>(readView);
+  const [wall, setWall] = useState(() => wallRequested(location.search));
+  const [wallIndex, setWallIndex] = useState(0);
+  const [wallPaused, setWallPaused] = useState(false);
+  const [wakeLockOn, setWakeLockOn] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [lastOkAt, setLastOkAt] = useState(Date.now);
+  const [moverToolsOpen, setMoverToolsOpen] = useState(false);
+  const [newsToolsOpen, setNewsToolsOpen] = useState(false);
+  const [alertToolsOpen, setAlertToolsOpen] = useState(false);
+  const [eventToolsOpen, setEventToolsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [refreshStatus, setRefreshStatus] = useState('');
@@ -166,16 +183,70 @@ export default function MarketScreen() {
   }
   const moverSearchRef=useRef<HTMLInputElement>(null);
   const newsSearchRef=useRef<HTMLInputElement>(null);
+  const viewRef=useRef(view);viewRef.current=view;
+  const wallRef=useRef(wall);wallRef.current=wall;
+  function chooseView(next:ScreenView) {
+    setView(next);
+    try { localStorage.setItem(VIEW_KEY,next); } catch { /* The view still applies for this session. */ }
+    setLayoutMessage(`${VIEW_LABEL[next]} view.`);
+  }
+  function setWallMode(on:boolean) {
+    setWall(on);setWallIndex(0);setWallPaused(false);
+    try { const url=new URL(location.href); if(on)url.searchParams.set('wall','1'); else url.searchParams.delete('wall'); history.replaceState(null,'',url); } catch { /* The address bar is optional. */ }
+  }
+  async function toggleFullscreen() {
+    try { if(document.fullscreenElement)await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+    catch { setLayoutMessage('Full screen is not available in this window.'); }
+  }
+  // Open a tool that lives in a panel the current view hides, then focus it.
+  function focusTool(panel:'active'|'news') {
+    const current=viewRef.current;
+    if(current!=='all'&&!VIEW_PANELS[current].includes(panel==='news'?'news':'winners'))chooseView(panel==='news'?'news':'movers');
+    if(panel==='news')setNewsToolsOpen(true); else setMoverToolsOpen(true);
+    window.setTimeout(()=>(panel==='news'?newsSearchRef:moverSearchRef).current?.focus(),60);
+  }
+  useEffect(()=>{
+    const onFullscreen=()=>setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange',onFullscreen);
+    return()=>document.removeEventListener('fullscreenchange',onFullscreen);
+  },[]);
+  useEffect(()=>{
+    // Wall display: keep the screen awake when the browser allows it (optional; never required).
+    if(!wall)return;
+    type Lock={release:()=>Promise<void>};
+    const api=(navigator as Navigator&{wakeLock?:{request:(type:'screen')=>Promise<Lock>}}).wakeLock;
+    let lock:Lock|null=null;let cancelled=false;
+    const acquire=async()=>{
+      if(!api||document.hidden)return;
+      try { const next=await api.request('screen'); if(cancelled){void next.release();return;} lock=next;setWakeLockOn(true); }
+      catch { setWakeLockOn(false); }
+    };
+    void acquire();
+    const onVisible=()=>{if(!document.hidden)void acquire();};
+    document.addEventListener('visibilitychange',onVisible);
+    return()=>{cancelled=true;document.removeEventListener('visibilitychange',onVisible);void lock?.release().catch(()=>{});setWakeLockOn(false);};
+  },[wall]);
+  useEffect(()=>{
+    if(!wall||wallPaused)return;
+    return startVisibleInterval(()=>setWallIndex(index=>index+1),WALL_ROTATE_MS);
+  },[wall,wallPaused]);
   useEffect(()=>{
     const onKeyDown=(event:KeyboardEvent)=>{
       const target=event.target;
       const typing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-      if(event.key==='Escape'){setShowShortcuts(false);return;}
-      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();newsSearchRef.current?.focus();return;}
+      if(event.key==='Escape'){if(wallRef.current&&!shortcutsRef.current&&!document.fullscreenElement)setWallMode(false);setShowShortcuts(false);return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();focusTool('news');return;}
       if(typing||event.altKey||event.ctrlKey||event.metaKey||(event.shiftKey&&event.key!=='?'))return;
-      if(event.key==='/'){event.preventDefault();moverSearchRef.current?.focus();}
+      const key=event.key.toLowerCase();
+      if(event.key==='/'){event.preventDefault();focusTool('active');}
       else if(event.key==='?'){event.preventDefault();setShowShortcuts(value=>!value);}
-      else if(event.key.toLowerCase()==='r'){event.preventDefault();void refreshSources();}
+      else if(key==='r'){event.preventDefault();void refreshSources();}
+      else if(key==='w'){event.preventDefault();setWallMode(!wallRef.current);}
+      else if(key==='f'){event.preventDefault();void toggleFullscreen();}
+      else if(viewForKey(key)&&!wallRef.current){event.preventDefault();chooseView(viewForKey(key)!);}
+      else if(wallRef.current&&(event.key==='ArrowRight'||key==='n')){event.preventDefault();setWallIndex(index=>index+1);}
+      else if(wallRef.current&&event.key==='ArrowLeft'){event.preventDefault();setWallIndex(index=>index-1);}
+      else if(wallRef.current&&event.key===' '){event.preventDefault();setWallPaused(value=>!value);}
     };
     window.addEventListener('keydown',onKeyDown);
     return()=>window.removeEventListener('keydown',onKeyDown);
@@ -206,6 +277,7 @@ export default function MarketScreen() {
   const [hourlyError, setHourlyError] = useState('');
   const [showNotifications,setShowNotifications]=useState(false);
   const [showShortcuts,setShowShortcuts]=useState(false);
+  const shortcutsRef=useRef(false);shortcutsRef.current=showShortcuts;
   const [chart,setChart]=useState<{symbol:string;bars:Bar[];intraday:Bar[];partial:boolean}|null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [chartRetry, setChartRetry] = useState(0);
@@ -256,7 +328,7 @@ export default function MarketScreen() {
         let next: Snapshot;
         try { next = await request<Snapshot>('/api/state'); }
         catch { await login(); next = await request<Snapshot>('/api/state'); }
-        if (active) { setSnapshot(next); setError(''); deliverDesktopAlerts(next.alerts, next.settings); }
+        if (active) { setSnapshot(next); setError(''); setLastOkAt(Date.now()); deliverDesktopAlerts(next.alerts, next.settings); }
       } catch {
         if (active) setError('Connection interrupted. Showing the last saved data.');
       } finally { snapshotBusy = false; }
@@ -311,6 +383,15 @@ export default function MarketScreen() {
   // Shared cache: one request per ticker however many panels show it, refreshed each minute.
   const sessionBars=useSessionBars(chartSymbols?chartSymbols.split(','):[],{feed:selectedFeed,refreshToken:refreshRevision});
 
+  const marketStatus=useMemo(()=>{
+    // One quote per symbol: a tracked company's own saved quote wins over the service's reference reading.
+    const quotes=new Map<string,{timestamp:string|null;feed?:MarketPriceFeed|null;fresh?:boolean|null}>();
+    for(const item of snapshot?.market_benchmarks||[])quotes.set(item.symbol,item);
+    for(const item of snapshot?.sector_benchmarks||[])quotes.set(item.symbol,item);
+    for(const item of snapshot?.instruments||[])if(item.market_quote)quotes.set(item.symbol,item.market_quote);
+    return computeMarketStatus([...quotes.values()],selectedFeed,snapshot?.settings.timezone||'America/New_York');
+  },[snapshot,selectedFeed]);
+
   const scopedNews = useMemo(() => {
     const company = (snapshot?.events || []).filter(event => !event.occurs_at && ['company','news'].includes(event.kind))
       .map(event => ({...event, origin: 'company' as const, text: event.summary || ''}));
@@ -320,7 +401,12 @@ export default function MarketScreen() {
     return {all:groupSavedArticles(sorted),company:groupSavedArticles(sorted.filter(item=>item.origin==='company')),market:groupSavedArticles(sorted.filter(item=>item.origin==='market'))};
   }, [snapshot?.events, market]);
   const news=scopedNews.all;
-  if (!snapshot) return <main className="market-screen"><h1>Folio market screen</h1><p>{error ? 'Could not connect. Open Folio to sign in or check the monitor connection.' : 'Connecting to your monitor…'}</p><a href="/?view=overview">Open Folio</a></main>;
+  if (!snapshot) return <main className="market-screen" aria-busy={!error}>
+    <header className="market-screen-header"><div><span>FOLIO</span><h1>Market screen</h1></div></header>
+    {error
+      ? <section className="ms-empty" role="alert"><h2>Could not connect to your monitor</h2><p>Open Folio to sign in or check the monitor connection, then try again. No prices are shown until it answers.</p><div><button type="button" onClick={()=>setRefreshRevision(value=>value+1)}>Try again</button><a href="/?view=overview">Open Folio</a></div></section>
+      : <><p role="status" className="ms-connecting">Connecting to your monitor…</p><div className="ms-skeleton" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div></>}
+  </main>;
 
   const latestSession = moverUniverse.latest;
   const ranked = moverUniverse.ranked;
@@ -384,7 +470,7 @@ export default function MarketScreen() {
       title={`${item.name} · ${item.groups.join(', ')} · ${quote ? marketPriceFeedInfo(quote.feed).clockLabel : 'Daily close'}${older ? ' · older snapshot' : ''}`}
       onOpen={setSelectedSymbol}>
       <strong>{item.symbol}</strong><SessionSparkline symbol={item.symbol} bars={!quote||quote.feed===selectedFeed?sessionBars.barsFor(item.symbol):[]} status={sessionBars.statusFor(item.symbol)} session={quoteSessionKey(quote?.timestamp||item.quote?.date||'')}/><span>{price(item)==null?'—':`$${price(item)!.toFixed(2)}`}</span><b>{percent(item.indicators.daily_pct)}</b>
-      <small>{quote ? `${marketPriceFeedInfo(quote.feed).clockLabel} · ${time(quote.timestamp)}${older?' · older snapshot':''}` : `Daily close · ${item.quote?.date}`}</small>
+      {(older||!quote)&&<small>{quote ? `${marketPriceFeedInfo(quote.feed).clockLabel} · ${time(quote.timestamp)} · older snapshot` : `Daily close · ${item.quote?.date}`}</small>}
     </QuotePreviewTarget>;
   };
   const hourlyFeed=selectedFeed;
@@ -401,21 +487,45 @@ export default function MarketScreen() {
     window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
 
-  return <main className="market-screen">
-    <header className="market-screen-header">
-      <div><span>FOLIO</span><h1>Market screen</h1><p>Updated {time(snapshot.server_time)} · {snapshot.settings.timezone.replace('_',' ')}</p></div>
-      <nav><a href="/?view=overview">Open Folio</a>
-        <button type="button" onClick={exportCsv} title="Save your tracked prices, daily changes, hourly moves, and benchmarks as a CSV file"><Download size={16}/>Export CSV</button>
+  const hasPanel:Record<PanelId,boolean>={breakdown:true,winners:winners.length>0,losers:losers.length>0,active:true,hourly:hourlyRows.length>0,news:filteredNews.length>0,alerts:filteredAlerts.length>0,events:events.length>0,heatmap:snapshot.instruments.length>0};
+  const pages=wallPages(hasPanel) as PanelId[][];
+  const wallAt=nextWallPage(wallIndex,pages.length,0);
+  const activeIds:PanelId[]=wall?pages[wallAt]:view==='all'?layout.filter(id=>visiblePanels[id]):[...VIEW_PANELS[view]] as PanelId[];
+  const arranging=editingLayout&&view==='all'&&!wall;
+  const activeFilterCount=(Object.keys(DEFAULT_MARKET_MOVER_FILTERS) as (keyof MarketMoverFilters)[]).filter(key=>moverFilters[key]!==DEFAULT_MARKET_MOVER_FILTERS[key]).length;
+  const filterNote=(count:number)=>count?` · ${count} on`:'';
+  const newsFilterCount=[newsQuery.trim(),newsScope!=='all',newsSource,newsSymbol,newsDays,newsOrder!=='latest'].filter(Boolean).length;
+  const alertFilterCount=[alertQuery.trim(),alertSymbol,alertKind,alertStatus!=='active',alertLimit!==25].filter(Boolean).length;
+  const eventFilterCount=[eventQuery.trim(),eventSymbol,eventSource,eventKind,eventDays!==30,eventLimit!==20].filter(Boolean).length;
+  const wallLabels=pages[wallAt].map(id=>PANEL_LABEL[id]).join(' and ');
+  return <main className={`market-screen${wall?' ms-wall':''}`} data-view={wall?'wall':view}>
+    {wall?<header className="market-screen-header ms-wall-header">
+      <div><span>FOLIO</span><h1>Market screen</h1></div>
+      <div className="ms-wall-controls" role="group" aria-label="Wall display controls">
+        <span>{wallLabels} · page {wallAt+1} of {pages.length}{pages.length>1?(wallPaused?' · paused':` · changes every ${WALL_ROTATE_MS/1000} s`):''}{wakeLockOn?' · screen kept awake':''}</span>
+        {pages.length>1&&<><button type="button" onClick={()=>setWallIndex(index=>index-1)} aria-label="Previous page">←</button><button type="button" aria-pressed={wallPaused} onClick={()=>setWallPaused(value=>!value)}>{wallPaused?'Resume':'Pause'}</button><button type="button" onClick={()=>setWallIndex(index=>index+1)} aria-label="Next page">→</button></>}
+        <button type="button" onClick={()=>setWallMode(false)}>Exit wall display</button>
+      </div>
+    </header>:<header className="market-screen-header">
+      <div><span>FOLIO</span><h1>Market screen</h1><p>Times in {snapshot.settings.timezone.replace('_',' ')}</p></div>
+      <div className="ms-views" role="group" aria-label="Screen view">{SCREEN_VIEWS.map(id=><button type="button" key={id} aria-pressed={view===id} onClick={()=>chooseView(id)}>{VIEW_LABEL[id]}</button>)}</div>
+      <nav aria-label="Screen actions"><a href="/?view=overview">Open Folio</a>
+        <button type="button" onClick={()=>setWallMode(true)} title="Large type, panels rotate, no controls (W)"><Monitor size={16}/>Wall display</button>
+        <button type="button" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()} title="Full screen (F)"><Maximize size={16}/>{fullscreen?'Exit full screen':'Full screen'}</button>
         <button type="button" aria-expanded={showNotifications} aria-label={`Notifications, ${alerts.length} unread`} onClick={()=>setShowNotifications(value=>!value)}><Bell size={16}/> {alerts.length}</button>
-        <button type="button" aria-expanded={showShortcuts} onClick={()=>setShowShortcuts(value=>!value)}><Keyboard size={16}/>Shortcuts</button>
-        <button type="button" aria-pressed={editingLayout} onClick={() => setEditingLayout(!editingLayout)}>{editingLayout ? 'Done arranging' : 'Arrange panels'}</button>
-        {editingLayout && <button type="button" onClick={() => applyLayoutPreset('default')}>Reset layout</button>}
-        <button type="button" onClick={() => { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('folio-theme', next); document.documentElement.dataset.theme = next; setTheme(next); }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
-        {!desktopNotificationsSupported() && <small>System notifications are unavailable in this window.</small>}
-        {(!notificationsOn || browserNotificationPermission()==='denied' || browserNotificationPermission()==='default') && <button type="button" onClick={() => void enableDesktopNotifications().then(() => { setNotificationsOn(true); setNotificationMessage('Notifications enabled on this device.'); }).catch(reason => setNotificationMessage(reason instanceof Error ? reason.message : 'Notifications unavailable.'))}>Enable notifications</button>}
+        <button type="button" aria-expanded={showShortcuts} onClick={()=>setShowShortcuts(value=>!value)} title="Keyboard shortcuts (?)"><Keyboard size={16}/>Shortcuts</button>
+        <details className="ms-more"><summary>More</summary><div>
+          <button type="button" onClick={exportCsv} title="Save your tracked prices, daily changes, hourly moves, and benchmarks as a CSV file"><Download size={16}/>Export CSV</button>
+          {view==='all'&&<button type="button" aria-pressed={editingLayout} onClick={() => setEditingLayout(!editingLayout)}>{editingLayout ? 'Done arranging' : 'Arrange panels'}</button>}
+          {arranging && <button type="button" onClick={() => applyLayoutPreset('default')}>Reset layout</button>}
+          <button type="button" onClick={() => { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('folio-theme', next); document.documentElement.dataset.theme = next; setTheme(next); }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
+          {(!notificationsOn || browserNotificationPermission()==='denied' || browserNotificationPermission()==='default') && <button type="button" onClick={() => void enableDesktopNotifications().then(() => { setNotificationsOn(true); setNotificationMessage('Notifications enabled on this device.'); }).catch(reason => setNotificationMessage(reason instanceof Error ? reason.message : 'Notifications unavailable.'))}>Enable notifications</button>}
+          {!desktopNotificationsSupported() && <small>System notifications are unavailable in this window.</small>}
+        </div></details>
       </nav>
-    </header>
-    {showNotifications&&<section className="market-screen-box market-notification-panel" aria-label="New notifications">
+    </header>}
+    <MarketStatusBar status={marketStatus} feed={selectedFeed} timeZone={snapshot.settings.timezone} monitorAt={lastOkAt} connectionLost={!!error} onConnect={()=>window.location.assign('/?view=settings')}/>
+    {showNotifications&&!wall&&<section className="market-screen-box market-notification-panel" aria-label="New notifications">
       <header><h2>Notifications</h2><a href="/?view=alerts">Open inbox</a></header>
       {alertActionMessage&&<p role="status">{alertActionMessage}</p>}
       {alerts.slice(0,5).map(alert=><article key={alert.id}><small>{time(alert.created_at)} · {alert.symbol}</small><h3>{alert.title}</h3><button type="button" className="text-button" disabled={alertAction!==null} onClick={()=>void markAlertRead(alert.id)}>Mark read</button></article>)}
@@ -423,13 +533,13 @@ export default function MarketScreen() {
       <small>{notificationsOn?'System notifications enabled on this device.':'Enable notifications to send alerts to this device’s notification center.'}</small>
     </section>}
     {showShortcuts&&<section className="market-shortcuts" role="dialog" aria-label="Market screen keyboard shortcuts">
-      <header><h2>Keyboard shortcuts</h2><button type="button" onClick={()=>setShowShortcuts(false)}>Close</button></header>
-      <dl><div><dt><kbd>/</kbd></dt><dd>Search daily movers</dd></div><div><dt><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>K</kbd></dt><dd>Search latest news</dd></div><div><dt><kbd>R</kbd></dt><dd>Check news sources</dd></div><div><dt><kbd>?</kbd></dt><dd>Open or close this guide</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Close this guide or company details</dd></div></dl>
+      <header><h2>Keyboard shortcuts</h2><button type="button" autoFocus onClick={()=>setShowShortcuts(false)}>Close</button></header>
+      <dl><div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Overview, Movers, News, All panels</dd></div><div><dt><kbd>W</kbd></dt><dd>Wall display on or off</dd></div><div><dt><kbd>F</kbd></dt><dd>Full screen on or off</dd></div><div><dt><kbd>/</kbd></dt><dd>Search daily movers</dd></div><div><dt><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>K</kbd></dt><dd>Search latest news</dd></div><div><dt><kbd>R</kbd></dt><dd>Check news sources</dd></div><div><dt><kbd>←</kbd> <kbd>→</kbd> <kbd>Space</kbd></dt><dd>Wall display: page, pause</dd></div><div><dt><kbd>?</kbd></dt><dd>Open or close this guide</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Close this guide or company details; leave wall display</dd></div></dl>
     </section>}
-    {!!snapshot.market_benchmarks?.length&&<MarketBenchmarkStrip quotes={snapshot.market_benchmarks} timezone={snapshot.settings.timezone} selectedFeed={selectedFeed} onConnect={()=>window.location.assign('/?view=settings')}/>}
+    {!!snapshot.market_benchmarks?.length&&<MarketBenchmarkStrip quietSource quotes={snapshot.market_benchmarks} timezone={snapshot.settings.timezone} selectedFeed={selectedFeed} onConnect={()=>window.location.assign('/?view=settings')}/>}
     {(error || newsError || notificationMessage) && <p role="status">{[error,newsError,notificationMessage].filter(Boolean).join(' ')}</p>}
-    <section className="market-mover-toolbar" aria-label="Daily mover filters">
-      <header><div><h2>Focus daily movers</h2><p>{ranked.length} confirmed names with a comparable session change · {freshMoverCount} fresh quotes · charts follow the visible lists.</p></div><button type="button" onClick={()=>updateMoverFilters({...DEFAULT_MARKET_MOVER_FILTERS})}>Reset filters</button></header>
+    {!wall&&view!=='news'&&<details className="market-mover-toolbar" open={moverToolsOpen} onToggle={event=>setMoverToolsOpen(event.currentTarget.open)}>
+      <summary><span>Focus daily movers{filterNote(activeFilterCount)}</span><small>{ranked.length} confirmed names with a comparable session change · {freshMoverCount} fresh quotes</small></summary>
       <div className="market-mover-filter-grid">
         <label>Find a company<input ref={moverSearchRef} type="search" value={moverFilters.query} onChange={event=>updateMoverFilters({...moverFilters,query:event.target.value})} placeholder="Ticker or company"/></label>
         <label>Tracked group<select value={moverGroups.includes(moverFilters.group)?moverFilters.group:''} onChange={event=>updateMoverFilters({...moverFilters,group:event.target.value})}><option value="">All groups</option>{moverGroups.map(group=><option key={group} value={group}>{group}</option>)}</select></label>
@@ -438,9 +548,10 @@ export default function MarketScreen() {
         <label>Order<select value={moverFilters.sort} onChange={event=>updateMoverFilters({...moverFilters,sort:event.target.value as MarketMoverFilters['sort']})}><option value="largest">Largest moves first</option><option value="smallest">Smallest moves first</option><option value="ticker">Ticker A–Z</option></select></label>
         <label>Rows per list<select value={moverFilters.limit} onChange={event=>updateMoverFilters({...moverFilters,limit:Number(event.target.value) as MarketMoverFilters['limit']})}><option value="4">4</option><option value="8">8</option><option value="10">10</option></select></label>
       </div>
+      <button type="button" className="ms-reset" onClick={()=>updateMoverFilters({...DEFAULT_MARKET_MOVER_FILTERS})}>Reset filters</button>
       {moverFilterNotice&&<p role="status">{moverFilterNotice}</p>}
-    </section>
-    {editingLayout && <><p className="market-layout-instructions">Drag or move panels, choose a layout, and show only the panels you use. Your layout is saved on this device.</p>
+    </details>}
+    {arranging && <><p className="market-layout-instructions">Drag or move panels, choose a layout, and show only the panels you use. Your layout is saved on this device.</p>
       <section className="market-layout-manager" aria-label="Market screen layout options">
         <label className="market-layout-preset">Layout preset<select aria-label="Market screen layout preset" value={layoutPreset} onChange={event=>{const value=event.target.value as LayoutPresetId;if(value!=='custom')applyLayoutPreset(value);}}>
           <option value="custom" disabled>Custom layout</option>{Object.entries(LAYOUT_PRESETS).map(([id,preset])=><option value={id} key={id}>{preset.label}</option>)}
@@ -451,11 +562,11 @@ export default function MarketScreen() {
       </section>
     </>}
     <p className="screen-reader-status" role="status" aria-live="polite">{layoutMessage}</p>
-    <div className="market-screen-layout">
-      {layout.filter(id=>visiblePanels[id]).map((id,index) => <div key={id} className={`market-layout-panel market-layout-${id}`} data-width={panelSize(id).width} data-height={panelSize(id).height}
-        onDragOver={event => { if (editingLayout && dragging && dragging !== id) event.preventDefault(); }}
+    <div className="market-screen-layout" data-count={activeIds.length}>
+      {activeIds.map((id,index) => <div key={id} className={`market-layout-panel market-layout-${id}`} data-width={view==='all'&&!wall?panelSize(id).width:wall?(activeIds.length===1?'full':'half'):VIEW_FULL[view as 'overview'].includes(id)?'full':'half'} data-height={view==='all'&&!wall?panelSize(id).height:'auto'}
+        onDragOver={event => { if (arranging && dragging && dragging !== id) event.preventDefault(); }}
         onDrop={event => { event.preventDefault(); dropPanel(id); }}>
-        {editingLayout && <div className="market-layout-controls">
+        {arranging && <div className="market-layout-controls">
           <span draggable onDragStart={event => { setDragging(id); event.dataTransfer.effectAllowed='move'; event.dataTransfer.setData('text/plain',id); }} onDragEnd={() => setDragging(null)} className="market-drag-handle" title={`Drag ${PANEL_LABEL[id]}`}>⠿ {PANEL_LABEL[id]}</span>
           <button type="button" disabled={index===0} aria-label={`Move ${PANEL_LABEL[id]} earlier`} onClick={() => movePanel(id,-1)}>← Move</button>
           <button type="button" disabled={index===layout.length-1} aria-label={`Move ${PANEL_LABEL[id]} later`} onClick={() => movePanel(id,1)}>Move →</button>
@@ -463,7 +574,7 @@ export default function MarketScreen() {
           <label>Height<select aria-label={`${PANEL_LABEL[id]} height`} value={panelSize(id).height} onChange={event=>updateSizes({...sizes,[id]:{...panelSize(id),height:event.target.value as PanelSize['height']}})}><option value="auto">Automatic</option><option value="compact">Compact</option><option value="tall">Tall</option></select></label>
         </div>}
         {id==='active' ? <MostActivePanel instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} limit={moverFilters.limit} onOpen={setSelectedSymbol} refreshToken={refreshRevision}/>
-        : id==='breakdown' ? <MarketBreakdown instruments={snapshot.instruments} sectorBenchmarks={snapshot.sector_benchmarks} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
+        : id==='breakdown' ? <MarketBreakdown quietSource instruments={snapshot.instruments} sectorBenchmarks={snapshot.sector_benchmarks} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
         : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small></header>
           <div className="market-screen-tiles">{(id==='winners'?winners:losers).map(priceButton)}</div>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
         </section> : id==='heatmap' ? <section className="market-screen-map"><MarketHeatmap instruments={snapshot.instruments} onCompany={setSelectedSymbol} defaultOpen/></section>
@@ -475,22 +586,22 @@ export default function MarketScreen() {
               <small>{time(row.move.baseline_at)} → {time(row.move.observed_at)} · {row.feed}</small></button>) : <p>{currentHourly?.fresh_quote_count?'No minute bar near the start of this window yet.':'Waiting for a fresh price from the selected feed.'}</p>}
           </div>)}</div>
         </section> : id==='news' ? <section className="market-screen-news market-screen-box"><header><h2>Latest news</h2><div className="screen-news-actions"><button type="button" onClick={()=>void refreshSources()} disabled={refreshing}><RefreshCw size={14}/> {refreshing?'Checking…':'Check sources'}</button><a href="/?view=news">All news</a></div></header>{newsError&&<small>{newsError}</small>}{refreshStatus&&<p role="status">{refreshStatus}</p>}
-          <div className="screen-news-filters"><label>Search news<input ref={newsSearchRef} type="search" value={newsQuery} onChange={event=>setNewsQuery(event.target.value)} placeholder="Company, ticker or topic"/></label>
+          <details className="screen-filters" open={newsToolsOpen} onToggle={event=>setNewsToolsOpen(event.currentTarget.open)}><summary>Filters{filterNote(newsFilterCount)}</summary><div className="screen-news-filters"><label>Search news<input ref={newsSearchRef} type="search" value={newsQuery} onChange={event=>setNewsQuery(event.target.value)} placeholder="Company, ticker or topic"/></label>
             <label>Coverage<select value={newsScope} onChange={event=>{setNewsScope(event.target.value as typeof newsScope);setNewsSource('');setNewsSymbol('');}}><option value="all">All coverage</option><option value="company">Company news</option><option value="market">Market news</option></select></label>
             <label>Company mentioned<select value={newsSymbol} onChange={event=>setNewsSymbol(event.target.value)}><option value="">All companies</option>{newsSymbols.map(symbol=><option key={symbol}>{symbol}</option>)}</select></label>
             <label>Publisher<select value={newsSource} onChange={event=>setNewsSource(event.target.value)}><option value="">All publishers</option>{newsSources.map(source=><option key={source}>{source}</option>)}</select></label>
             <label>Published<select value={newsDays} onChange={event=>setNewsDays(Number(event.target.value) as 0|1|3|7)}><option value="0">Any saved date</option><option value="1">Past 24 hours</option><option value="3">Past 3 days</option><option value="7">Past 7 days</option></select></label>
             <label>Order<select value={newsOrder} onChange={event=>setNewsOrder(event.target.value as typeof newsOrder)}><option value="latest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-            <button type="button" onClick={()=>{setNewsQuery('');setNewsScope('all');setNewsSource('');setNewsSymbol('');setNewsDays(0);setNewsOrder('latest');}}>Reset news filters</button></div>
+            <button type="button" onClick={()=>{setNewsQuery('');setNewsScope('all');setNewsSource('');setNewsSymbol('');setNewsDays(0);setNewsOrder('latest');}}>Reset news filters</button></div></details>
           <small>{Math.min(filteredNews.length,30)} of {filteredNews.length} matching articles · {newsPool.length} saved groups · all linked tickers remain attached to each story</small>
-          {filteredNews.slice(0,30).map(item => <article key={item.origin+':'+item.id}><small>{item.linkedSymbols || 'Market'} · {item.source} · {time(item.published_at)}</small><h3>{item.title}</h3>{showArticle(item)}</article>)}
+          {filteredNews.slice(0,wall?8:30).map(item => <article key={item.origin+':'+item.id}><small>{item.linkedSymbols || 'Market'} · {item.source} · {time(item.published_at)}</small><h3>{item.title}</h3>{!wall&&showArticle(item)}</article>)}
           {!filteredNews.length && <p>No saved news matches these filters.</p>}
         </section> : id==='alerts' ? <section className="market-screen-alerts market-screen-box"><header><h2>Alerts <span>{filteredAlerts.length} / {alertRows.length}</span></h2><a href="/?view=alerts">Alert inbox</a></header>
-          <div className="screen-news-filters"><label>Search alerts<input type="search" value={alertQuery} onChange={event=>setAlertQuery(event.target.value)} placeholder="Ticker or alert detail"/></label><label>Company<select value={alertSymbol} onChange={event=>setAlertSymbol(event.target.value)}><option value="">All companies</option>{alertSymbols.map(symbol=><option key={symbol}>{symbol}</option>)}</select></label><label>Type<select value={alertKind} onChange={event=>setAlertKind(event.target.value)}><option value="">All alert types</option>{alertKinds.map(kind=><option key={kind}>{kind.replaceAll('_',' ')}</option>)}</select></label><label>Status<select value={alertStatus} onChange={event=>setAlertStatus(event.target.value as typeof alertStatus)}><option value="active">Unread and not snoozed</option><option value="unread">All unread</option><option value="read">Read history</option><option value="all">All saved alerts</option></select></label><label>Show<select value={alertLimit} onChange={event=>setAlertLimit(Number(event.target.value) as typeof alertLimit)}><option value="10">10 alerts</option><option value="25">25 alerts</option><option value="50">50 alerts</option></select></label><button type="button" onClick={()=>{setAlertQuery('');setAlertSymbol('');setAlertKind('');setAlertStatus('active');setAlertLimit(25);}}>Reset alert filters</button></div>
-          {filteredAlerts.slice(0,alertLimit).map(alert => <article key={alert.id}><small>{alert.symbol} · {time(alert.created_at)}{alert.snoozed_until&&Date.parse(alert.snoozed_until)>Date.now()?' · snoozed':''}</small><h3>{alert.title}</h3><p>{alert.body?.slice(0,240)}</p>{(alert.body?.length||0)>240&&<details><summary>Read full alert details</summary><p>{alert.body}</p></details>}</article>)}
+          <details className="screen-filters" open={alertToolsOpen} onToggle={event=>setAlertToolsOpen(event.currentTarget.open)}><summary>Filters{filterNote(alertFilterCount)}</summary><div className="screen-news-filters"><label>Search alerts<input type="search" value={alertQuery} onChange={event=>setAlertQuery(event.target.value)} placeholder="Ticker or alert detail"/></label><label>Company<select value={alertSymbol} onChange={event=>setAlertSymbol(event.target.value)}><option value="">All companies</option>{alertSymbols.map(symbol=><option key={symbol}>{symbol}</option>)}</select></label><label>Type<select value={alertKind} onChange={event=>setAlertKind(event.target.value)}><option value="">All alert types</option>{alertKinds.map(kind=><option key={kind}>{kind.replaceAll('_',' ')}</option>)}</select></label><label>Status<select value={alertStatus} onChange={event=>setAlertStatus(event.target.value as typeof alertStatus)}><option value="active">Unread and not snoozed</option><option value="unread">All unread</option><option value="read">Read history</option><option value="all">All saved alerts</option></select></label><label>Show<select value={alertLimit} onChange={event=>setAlertLimit(Number(event.target.value) as typeof alertLimit)}><option value="10">10 alerts</option><option value="25">25 alerts</option><option value="50">50 alerts</option></select></label><button type="button" onClick={()=>{setAlertQuery('');setAlertSymbol('');setAlertKind('');setAlertStatus('active');setAlertLimit(25);}}>Reset alert filters</button></div></details>
+          {filteredAlerts.slice(0,wall?8:alertLimit).map(alert => <article key={alert.id}><small>{alert.symbol} · {time(alert.created_at)}{alert.snoozed_until&&Date.parse(alert.snoozed_until)>Date.now()?' · snoozed':''}</small><h3>{alert.title}</h3><p>{alert.body?.slice(0,240)}</p>{(alert.body?.length||0)>240&&<details><summary>Read full alert details</summary><p>{alert.body}</p></details>}</article>)}
           {!filteredAlerts.length && <p>No alerts match these filters.</p>}
         </section> : <section className="market-screen-coming"><header><h2>Coming up <span>({events.length} of {matchingEvents.length})</span></h2><a href="/?view=events">Calendar</a></header>
-          <div className="screen-news-filters"><label>Search events<input type="search" value={eventQuery} onChange={event=>setEventQuery(event.target.value)} placeholder="Ticker, company or event"/></label><label>Company<select value={eventSymbol} onChange={event=>setEventSymbol(event.target.value)}><option value="">All companies</option>{eventSymbols.map(symbol=><option key={symbol}>{symbol}</option>)}</select></label><label>Event type<select value={eventKind} onChange={event=>setEventKind(event.target.value)}><option value="">All event types</option>{eventKinds.map(kind=><option key={kind}>{kind.replaceAll('_',' ')}</option>)}</select></label><label>Source<select value={eventSource} onChange={event=>setEventSource(event.target.value)}><option value="">All sources</option>{eventSources.map(source=><option key={source}>{source}</option>)}</select></label><label>Horizon<select value={eventDays} onChange={event=>setEventDays(Number(event.target.value) as 1|7|30|90)}><option value="1">Next 24 hours</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option><option value="90">Next 90 days</option></select></label><label>Show<select value={eventLimit} onChange={event=>setEventLimit(Number(event.target.value) as typeof eventLimit)}><option value="10">10 events</option><option value="20">20 events</option><option value="50">50 events</option></select></label><button type="button" onClick={()=>{setEventQuery('');setEventSymbol('');setEventSource('');setEventKind('');setEventDays(30);setEventLimit(20);}}>Reset event filters</button></div>
+          <details className="screen-filters" open={eventToolsOpen} onToggle={event=>setEventToolsOpen(event.currentTarget.open)}><summary>Filters{filterNote(eventFilterCount)}</summary><div className="screen-news-filters"><label>Search events<input type="search" value={eventQuery} onChange={event=>setEventQuery(event.target.value)} placeholder="Ticker, company or event"/></label><label>Company<select value={eventSymbol} onChange={event=>setEventSymbol(event.target.value)}><option value="">All companies</option>{eventSymbols.map(symbol=><option key={symbol}>{symbol}</option>)}</select></label><label>Event type<select value={eventKind} onChange={event=>setEventKind(event.target.value)}><option value="">All event types</option>{eventKinds.map(kind=><option key={kind}>{kind.replaceAll('_',' ')}</option>)}</select></label><label>Source<select value={eventSource} onChange={event=>setEventSource(event.target.value)}><option value="">All sources</option>{eventSources.map(source=><option key={source}>{source}</option>)}</select></label><label>Horizon<select value={eventDays} onChange={event=>setEventDays(Number(event.target.value) as 1|7|30|90)}><option value="1">Next 24 hours</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option><option value="90">Next 90 days</option></select></label><label>Show<select value={eventLimit} onChange={event=>setEventLimit(Number(event.target.value) as typeof eventLimit)}><option value="10">10 events</option><option value="20">20 events</option><option value="50">50 events</option></select></label><button type="button" onClick={()=>{setEventQuery('');setEventSymbol('');setEventSource('');setEventKind('');setEventDays(30);setEventLimit(20);}}>Reset event filters</button></div></details>
           <div>
           {events.map((event: EventItem) => <article key={event.id}><small>{event.symbol} · {formatEventDate(event,new Date(event.occurs_at!),snapshot.settings.timezone)}</small><h3>{event.title}</h3><p>{event.source}</p></article>)}
           {!events.length && <p>No upcoming events match these filters.</p>}
