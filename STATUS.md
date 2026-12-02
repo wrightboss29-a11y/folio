@@ -1,3 +1,15 @@
+# December 2, 2026 — simpler shell, calmer Overview, sortable portfolio
+
+**Shell:** pages are titled by their name (the tagline headings and repeated eyebrow are gone) and the browser tab shows the section. The sidebar privacy card became a Keyboard shortcuts button; press **?** anywhere for the list. Sidebar groups now come from your saved groups (they were a fixed list) and the More tools / groups / pinned open-or-closed choice is remembered. The duplicate Market screen button and Private pill left the top bar.
+
+**Overview:** the decorative welcome banner is replaced by four facts: portfolio value (with how many holdings are priced), today's change, alerts to review and the next confirmed event. Sector breakdown and heatmap moved below the dashboard.
+
+**Portfolio:** summary row (market value, today's change, total profit/loss, holdings priced); table gained a Day change column and sortable Company/Value/Day change/Total P/L/Weight headers, plus a filter for holdings with or without a saved price. Everything is computed from saved prices only; partial coverage is labelled and unpriced holdings show "No saved price". Zero shares still removes the holding (the company stays on the watchlist). On 380px the company column stays in view.
+
+**Settings:** a search box shows every matching panel across tabs; Data & privacy starts with where your data lives. Lazy pages show a skeleton while loading.
+
+Not done: the Notifications section in Settings (waits for `NotificationSetup`); quick search already had recents and section jump.
+
 # December 2, 2026 — News read and saved marks, alert bulk actions and snooze
 
 **News (Market feed):** each story can be marked read or unread and saved. The marks are kept by the service (new additive `story_flags` table and signed-in `GET /api/stories/flags`, `POST /api/stories/flag` and `POST /api/stories/flags/read-many`; existing databases gain the table without touching any row), and the Save button also keeps the existing local list. There are Unread and Saved chips, **Mark visible as read**, keyboard keys (j/k move, o open, s save, m read) with a visible hint, a **Since you last looked** divider based on a time stored only in this browser, CSV export of the visible stories (shown fields only, spreadsheet-formula guard), a per-publisher count of the listed stories, and a filtered-empty state that names the filters hiding everything and clears each in one click. If the service lacks the flags endpoints the read and saved controls hide with a note.
