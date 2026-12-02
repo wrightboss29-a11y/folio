@@ -13,7 +13,7 @@ test('live when a selected-feed quote is inside its freshness window', () => {
 });
 
 test('stale when quotes exist but none are fresh, and the age is kept', () => {
-  const s = computeMarketStatus([q('2026-12-02T12:00:00Z')], 'iex', 'America/New_York', NOW);
+  const s = computeMarketStatus([q('2026-12-02T12:30:00Z')], 'iex', 'America/New_York', NOW);
   assert.equal(s.kind, 'stale'); assert.equal(s.fresh, 0);
   assert.equal(compactAge(s.latestAt, NOW), '4 h');
 });
