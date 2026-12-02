@@ -167,12 +167,63 @@ export function darkSelector(selector) {
   }).join(',\n');
 }
 
-// The subject compound of each selector, e.g. ".button.primary" for
-// ".x .button.primary:hover". Used to find dark islands.
-const subjectKey = s => {
-  const last = s.split(/\s+|>|\+|~/).filter(Boolean).pop() || '';
-  return last.replace(/::?[\w-]+(\([^)]*\))?/g, '').trim();
-};
+// ---------- selector structure (for per-selector dark islands) ----------
+// "a .b > c.d:hover" -> [{comb:'',tokens:['a']},{comb:' ',tokens:['.b']},{comb:'>',tokens:['c','.d',':hover']}]
+export function parseCompounds(selector) {
+  const out = [];
+  let depth = 0, quote = null, comb = '', cur = '';
+  const flush = () => { if (cur) { out.push({ comb, tokens: simpleSelectors(cur) }); cur = ''; comb = ''; } };
+  for (let i = 0; i < selector.length; i++) {
+    const c = selector[i];
+    if (quote) { cur += c; if (c === quote && selector[i - 1] !== '\\') quote = null; continue; }
+    if (c === '"' || c === "'") { quote = c; cur += c; continue; }
+    if (c === '(' || c === '[') depth++;
+    if (c === ')' || c === ']') depth--;
+    if (depth === 0 && /[\s>+~]/.test(c)) {
+      flush();
+      if (/\s/.test(c)) { if (!comb) comb = ' '; } else comb = c;
+      continue;
+    }
+    cur += c;
+  }
+  flush();
+  return out;
+}
+
+function simpleSelectors(compound) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (let i = 1; i <= compound.length; i++) {
+    if (i < compound.length) {
+      const c = compound[i];
+      if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth--;
+      if (depth > 0 || !(c === '.' || c === '#' || c === '[' || (c === ':' && compound[i - 1] !== ':'))) continue;
+    }
+    out.push(compound.slice(start, i)); start = i;
+  }
+  return out.filter(t => t !== '*' && t !== '&');
+}
+
+const compoundCovers = (a, b) => b.tokens.every(t => a.tokens.includes(t));
+
+// True when every element matched by selector S is an element matched by I or
+// a descendant of one: S's chain contains I's whole chain, and each of S's
+// compounds along it is at least as specific as I's.
+export function selectorCovers(S, I) {
+  const m = I.length - 1;
+  const prefix = (k, mi) => {
+    if (mi === 0) return true;
+    const comb = I[mi].comb;
+    if (comb !== ' ') return k > 0 && S[k].comb === comb && compoundCovers(S[k - 1], I[mi - 1]) && prefix(k - 1, mi - 1);
+    for (let j = k - 1; j >= 0; j--) {
+      if (!/^[ >]$/.test(S[j + 1].comb)) break;
+      if (compoundCovers(S[j], I[mi - 1]) && prefix(j, mi - 1)) return true;
+    }
+    return false;
+  };
+  return S.some((c, k) => compoundCovers(c, I[m]) && prefix(k, m));
+}
 
 // 'dark' when the rule's own opaque background is already dark, 'light' when
 // it is clearly light, otherwise null.
@@ -191,11 +242,49 @@ function backgroundTone(rule) {
   return tone;
 }
 
-const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 function inKeyframes(node) {
   for (let p = node.parent; p; p = p.parent) if (p.type === 'atrule' && /keyframes$/i.test(p.name)) return true;
   return false;
+}
+
+// "@media(max-width:760px)": the at-rules around a rule.
+function context(node) {
+  const parts = [];
+  for (let p = node.parent; p && p.type !== 'root'; p = p.parent) if (p.type === 'atrule') parts.unshift(`@${p.name}${p.params.replace(/\s+/g, '')}`);
+  return parts.join('');
+}
+
+// Dark islands are found per full selector, state and media context, not per
+// class name: ".calendar-day.today .calendar-day-number" is an island, plain
+// ".calendar-day-number" is not. A light rule inside an island (a light card in
+// the dark hero) cancels the island for its own subtree. Returns a predicate
+// isIsland(selector, ctx) for one comma-free selector.
+export function findIslands(root) {
+  const islands = [], lights = [];
+  root.walkRules(rule => {
+    if (inKeyframes(rule) || rule.selector.includes('data-theme')) return;
+    const tone = backgroundTone(rule);
+    if (!tone) return;
+    const ctx = context(rule);
+    for (const s of splitSelectors(rule.selector)) (tone === 'dark' ? islands : lights).push({ sel: parseCompounds(s), ctx });
+  });
+  // An island from the base stylesheet applies in every media context; one
+  // inside @media only applies in that context.
+  const reaches = (ctx, scope) => scope === '' || ctx.startsWith(scope);
+  return (selector, ctx = '') => {
+    const sel = parseCompounds(selector);
+    return islands.some(i => reaches(ctx, i.ctx) && selectorCovers(sel, i.sel) &&
+      !lights.some(l => reaches(ctx, l.ctx) && reaches(l.ctx, i.ctx) && selectorCovers(l.sel, i.sel) && selectorCovers(sel, l.sel)));
+  };
+}
+
+// The island rule's colors, unchanged, under the dark scope. They then win over
+// the twins of less specific rules, e.g. ".banner-meta" vs ".desk-banner .banner-meta".
+function pinnedTwin(rule, selector) {
+  const twin = rule.clone({ selector: darkSelector(selector) });
+  twin.removeAll();
+  rule.each(decl => { if (decl.type === 'decl' && roleFor(decl.prop) && decl.value.match(COLOR_RE)) twin.append(decl.clone()); });
+  return twin;
 }
 
 export default function folioDarkTheme() {
@@ -204,40 +293,30 @@ export default function folioDarkTheme() {
     Once(root) {
       const file = root.source?.input?.file || '';
       if (!/[\\/]src[\\/]/.test(file) || SKIP_FILES.some(re => re.test(file))) return;
-
-      // Pass 1: find dark islands (rules whose own background is already dark).
-      // A nested rule that makes the same element light again (e.g. a light
-      // card inside the dark hero) cancels the island for its own subtree.
-      const islands = new Set(), lightScopes = [];
-      root.walkRules(rule => {
-        if (inKeyframes(rule) || rule.selector.includes('data-theme')) return;
-        const tone = backgroundTone(rule);
-        for (const s of splitSelectors(rule.selector)) {
-          const key = subjectKey(s);
-          if (tone === 'dark' && /[.#]/.test(key)) islands.add(key);
-          if (tone === 'light') lightScopes.push(s.replace(/::?[\w-]+(\([^)]*\))?$/g, ''));
-        }
-      });
-      const islandRes = [...islands].map(k => new RegExp(escapeRe(k) + '(?![\\w-])'));
-      const inIsland = s => islandRes.some(re => re.test(s)) &&
-        !lightScopes.some(scope => s === scope || s.startsWith(scope + ' ') || s.startsWith(scope + ':') || s.startsWith(scope + '>'));
-
-      // Pass 2: emit dark twins.
+      const isIsland = findIslands(root);
       const rules = [];
       root.walkRules(rule => rules.push(rule));
       for (const rule of rules) {
         if (inKeyframes(rule) || /data-theme|data-screen/.test(rule.selector)) continue;
-        if (splitSelectors(rule.selector).some(inIsland)) continue;
-        const twin = rule.clone({ selector: darkSelector(rule.selector) });
-        twin.removeAll();
-        rule.each(decl => {
-          if (decl.type !== 'decl') return;
-          const role = roleFor(decl.prop);
-          if (!role) return;
-          const value = mapValue(decl.value, role);
-          if (value !== decl.value) twin.append(decl.clone({ value }));
-        });
-        if (twin.nodes.length) rule.after(twin);
+        const ctx = context(rule);
+        const island = [], normal = [];
+        for (const s of splitSelectors(rule.selector)) (isIsland(s, ctx) ? island : normal).push(s);
+        const added = [];
+        if (normal.length) {
+          const twin = rule.clone({ selector: darkSelector(normal.join(',')) });
+          twin.removeAll();
+          rule.each(decl => {
+            if (decl.type !== 'decl') return;
+            const role = roleFor(decl.prop);
+            if (!role) return;
+            const value = mapValue(decl.value, role);
+            if (value !== decl.value) twin.append(decl.clone({ value }));
+          });
+          if (twin.nodes.length) added.push(twin);
+        }
+        if (island.length) { const twin = pinnedTwin(rule, island.join(',')); if (twin.nodes.length) added.push(twin); }
+        let anchor = rule;
+        for (const twin of added) { anchor.after(twin); anchor = twin; }
       }
     },
   };
