@@ -57,6 +57,18 @@ class StoryFlagStoreTests(unittest.TestCase):
                 self.assertEqual(c.execute('SELECT COUNT(*) FROM story_flags').fetchone()[0], 0)
 
 
+class AlertUnsnoozeTests(unittest.TestCase):
+    def test_unsnooze_clears_only_the_snooze(self):
+        with tempfile.TemporaryDirectory() as folder:
+            s = Store(Path(folder) / 't.sqlite3')
+            s.create_alert('a1', None, 'NVDA', 'company', 't', 'b', None)
+            s.mark_alert('a1', 'snooze', 168)
+            self.assertIsNotNone(s.rows('SELECT snoozed_until FROM alerts')[0]['snoozed_until'])
+            s.mark_alert('a1', 'unsnooze')
+            row = s.rows('SELECT read_at,snoozed_until FROM alerts')[0]
+            self.assertEqual((row['read_at'], row['snoozed_until']), (None, None))
+
+
 class PushTestReportTests(unittest.TestCase):
     base = {'push_enabled': True, 'quiet_enabled': False, 'timezone': 'America/New_York', 'quiet_start': '22:00', 'quiet_end': '07:00'}
 

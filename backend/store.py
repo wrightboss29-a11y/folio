@@ -804,6 +804,7 @@ class Store:
         with self.db() as c:
             if action=='read':c.execute('UPDATE alerts SET read_at=?,snoozed_until=NULL WHERE id=?',(now(),id))
             elif action=='unread':c.execute('UPDATE alerts SET read_at=NULL WHERE id=?',(id,))
+            elif action=='unsnooze':c.execute('UPDATE alerts SET snoozed_until=NULL WHERE id=?',(id,))
             elif action=='snooze':
                 hours=finite(hours,'hours',0.01)
                 if hours>720:raise ValueError('Snooze must be under 30 days')

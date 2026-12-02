@@ -24,9 +24,9 @@ export function useOlderAlerts(snapshotAlerts: Alert[]) {
     } catch (e) { setError((e as Error).message); }
     finally { setLoading(false); }
   }, [merged, loading]);
-  const applyLocal = useCallback((ids: string[], action: string) => {
+  const applyLocal = useCallback((ids: string[], action: string, hours?: number) => {
     const set = new Set(ids);
-    setOlder(current => current.map(alert => set.has(alert.id) ? applyLocalAlertAction(alert, action) : alert));
+    setOlder(current => current.map(alert => set.has(alert.id) ? applyLocalAlertAction(alert, action, Date.now(), hours) : alert));
   }, []);
   return { alerts: merged, canLoadMore, loading, error, loadMore, applyLocal, loadedOlder: older.length };
 }

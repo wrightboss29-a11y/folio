@@ -24,9 +24,10 @@ export function mergeOlderAlerts(snapshot: Alert[], older: Alert[]): Alert[] {
 }
 
 /** Mirror the service's read/unread/snooze result on a loaded older alert until the next page load. */
-export function applyLocalAlertAction(alert: Alert, action: string, now = Date.now()): Alert {
+export function applyLocalAlertAction(alert: Alert, action: string, now = Date.now(), hours = 1): Alert {
   if (action === 'read') return { ...alert, read_at: new Date(now).toISOString(), snoozed_until: null };
   if (action === 'unread') return { ...alert, read_at: null };
-  if (action === 'snooze') return { ...alert, snoozed_until: new Date(now + 3600_000).toISOString() };
+  if (action === 'snooze') return { ...alert, snoozed_until: new Date(now + hours * 3600_000).toISOString() };
+  if (action === 'unsnooze') return { ...alert, snoozed_until: null };
   return alert;
 }
