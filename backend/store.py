@@ -281,8 +281,9 @@ class Store:
     def quote_freshness(timestamp,feed,moment=None):
         """Age of a saved price reading and whether it is inside its feed's window on the same U.S. session day."""
         current=moment or dt.datetime.now(UTC);stamp=parse_time(timestamp).astimezone(UTC)
-        age=max(0,(current-stamp).total_seconds());zone=ZoneInfo('America/New_York')
-        return {'age_seconds':int(age),'fresh':age<=price_feed(feed)['freshness_minutes']*60 and stamp.astimezone(zone).date()==current.astimezone(zone).date()}
+        raw=(current-stamp).total_seconds();age=max(0,raw);zone=ZoneInfo('America/New_York')
+        # A reading stamped in the future is not fresh: the clock or the source is wrong.
+        return {'age_seconds':int(age),'fresh':raw>=0 and age<=price_feed(feed)['freshness_minutes']*60 and stamp.astimezone(zone).date()==current.astimezone(zone).date()}
     def market_benchmark_quotes(self,moment=None):
         saved={row['symbol']:row for row in self.rows('SELECT * FROM market_benchmark_quotes')}
         result=[]

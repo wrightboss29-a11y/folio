@@ -45,3 +45,9 @@ test('volume labels', () => {
   assert.equal(formatVolume(12), '12');
   assert.equal(formatVolume(3e9), '3.00B');
 });
+
+test('one-exchange snapshot volume and consolidated daily volume are never ranked against each other', () => {
+  // Test-only numbers: the daily bar is far larger than the snapshot, as consolidated volume would be.
+  const result = rankMostActive([daily('BIG', '2026-12-02', 30_000_000), snap('AAA', 400_000), snap('OLD', 900_000, 1, '2026-12-02T09:00:00Z')], 'America/New_York', NOW);
+  assert.deepEqual(result.rows.map(row => [row.symbol, row.basis, row.fresh]), [['AAA', 'snapshot', true], ['OLD', 'snapshot', false], ['BIG', 'daily-close', null]]);
+});

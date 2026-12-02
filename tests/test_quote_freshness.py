@@ -67,3 +67,11 @@ class QuoteFreshnessCase(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FutureStampCase(unittest.TestCase):
+    def test_reading_stamped_in_the_future_is_not_fresh(self):
+        moment = STAMP - dt.timedelta(minutes=5)
+        result = Store.quote_freshness(STAMP.isoformat(), 'iex', moment)
+        self.assertFalse(result['fresh'])
+        self.assertEqual(result['age_seconds'], 0)

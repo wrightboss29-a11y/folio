@@ -96,8 +96,12 @@ test('a failed refresh keeps the last good bars', async () => {
   advance(60_000);
   fail = true;
   await cache.request(['AAA']);
-  assert.equal(cache.status('AAA'), 'ready');
+  assert.equal(cache.status('AAA'), 'stale', 'old bars are kept but marked as not refreshed');
   assert.equal(cache.read('AAA').bars.length, 1);
+  fail = false;
+  advance(11_000);
+  await cache.request(['AAA']);
+  assert.equal(cache.status('AAA'), 'ready', 'a later good refresh clears the marker');
 });
 
 test('bars saved for another price feed are never returned for the expected feed', async () => {

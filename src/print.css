@@ -9,6 +9,7 @@
   html body .main-shell { margin: 0; width: 100%; }
   html body .panel, html body .stat-card { box-shadow: none; overflow: visible; break-inside: avoid; border-color: #cfd6cb; }
   html body :is(.table-scroll, .financial-table-wrap, .exposure-context-scroll, .group-trend-scroll, .correlation-scroll, .options-table-wrap) { overflow: visible; background: none; }
+  html body :is(.modal-backdrop, .modal) { position: static; max-height: none; overflow: visible; background: none; box-shadow: none; }
   html body tr { break-inside: avoid; }
   html body thead { display: table-header-group; }
   /* Show where a source link points, since a printed link cannot be clicked. */

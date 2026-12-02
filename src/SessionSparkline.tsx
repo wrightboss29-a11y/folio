@@ -2,7 +2,7 @@ import { quoteSessionKey } from './marketBreadth';
 import type { Bar } from './types';
 import './session-sparkline.css';
 
-type Status = 'idle' | 'loading' | 'ready' | 'error';
+type Status = 'idle' | 'loading' | 'ready' | 'stale' | 'error';
 
 /** Intraday line for one session. Never draws a line without at least two saved points; always says why it is empty. */
 export default function SessionSparkline({symbol,bars,session,status='ready',compact=false}:{symbol:string;bars:Bar[];session?:string;status?:Status;compact?:boolean}) {
@@ -27,8 +27,8 @@ export default function SessionSparkline({symbol,bars,session,status='ready',com
   if(!Number.isFinite(first)||!Number.isFinite(last)||last<=first)return empty('No intraday data','Saved minute bars do not span a usable time range');
   const coordinates=points.map(bar=>`${4+(Date.parse(bar.date)-first)*112/(last-first)},${high===low?20:36-(bar.close-low)*32/(high-low)}`).join(' ');
   const change=(points[points.length-1].close/points[0].close-1)*100;
-  const description=`${symbol} intraday prices on ${day}; ${points.length} saved points; ${change>=0?'+':''}${change.toFixed(2)} percent from first to last; range $${low.toFixed(2)} to $${high.toFixed(2)}`;
-  return <svg className={'session-sparkline'+size+' '+(points[points.length-1].close>=points[0].close?'up':'down')} viewBox="0 0 120 40"
+  const description=`${symbol} intraday prices on ${day}; ${points.length} saved points; ${change>=0?'+':''}${change.toFixed(2)} percent from first to last; range $${low.toFixed(2)} to $${high.toFixed(2)}${status==='stale'?'. The last refresh failed, so this line may be out of date':''}`;
+  return <svg className={'session-sparkline'+size+' '+(points[points.length-1].close>=points[0].close?'up':'down')+(status==='stale'?' stale':'')} viewBox="0 0 120 40"
     role="img" aria-label={description}>
     <title>{description}</title>
     <path className="session-sparkline-grid" d="M2 12H118 M2 25H118"/>

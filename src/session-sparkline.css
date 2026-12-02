@@ -11,3 +11,7 @@
 .session-sparkline-empty.session-sparkline-compact { width: auto; max-width: 76px; padding: 3px 5px; font-size: 9px; }
 .market-benchmark-card .session-sparkline, .market-benchmark-card .session-sparkline-empty { grid-column: 1 / -1; }
 .market-screen-tiles .session-sparkline, .market-screen-tiles .session-sparkline-empty { grid-column: 1 / -1; }
+
+/* Last refresh failed: keep the last good line but make clear it is not current. */
+.session-sparkline.stale { opacity: .5; }
+.session-sparkline.stale polyline { stroke-dasharray: 3 2; }

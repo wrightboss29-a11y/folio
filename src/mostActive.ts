@@ -5,7 +5,7 @@ import type { MarketPriceFeed } from './marketPriceFeed.ts';
 export type ActiveRow = {
   symbol: string;
   name: string;
-  /** Shares traded in the session, exactly as saved. */
+  /** Shares traded in the session, exactly as saved (one exchange for snapshots, consolidated for daily bars). */
   volume: number;
   basis: 'snapshot' | 'daily-close';
   feed: MarketPriceFeed | null;
@@ -44,7 +44,10 @@ export function rankMostActive(instruments: Instrument[], timeZone = 'America/Ne
   }
   const session = candidates.map(row => row.session).sort().at(-1) ?? null;
   const current = candidates.filter(row => row.session === session);
-  current.sort((a, b) => b.volume - a.volume || a.symbol.localeCompare(b.symbol));
+  // Snapshot volume is one exchange (IEX); daily-bar volume is consolidated. Raw sizes are not comparable,
+  // so rank fresh snapshots, then stale snapshots, then daily closes, each group by its own volume.
+  const group = (row: ActiveRow) => row.basis === 'snapshot' ? (row.fresh ? 0 : 1) : 2;
+  current.sort((a, b) => group(a) - group(b) || b.volume - a.volume || a.symbol.localeCompare(b.symbol));
   return { session, rows: current.slice(0, limit), eligible: tracked.length, withoutVolume: tracked.length - candidates.length, earlierSession: candidates.length - current.length };
 }
 

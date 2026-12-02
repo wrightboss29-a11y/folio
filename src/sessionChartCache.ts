@@ -3,7 +3,7 @@ import type { Bar } from './types.ts';
 export type ChartFetchResult = { feed: string; bars: Record<string, Bar[]> };
 export type ChartFetcher = (symbols: string[]) => Promise<ChartFetchResult>;
 export type ChartEntry = { feed: string; bars: Bar[]; fetchedAt: number };
-export type ChartStatus = 'idle' | 'loading' | 'ready' | 'error';
+export type ChartStatus = 'idle' | 'loading' | 'ready' | 'stale' | 'error';
 
 type Options = {
   fetcher: ChartFetcher;
@@ -110,7 +110,9 @@ export function createSessionChartCache(options: Options) {
 
   function status(symbol: string): ChartStatus {
     const key = symbol.toUpperCase();
-    if (entries.has(key)) return 'ready';
+    const entry = entries.get(key);
+    // Last good bars are kept when a refresh fails; say so instead of presenting them as current.
+    if (entry) return (failures.get(key) ?? -1) > entry.fetchedAt ? 'stale' : 'ready';
     if (pending.has(key)) return 'loading';
     return failures.has(key) ? 'error' : 'idle';
   }

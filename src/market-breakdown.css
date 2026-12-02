@@ -54,6 +54,7 @@ button.market-breakdown-row:focus-visible { outline: 3px solid #4c91dd; outline-
   .market-breakdown-note { grid-area: note; }
   .market-breakdown-row.missing, .market-breakdown-row.no-price { grid-template-areas: "name name" "change change" "note note"; }
   .market-breakdown-row.missing .market-breakdown-change, .market-breakdown-row.no-price .market-breakdown-change { grid-column: auto; }
+  .market-breakdown-row.missing .market-breakdown-spark, .market-breakdown-row.no-price .market-breakdown-spark { grid-area: auto; grid-column: 1 / -1; }
 }
 html[data-theme="dark"] .market-breakdown-bar.gain, html[data-theme="dark"] .market-breakdown-legend i.gain { background: #5bc88a; }
 html[data-theme="dark"] .market-breakdown-bar.loss, html[data-theme="dark"] .market-breakdown-legend i.loss { background: #e57e75; }

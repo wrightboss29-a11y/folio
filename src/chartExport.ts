@@ -29,8 +29,13 @@ export async function downloadSvgPng(svg: SVGSVGElement, filename: string, capti
   sources.forEach((source, index) => {
     const computed = getComputedStyle(source);
     const target = targets[index] as SVGElement;
-    for (const prop of STYLE_PROPS) target.style.setProperty(prop, computed.getPropertyValue(prop));
+    for (const prop of STYLE_PROPS) {
+      const value = computed.getPropertyValue(prop);
+      if (!value.startsWith('url(')) target.style.setProperty(prop, value);
+    }
   });
+  // The export is the data, not the pointer: leave out the hover crosshair and dot.
+  clone.querySelectorAll('.price-action-crosshair, .price-action-dot').forEach(node => node.remove());
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', String(width)); clone.setAttribute('height', String(height));
   const scale = 2, lineHeight = 18, top = 14 + caption.length * lineHeight;
