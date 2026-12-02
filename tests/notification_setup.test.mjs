@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   detectPlatform, permissionView, quietHoursSummary, runtimeLabel, testResultView, troubleshooting,
-} from '../src/notificationSetup.ts';
+} from '../src/notificationSetupLogic.ts';
 
 test('platform and permission wording never overclaim', () => {
   assert.equal(detectPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'mac');

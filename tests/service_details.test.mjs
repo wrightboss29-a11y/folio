@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatBytes, serviceDetailRows } from '../src/serviceDetails.ts';
+import { formatBytes, serviceDetailRows } from '../src/serviceDetailsLogic.ts';
 
 test('bytes read in units and null is not recorded', () => {
   assert.equal(formatBytes(512), '512 B');

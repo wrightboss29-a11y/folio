@@ -38,6 +38,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Line endings
         run: node scripts/check-line-endings.mjs
+      - name: File-name case collisions (breaks macOS and Windows builds)
+        run: node scripts/check-case-collisions.mjs
       - name: Frontend tests
         run: pnpm run test:frontend
       - name: Type check and build

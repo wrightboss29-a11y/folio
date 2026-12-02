@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { request } from './api';
-import { serviceDetailRows, type ServiceDetailsData } from './serviceDetails';
+import { serviceDetailRows, type ServiceDetailsData } from './serviceDetailsLogic';
 import './service-details.css';
 
 /** Read-only facts about the private service, fetched only when the owner asks. */

@@ -14,6 +14,7 @@
     "verify:quick": "node .claude/skills/verify-folio/scripts/verify.mjs --quick",
     "verify:changed": "node .claude/skills/verify-folio/scripts/verify.mjs --changed",
     "check:lines": "node scripts/check-line-endings.mjs",
+    "check:case": "node scripts/check-case-collisions.mjs",
     "check:bundle": "node claude-desktop/check-bundle.mjs",
     "build:desktop": "node claude-desktop/build.mjs",
     "hooks:install": "node scripts/install-git-hooks.mjs",

@@ -11,7 +11,7 @@ import {
 import {
   detectPlatform, permissionView, quietHoursSummary, runtimeLabel, testResultView, troubleshooting,
   type NotificationTestResult, type QuietHours,
-} from './notificationSetup';
+} from './notificationSetupLogic';
 
 type DesktopInfo = Record<string, string>;
 

@@ -1,7 +1,7 @@
 import { withNotificationTimeout } from './notificationTimeout.ts';
 import type { Alert, Settings } from './types';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { NotificationRuntime, NotificationTestResult } from './notificationSetup.ts';
+import type { NotificationRuntime, NotificationTestResult } from './notificationSetupLogic.ts';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 
 const ENABLED_KEY = 'folio.desktop-notifications.enabled';
