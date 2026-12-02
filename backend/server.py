@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from .store import Store, now
 from .providers import Collector, discover_feeds, public_url, resolve_public
-from .push import PushService
+from .push import PushService, push_test_report
 from .research.engine import Research
 from .web_discovery import LocalWebDiscovery
 from .credentials import load as load_credentials,save_market_key,save_alpaca_keys,has_foreign_protected_credentials
@@ -155,6 +155,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
                 if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
                 store=self.app.store
+                if path=='/api/stories/flags':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                    if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid story flags query')
+                    try:limit=int(query.get('limit',['1000'])[0])
+                    except ValueError:raise ValueError('Choose a limit from 1 to 2000') from None
+                    return self.send(200,{'flags':store.story_flags(limit)})
                 if path=='/api/alerts':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=6)
                     if set(query)-{'limit','before_created_at','before_id','symbol','unread','kind'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid alert history query')
@@ -396,6 +402,10 @@ class Handler(BaseHTTPRequestHandler):
                 result=True
             elif path=='/api/rules':result=store.save_rule(data)
             elif path=='/api/events':result=store.save_event(data)
+            elif path=='/api/stories/flag':
+                flag=store.set_story_flag(data.get('story_id'),data.get('read'),data.get('saved'));return self.send(200,{'ok':True,'result':flag,**flag})
+            elif path=='/api/stories/flags/read-many':
+                return self.send(200,{'ok':True,'result':store.mark_stories_read(data.get('story_ids'))})
             elif path=='/api/alerts/action':
                 action=data.get('action');ids=data.get('ids',[data.get('id')])
                 if not isinstance(ids,list) or len(ids)>500:raise ValueError('Invalid alert selection')
@@ -435,7 +445,8 @@ class Handler(BaseHTTPRequestHandler):
                 store.register_push_subscription(endpoint,subscription)
                 result=True
             elif path=='/api/push/test':
-                store.create_alert('test:'+secrets.token_hex(8),None,'FOLIO','system','Your Folio notifications are connected','This is a test notification. Quiet hours still apply.','/');result=True
+                store.create_alert('test:'+secrets.token_hex(8),None,'FOLIO','system','Your Folio notifications are connected','This is a test notification. Quiet hours still apply.','/')
+                result=push_test_report(store.settings(),self.app.push.available,len(store.rows('SELECT 1 FROM push_subscriptions')))
             else:return self.send(404,{'error':'Not found'})
             self.app.collector.wake.set();return self.send(200,{'ok':True,'result':result})
         except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
