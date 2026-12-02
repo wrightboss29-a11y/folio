@@ -160,6 +160,12 @@ With the service running or stopped:
 python3 -m backend.server --backup /path/to/private-backup.sqlite3
 ```
 
+Automatic daily backups are off by default. Start the service with `FOLIO_AUTO_BACKUP_KEEP=7` (1-60) to write one verified `data/backups/folio-YYYY-MM-DD.sqlite3` per day and keep that many; only files with that exact name are ever deleted. Copy them off the computer too: they sit beside the live database.
+
+`GET /api/export/full` downloads watchlist, holdings, rules, feeds and settings as JSON (never API keys, the access key, sessions or push subscriptions). `POST /api/import/validate` checks such a file and reports problems without importing anything. A removed holding is kept aside and can be restored with `POST /api/positions/restore`.
+
+Optional pieces and why one is missing are listed by `GET /api/capabilities` and in the startup self-check. Holiday-aware market-session state needs the optional `exchange_calendars` package, which is not in `requirements.txt`; without it the session state reads "unavailable". Slow requests (over `FOLIO_SLOW_REQUEST_MS`, default 1000) are logged by route name only to `data/logs/folio.log` (rotated, 1 MB x 3).
+
 Keep backups on encrypted storage with a recovery copy on a separate device. The database and local data files are not encrypted by this application; use BitLocker/FileVault and encrypted backup storage. Restrict access to `data/`, which includes authentication and push credentials.
 
 To restore, stop the service, preserve the existing data directory, then replace `data/folio.sqlite3` with your backup. Remove the old `folio.sqlite3-wal` and `folio.sqlite3-shm` files only while the service is stopped and after preserving them. Retain your VAPID key if you want existing phone subscriptions to continue. Restart and confirm records before resuming notifications. A JSON record export is readable but is not a full recovery backup.

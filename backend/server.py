@@ -29,6 +29,10 @@ from .local_runtime import LocalRuntime
 from .market_price_feeds import PRICE_FEEDS
 from .publisher_reader import ARTICLE_TEXT_VERSION
 from . import reflexio_bridge
+import gzip
+import logging
+from . import extras
+from .market_calendar import session_detail
 
 ROOT=Path(__file__).resolve().parents[1]
 def problem(e):
@@ -117,10 +121,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Frame-Options','DENY')
         if self.headers.get('Origin') and self.origin_allowed():
             self.send_header('Access-Control-Allow-Origin',self.headers['Origin']);self.send_header('Access-Control-Allow-Credentials','true');self.send_header('Vary','Origin')
+    def parse_request(self):
+        self._started=time.monotonic();return super().parse_request()
+    def handle_one_request(self):
+        self._started=None;super().handle_one_request()
+        # Slow-request log: route name and duration only, never a query, ticker, id or body.
+        if self._started is not None and getattr(self,'command',None):
+            ms=int((time.monotonic()-self._started)*1000)
+            if ms>=extras.slow_threshold_ms():logging.getLogger('folio').warning('slow request %s took %d ms',extras.route_label(self.command,urllib.parse.urlsplit(self.path).path),ms)
     def send(self,status,data=None,headers=None):
+        if status>=400 and isinstance(data,dict) and 'error' in data and 'code' not in data:data={**data,'code':extras.error_code(status)} # additive machine-readable code
         body=json.dumps(data,allow_nan=False).encode() if data is not None else b''
+        gzipped=status==200 and len(body)>2048 and 'gzip' in self.headers.get('Accept-Encoding','')
+        if gzipped:body=gzip.compress(body,compresslevel=5)
         try:
             self.send_response(status);self.headers_common();self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)))
+            if gzipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
             for k,v in (headers or {}).items():self.send_header(k,v)
             self.end_headers();self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
@@ -140,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
     def body(self):
         try:size=int(self.headers.get('Content-Length','0'))
         except ValueError:raise ValueError('Invalid request size')
-        maximum=7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document' else 200_000
+        maximum=7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/research/document','/api/import/validate') else 200_000
         if size>maximum or size<0:raise ValueError('Request too large')
         if self.headers.get_content_type()!='application/json':raise ValueError('Send JSON requests')
         try:data=json.loads(self.rfile.read(size))
@@ -174,7 +190,11 @@ class Handler(BaseHTTPRequestHandler):
                     try:limit=int(query.get('limit',['50'])[0])
                     except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
                     return self.send(200,store.events_page(limit,query.get('before_published_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('kind',[''])[0] or None))
-                if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network})
+                if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network,'pragmas':extras.pragmas(store)})
+                if path=='/api/capabilities':return self.send(200,extras.capabilities(self.app))
+                if path=='/api/market/session':return self.send(200,session_detail(dt.datetime.now(dt.timezone.utc)))
+                if path=='/api/positions/removed':return self.send(200,{'removed':store.removed_positions()})
+                if path=='/api/export/full':return self.send(200,extras.full_export(store),headers={'Content-Disposition':'attachment; filename="folio-export.json"'})
                 if path=='/api/research/job':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)!={'id'} or len(query['id'])!=1:raise ValueError('Choose one analysis job')
@@ -287,7 +307,10 @@ class Handler(BaseHTTPRequestHandler):
                     snap['article_ai_ready']=bool(research_config['enabled'] and research_config['model']
                                               and model_status.get('status')=='ready'
                                               and research_config['model'] in model_status.get('models',[]))
-                    return self.send(200,snap)
+                    # The browser will not revalidate a no-store response by itself; clients send If-None-Match explicitly.
+                    etag=extras.state_etag(snap)
+                    if extras.etag_matches(self.headers.get('If-None-Match'),etag):return self.send(304,headers={'ETag':etag})
+                    return self.send(200,snap,headers={'ETag':etag})
                 if path.startswith('/api/history/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/history/')).upper()
                     from .market_price_feeds import SECTOR_BENCHMARKS
@@ -391,6 +414,8 @@ class Handler(BaseHTTPRequestHandler):
                     collector.reset_live_prices()
                 result=True
             elif path=='/api/positions':store.save_position(data);result=True
+            elif path=='/api/positions/restore':result=store.restore_position(data.get('symbol'))
+            elif path=='/api/import/validate':result=extras.validate_import(store,data)
             elif path=='/api/settings':
                 collector=self.app.collector
                 with collector.live_lock:
@@ -518,11 +543,14 @@ def main():
         if hasattr(signal,'SIGTERM') and threading.current_thread() is threading.main_thread():signal.signal(signal.SIGTERM,signal.default_int_handler)
         migrations=[r['version'] for r in app.store.rows('SELECT version FROM schema_migrations ORDER BY version')]
         print(f"Database ready: SQLite {sqlite3.sqlite_version}, {len(migrations)} schema migrations applied (latest: {migrations[-1] if migrations else 'none'}).",flush=True)
+        extras.setup_logging(app.directory)
+        backup=extras.AutoBackup(app.store,app.directory,extras.auto_backup_keep());backup.start()
+        print('Startup self-check:',*extras.startup_lines(extras.capabilities(app)),sep='\n',flush=True)
         print(f'Folio is ready at http://{args.host}:{args.port}',flush=True)
         print(f'Remote device access key: stored in {Path(args.data_dir).resolve()/"access-key.txt"} (keep private).',flush=True)
         try:server.serve_forever()
         except KeyboardInterrupt:pass
-        finally:app.close()
+        finally:backup.stop.set();app.close()
     finally:server.server_close()
 
 if __name__=='__main__':main()

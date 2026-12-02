@@ -119,3 +119,45 @@ def market_session_status(moment):
     except Exception:
         return {'exchange': 'XNYS', 'state': 'unavailable', 'checked_at': moment.astimezone(dt.timezone.utc).isoformat() if isinstance(moment, dt.datetime) and moment.tzinfo else None,
                 'session_date': None, 'open_at': None, 'close_at': None}
+
+
+_NY = ZoneInfo('America/New_York')
+
+
+def session_detail(moment, status=None, calendar=None):
+    """UI-ready session state built on market_session_status.
+
+    phase: open | pre_market | after_hours | closed | unavailable. The extended-hours
+    windows (04:00-09:30 and 16:00-20:00 New York) are the usual U.S. venue hours, not
+    an exchange-calendar fact; open/close times and early closes do come from the calendar.
+    """
+    status = status or market_session_status(moment)
+    out = {**status, 'phase': status['state'], 'early_close': None, 'next_open_at': None, 'extended_hours_note': None}
+    if status['state'] == 'unavailable' or not status.get('close_at'):
+        out['phase'] = 'unavailable'
+        return out
+    now_utc = moment.astimezone(dt.timezone.utc)
+    today = now_utc.astimezone(_NY).date()
+    close_at = dt.datetime.fromisoformat(status['close_at'])
+    out['early_close'] = close_at.astimezone(_NY).time() < dt.time(16, 0)
+    if status['state'] == 'open':
+        return out
+    out['next_open_at'] = status['open_at']
+    if status['state'] == 'pre_market':
+        out['phase'] = 'pre_market' if now_utc >= dt.datetime.combine(today, dt.time(4, 0), _NY) else 'closed'
+    else:
+        # After a session closes the status describes the NEXT session, so look up today's own close.
+        try:
+            calendar = calendar or _calendar()
+            if calendar.is_session(today.isoformat()):
+                today_close = calendar.session_close(today.isoformat())
+                today_close = today_close.to_pydatetime() if hasattr(today_close, 'to_pydatetime') else today_close
+                if today_close <= now_utc < dt.datetime.combine(today, dt.time(20, 0), _NY):
+                    out['phase'] = 'after_hours'
+                    out['early_close'] = today_close.astimezone(_NY).time() < dt.time(16, 0)
+                    out['closed_at'] = today_close.isoformat()
+        except Exception:
+            pass  # without a verified calendar, stay 'closed' rather than guess
+    if out['phase'] in ('pre_market', 'after_hours'):
+        out['extended_hours_note'] = 'Extended-hours windows are typical venue hours (04:00-09:30 and 16:00-20:00 New York), not calendar facts.'
+    return out
