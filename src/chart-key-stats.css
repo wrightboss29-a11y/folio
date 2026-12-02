@@ -16,4 +16,6 @@
 .chart-export button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 720px) {
   .chart-key-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The 9px SVG label is unreadable here; the Previous close figure is in the stats above. */
+  .price-action-prevclose text { display: none; }
 }

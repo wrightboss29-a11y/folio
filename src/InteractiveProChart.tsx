@@ -101,6 +101,7 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const [showSMA200, setShowSMA200] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
   const [hover, setHover] = useState<number | null>(null);
+  const [announce, setAnnounce] = useState<number | null>(null);
   const [exportNote, setExportNote] = useState('');
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -185,11 +186,16 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const statLabel = (item: Stat, format: (value: number) => string) => item.value == null ? '—' : format(item.value);
   const statTitle = (item: Stat) => item.source === 'snapshot' ? `Saved ${feedLabel || 'provider'} snapshot` : item.source === 'minute-bars' ? 'Saved minute bars; covers only the saved part of the session' : item.source === 'daily-bar' ? 'Saved daily bar' : 'Not available in saved data';
   const missingStats = ([['Previous close', stats.previousClose], ['Open', stats.open], ['High', stats.high], ['Low', stats.low], ['Volume', stats.volume]] as [string, Stat][]).filter(([, item]) => item.value == null).map(([name]) => name);
-  const readout = safeHover != null && currentBar ? `${formatBarDate(currentBar.date, intraday, timeZone)}: open ${money(currentBar.open)}, high ${money(currentBar.high)}, low ${money(currentBar.low)}, close ${money(currentBar.close)}, volume ${volumeLabel(currentBar.volume)}${vsRefPct != null ? `, ${vsRefPct >= 0 ? '+' : ''}${vsRefPct.toFixed(2)} percent versus previous close` : ''}` : '';
+  // Screen readers hear only keyboard moves and taps, not every pointer move.
+  const liveBar = announce != null && announce < slice.length ? slice[announce] : undefined;
+  const liveVsRef = liveBar && refClose ? (liveBar.close / refClose - 1) * 100 : null;
+  const readout = liveBar ? `${formatBarDate(liveBar.date, intraday, timeZone)}: open ${money(liveBar.open)}, high ${money(liveBar.high)}, low ${money(liveBar.low)}, close ${money(liveBar.close)}, volume ${volumeLabel(liveBar.volume)}${liveVsRef != null ? `, ${liveVsRef >= 0 ? '+' : ''}${liveVsRef.toFixed(2)} percent versus previous close` : ''}` : '';
   const pointAt = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const plottedX = Math.max(0, Math.min(PLOT_WIDTH, (event.clientX - rect.left) / rect.width * VIEW_WIDTH));
-    setHover(Math.round(plottedX / PLOT_WIDTH * (slice.length - 1)));
+    const index = Math.round(plottedX / PLOT_WIDTH * (slice.length - 1));
+    setHover(index);
+    return index;
   };
   const onChartKey = (event: KeyboardEvent<SVGSVGElement>) => {
     if (!slice.length) return;
@@ -198,6 +204,7 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
     if (next === undefined) return;
     event.preventDefault();
     setHover(next);
+    setAnnounce(next);
   };
   const fileStem = `folio-${symbol}-${rangeLabel}-${(intraday ? session.day : lastBarDay(slice)) || 'no-data'}`;
   const exportCsv = () => { setExportNote(''); downloadText(barsCsv(slice, symbol, rangeLabel, tz), `${fileStem}.csv`); };
@@ -257,7 +264,7 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
     {exportNote && <p className="chart-key-stats-note" role="status">{exportNote}</p>}
 
     {slice.length > 1 ? <div className="price-action-canvas">
-      <svg ref={svgRef} viewBox={`0 0 ${VIEW_WIDTH} 275`} role="img" tabIndex={0} aria-label={`${symbol} ${intraday ? 'intraday' : 'daily'} ${drawnType === 'candles' ? 'candlestick' : 'line'} price history. Use the left and right arrow keys to read each bar.`} onPointerLeave={event => { if (event.pointerType === 'mouse') setHover(null); }} onPointerMove={pointAt} onPointerDown={pointAt} onKeyDown={onChartKey}>
+      <svg ref={svgRef} viewBox={`0 0 ${VIEW_WIDTH} 275`} role="img" tabIndex={0} aria-label={`${symbol} ${intraday ? 'intraday' : 'daily'} ${drawnType === 'candles' ? 'candlestick' : 'line'} price history. Use the left and right arrow keys to read each bar.`} onPointerLeave={event => { if (event.pointerType === 'mouse') setHover(null); }} onPointerMove={pointAt} onPointerDown={event => setAnnounce(pointAt(event))} onKeyDown={onChartKey}>
         <defs><linearGradient id={`price-fill-${symbol}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4f7c58" stopOpacity=".16"/><stop offset="100%" stopColor="#4f7c58" stopOpacity="0"/></linearGradient></defs>
         {[0, 1, 2, 3].map(index => { const value = max - ((max - min) * index / 3), y = priceY(value); return <g key={index}><line x1="0" y1={y} x2={PLOT_WIDTH} y2={y} className="price-action-gridline"/><text x="690" y={y + 3} className="price-action-axis-label">{money(value)}</text></g>; })}
         {refClose != null && <g className="price-action-prevclose"><line x1="0" y1={priceY(refClose)} x2={PLOT_WIDTH} y2={priceY(refClose)}/><text x="3" y={priceY(refClose) - 3}>Prev close {money(refClose)}</text></g>}

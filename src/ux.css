@@ -18,3 +18,6 @@ button.ux-copy{white-space:nowrap;display:inline-flex;align-items:center;gap:5px
 .ux-fresh-aging{background:#fff7e0;border-color:#e6d49a;color:#6b5210}
 .ux-fresh-stale{background:#fdecea;border-color:#e0b4ae;color:#8a2c22}
 .ux-fresh-unknown{background:#f3f4f1;border-color:#d8dcd4;color:#5a6657;font-weight:500}
+.ux-time{position:relative;border-radius:3px}
+.ux-time:focus-visible{outline:2px solid #4c91dd;outline-offset:2px}
+.ux-time:focus-visible::after{content:attr(data-detail);position:absolute;left:0;top:calc(100% + 4px);z-index:20;width:max-content;max-width:min(260px,80vw);padding:5px 8px;border-radius:5px;background:#263a2b;color:#f4f8ee;font-size:11px;font-weight:500;line-height:1.4;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.25)}
