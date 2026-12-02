@@ -53,5 +53,17 @@ class QuoteFreshnessCase(unittest.TestCase):
         self.assertGreater(company['age_seconds'], 0)
 
 
+    def test_sources_report_age_since_last_check_and_success_without_inventing_either(self):
+        stamp = '2026-03-04T15:00:00+00:00'
+        with self.store.db() as c:
+            c.execute('INSERT INTO sources VALUES(?,?,?,?,?,?)', ('t:ok', 'Checked', 'ok', '', stamp, stamp))
+            c.execute('INSERT INTO sources VALUES(?,?,?,?,?,?)', ('t:never', 'Never succeeded', 'error', 'failed', None, stamp))
+            c.execute('INSERT INTO sources VALUES(?,?,?,?,?,?)', ('t:blank', 'Pending', 'pending', '', None, None))
+        rows = {r['id']: r for r in self.store.snapshot(moment=STAMP + dt.timedelta(seconds=90))['sources']}
+        self.assertEqual((rows['t:ok']['last_success_age_seconds'], rows['t:ok']['last_attempt_age_seconds']), (90, 90))
+        self.assertEqual((rows['t:never']['last_success_age_seconds'], rows['t:never']['last_attempt_age_seconds']), (None, 90))
+        self.assertEqual((rows['t:blank']['last_success_age_seconds'], rows['t:blank']['last_attempt_age_seconds']), (None, None))
+
+
 if __name__ == '__main__':
     unittest.main()

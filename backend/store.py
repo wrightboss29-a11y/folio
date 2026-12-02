@@ -442,6 +442,13 @@ class Store:
         with self.db() as c:
             old=c.execute('SELECT last_success FROM sources WHERE id=?',(id,)).fetchone()
             c.execute('INSERT OR REPLACE INTO sources VALUES(?,?,?,?,?,?)',(id,label,status,message,stamp if success else old[0] if old else None,stamp))
+    def source_rows(self,moment=None):
+        """Source health rows plus how long ago each was last checked and last succeeded; None when never recorded."""
+        current=moment or dt.datetime.now(UTC)
+        def age(value):
+            try:return max(0,int((current-parse_time(value).astimezone(UTC)).total_seconds())) if value else None
+            except (ValueError,TypeError,AttributeError):return None
+        return [{**row,'last_success_age_seconds':age(row['last_success']),'last_attempt_age_seconds':age(row['last_attempt'])} for row in self.rows('SELECT * FROM sources')]
     def matching_rules(self,symbol,kind):
         if symbol=='MACRO':
             return [r for r in self.rows('SELECT * FROM rules WHERE enabled=1 AND kind=? AND target_type=\'all\'',(kind,))]
@@ -706,7 +713,7 @@ class Store:
                     (SELECT id FROM events WHERE occurs_at IS NULL ORDER BY published_at DESC,id LIMIT 1000)
                     ORDER BY COALESCE(e.occurs_at,e.published_at) DESC,e.id'''),
                 'rules':self.rows('SELECT * FROM rules'),'feeds':self.rows('SELECT * FROM feeds'),'settings':self.settings(),
-                'sources':self.rows('SELECT * FROM sources'),'server_time':now()}
+                'sources':self.source_rows(moment),'server_time':now()}
     def diagnostics(self):
         """Read-only service facts for the signed-in owner; anything not recorded stays None."""
         def size(suffix):
