@@ -1,3 +1,15 @@
+# December 2, 2026 — sector prices, older alerts and stories, service details
+
+**Sector ETFs are now priced by the service**, separately from the SPY/QQQ/SMH Backdrop set: the 11 sector funds are collected through the existing quote and daily-bar collectors into the existing tables (no schema change) and appear in `/api/state` as `sector_benchmarks`; Market Breakdown uses them for funds that are not on the tracked list. A missing price stays missing. This has not been seen with real Alpaca or Massive data yet.
+
+**Alerts and news:** Alerts can **Load older alerts** past the 500 in the snapshot (`/api/alerts`, filterable by kind), and News has an **Older saved stories** panel for stories past the newest 1,000, using the archive's snapshot and a cursor of the oldest loaded story minus one second, with Whole market / My stocks, ticker, publisher and search filters and a count for repeated links. `GET /api/events/history` pages older headlines and filings. Ticker tags there are Folio's own text matches: the data carries no relevance score, so the 0.3 relevance rule is not applied.
+
+**Service and freshness:** Settings has a **Service details** panel (`/api/health/details`; unrecorded values read "not recorded"). The UI now uses the service's `fresh` flag instead of recomputing from the browser clock in the strip, Market screen and movers. `python -m backend.server --check` reports integrity, migrations and row counts without creating a database, SIGTERM now shuts down cleanly, startup logs the schema version, and rate-limit and server errors from sources say which side is at fault.
+
+**Interface:** mover rows have sparklines, the Alerts switches and Events checkboxes reach 24px, the watchlist table has a caption, "No intraday data" says why in visible text, the chart live region no longer announces every pointer move, and the Events toolbar and breakdown rows fit at 380px.
+
+Checked: 466 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems. Not verified: real market data, screen-reader behaviour, and the new Older stories and Load older alerts against real archives.
+
 # December 2, 2026 — Market Breakdown, charts, accessibility, API hardening
 
 **Market Breakdown** now shows the 11 sector ETFs (XLK, XLC, XLY, XLF, XLV, XLI, XLE, XLP, XLU, XLB, XLRE) as bars of change from the previous close on the Market screen, Overview and Analysis; clicking one opens its chart. A fund with no saved price reads "No price data", and a fund that is not tracked says so. Nothing is zero-filled. Only XLU is in the seed universe, so the others show as not tracked until they are added. A new **Most active** panel ranks saved share volume without mixing one-exchange snapshot volume and consolidated daily volume. Intraday sparklines now appear in the holdings and watchlist tables and in Market Backdrop, with explicit loading, error, "No intraday data" and stale-refresh states. The opened chart shows key stats, a previous-close line, keyboard readout and CSV/PNG export of the data shown.
