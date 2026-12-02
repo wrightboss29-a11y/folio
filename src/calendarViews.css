@@ -23,3 +23,9 @@ button.calendar-event-chip{width:100%;text-align:left}
 @media(max-width:760px){.calendar-scope-controls{padding:5px 15px 12px;gap:8px}.calendar-scope-controls .search-field{flex-basis:100%}.calendar-scope-controls>select{width:100%;max-width:none}.calendar-view-toolbar{padding:0 15px 8px}.calendar-view-toolbar>.text-button{font-size:10px}.calendar-filter-note{padding:0 15px 12px}.calendar-agenda{padding:0 15px 8px}.calendar-agenda-day{grid-template-columns:1fr;gap:3px;padding:9px 0}.calendar-agenda-day h4{margin:2px 0 5px}.calendar-agenda-event{grid-template-columns:60px minmax(0,1fr) 14px;gap:8px;padding:9px}}
 
 .calendar-filter-panel{margin:0 18px 12px;border:1px solid #e0e8dc;border-radius:9px;background:#fbfcfa}.calendar-filter-panel>summary{padding:12px 14px;cursor:pointer;color:#405c44;font-size:12px;font-weight:650}.calendar-filter-panel>summary:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}.calendar-filter-panel .calendar-scope-controls{padding-top:4px}
+/* 380px: the month controls and the count/export actions get their own rows so nothing clips. */
+@media (max-width: 760px) {
+  .calendar-toolbar { flex-wrap: wrap; }
+  .calendar-toolbar .calendar-toolbar-actions { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 6px 10px; }
+  .calendar-toolbar .calendar-count { white-space: normal; font-size: 10px; }
+}

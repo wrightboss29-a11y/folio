@@ -55,7 +55,7 @@ html[data-theme="dark"] :is(.table-scroll, .financial-table-wrap, .exposure-cont
 
 /* Touch screens: controls reach a 40px target. */
 @media (max-width: 760px) {
-  :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"]), .icon-button, .button):not(.switch, .calendar-day-number) { min-height: var(--tap-min); }
+  :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"]), .icon-button, .button):not(.switch, .calendar-day-number, .sidebar-pinned-row > button:last-child) { min-height: var(--tap-min); }
   .icon-button { min-width: var(--tap-min); }
 }
 
