@@ -7,6 +7,14 @@ from pathlib import Path
 import threading
 from .store import in_quiet, now, UTC
 
+def push_test_report(settings,available,subscriptions,moment=None):
+    """What a test alert can honestly promise: it is queued, never confirmed delivered."""
+    blockers=[]
+    if not available:blockers.append('The optional push dependency is not installed on the service.')
+    if not settings.get('push_enabled'):blockers.append('Push notifications are turned off in Settings.')
+    if not subscriptions:blockers.append('No device is registered for push yet.')
+    if settings.get('push_enabled') and in_quiet(settings,moment):blockers.append('Quiet hours are active, so the push waits until they end.')
+    return {'queued':True,'delivered':False,'blockers':blockers}
 class PushService:
     def __init__(self,store,directory):
         self.store=store;self.directory=Path(directory);self.available=False;self.public_key=None;self.private=None;self.stop=threading.Event()

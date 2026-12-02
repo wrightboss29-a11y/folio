@@ -105,6 +105,7 @@ class Store:
                     c.execute('INSERT OR IGNORE INTO rules VALUES(?,?,?,?,?,?)',(kind,kind,'all','',1,None))
                 c.execute('INSERT INTO settings VALUES(?,?)',('initialized','true'))
             c.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',('alpaca_price_feed',json.dumps(DEFAULTS['alpaca_price_feed'])))
+            c.execute('CREATE TABLE IF NOT EXISTS story_flags(story_id TEXT PRIMARY KEY,read_at TEXT,saved_at TEXT,updated_at TEXT NOT NULL)')
             intraday_columns={row['name'] for row in c.execute('PRAGMA table_info(intraday_bars)')}
             if 'feed' not in intraday_columns:
                 c.execute("ALTER TABLE intraday_bars ADD COLUMN feed TEXT NOT NULL DEFAULT 'iex'")
@@ -772,6 +773,33 @@ class Store:
             if not existing:
                 c.execute('INSERT OR IGNORE INTO push_deliveries SELECT id,?,? FROM alerts',(endpoint,stamp))
 
+    @staticmethod
+    def _flag(row):return {'story_id':row['story_id'],'read':row['read_at'] is not None,'saved':row['saved_at'] is not None,'updated_at':row['updated_at']}
+    @staticmethod
+    def _story_id(value):
+        if not isinstance(value,str) or not value.strip() or len(value)>200:raise ValueError('story_id must be 1 to 200 characters')
+        return value
+    def story_flags(self,limit=1000):
+        if not isinstance(limit,int) or isinstance(limit,bool) or not 1<=limit<=2000:raise ValueError('Choose a limit from 1 to 2000')
+        return [self._flag(r) for r in self.rows('SELECT * FROM story_flags WHERE read_at IS NOT NULL OR saved_at IS NOT NULL ORDER BY updated_at DESC,story_id LIMIT ?',(limit,))]
+    def set_story_flag(self,story_id,read=None,saved=None):
+        story_id=self._story_id(story_id)
+        if any(v is not None and not isinstance(v,bool) for v in (read,saved)):raise ValueError('read and saved must be true or false')
+        stamp=now()
+        with self.db() as c:
+            c.execute('INSERT OR IGNORE INTO story_flags VALUES(?,NULL,NULL,?)',(story_id,stamp))
+            if read is not None:c.execute('UPDATE story_flags SET read_at=? WHERE story_id=?',(stamp if read else None,story_id))
+            if saved is not None:c.execute('UPDATE story_flags SET saved_at=? WHERE story_id=?',(stamp if saved else None,story_id))
+            if read is not None or saved is not None:c.execute('UPDATE story_flags SET updated_at=? WHERE story_id=?',(stamp,story_id))
+            return self._flag(c.execute('SELECT * FROM story_flags WHERE story_id=?',(story_id,)).fetchone())
+    def mark_stories_read(self,story_ids):
+        if not isinstance(story_ids,list) or len(story_ids)>500:raise ValueError('Choose up to 500 stories')
+        ids=[self._story_id(i) for i in story_ids];stamp=now()
+        with self.db() as c:
+            for i in ids:
+                c.execute('INSERT OR IGNORE INTO story_flags VALUES(?,NULL,NULL,?)',(i,stamp))
+                c.execute('UPDATE story_flags SET read_at=COALESCE(read_at,?),updated_at=? WHERE story_id=?',(stamp,stamp,i))
+        return len(set(ids))
     def mark_alert(self,id,action,hours=1):
         with self.db() as c:
             if action=='read':c.execute('UPDATE alerts SET read_at=?,snoozed_until=NULL WHERE id=?',(now(),id))
