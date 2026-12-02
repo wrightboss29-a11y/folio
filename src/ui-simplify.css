@@ -58,7 +58,7 @@ input:not([type="checkbox"]):not([type="radio"]), select { min-height: 39px; }
 input::placeholder, textarea::placeholder { color: #879287; }
 button:focus-visible, a:focus-visible, summary:focus-visible,
 input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 3px solid #a9c39a;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .search-field { min-height: 42px; border-radius: 8px; }

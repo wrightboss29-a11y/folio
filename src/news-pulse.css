@@ -68,7 +68,7 @@
 .pulse-saved-view-edit{padding:9px 0;border-top:1px solid #e9ede5;border-bottom:1px solid #e9ede5}
 .pulse-saved-view-edit>small{flex-basis:100%;color:#677163;font-size:9px;line-height:1.45}
 .pulse-saved-view-message{margin:0;min-height:1.45em}
-.pulse-saved-view-body :is(button,input,select):focus-visible,.pulse-saved-views>summary:focus-visible{outline:3px solid #6a9bc7;outline-offset:2px}
+.pulse-saved-view-body :is(button,input,select):focus-visible,.pulse-saved-views>summary:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 html[data-theme="dark"] .news-pulse>.pulse-saved-views{background:#151f2e;border-color:#34455b;color:#edf3fb}
 html[data-theme="dark"] .pulse-saved-views>summary strong{color:#edf3fb}
 html[data-theme="dark"] .pulse-saved-views>summary small,html[data-theme="dark"] .pulse-saved-view-message,html[data-theme="dark"] .pulse-saved-view-edit>small{color:#c3d0df}

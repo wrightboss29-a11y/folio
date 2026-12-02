@@ -6,10 +6,24 @@ import './style.css';
 import './ui-simplify.css';
 import './dark-mode.css';
 import './mobile-topbar.css';
+import './theme-polish.css';
+import './print.css';
 import { base, native } from './api';
 const MarketScreen = lazy(() => import('./MarketScreen'));
-const storedTheme = localStorage.getItem('folio-theme');
-document.documentElement.dataset.theme = storedTheme === 'light' ? 'light' : 'dark';
+// Dark is the default; the choice is remembered. Storage can be blocked (private mode), so never throw.
+const readTheme = () => { try { return localStorage.getItem('folio-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } };
+const applyTheme = (theme: string) => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f6f7f3' : '#101c17');
+};
+applyTheme(readTheme());
+// Printing always uses the light theme (white paper, dark ink), then restores the screen theme.
+let themeBeforePrint: string | null = null;
+const printLight = () => { if (themeBeforePrint === null) { themeBeforePrint = document.documentElement.dataset.theme || 'dark'; applyTheme('light'); } };
+const printDone = () => { if (themeBeforePrint !== null) { applyTheme(themeBeforePrint); themeBeforePrint = null; } };
+window.addEventListener('beforeprint', printLight);
+window.addEventListener('afterprint', printDone);
+window.matchMedia?.('print').addEventListener?.('change', e => (e.matches ? printLight() : printDone()));
 const inClaude = !!(window as unknown as { __FOLIO_CLAUDE__?: boolean }).__FOLIO_CLAUDE__;
 const isMarketScreen = new URLSearchParams(location.search).get('view') === 'screen' || (inClaude && location.hash === '#market-screen');
 if (isMarketScreen) document.documentElement.dataset.screen = 'true';
@@ -21,12 +35,18 @@ function FolioRoot() {
     const [theme, setTheme] = useState(document.documentElement.dataset.theme);
     const [startupMessage, setStartupMessage] = useState<string | null>(startup ? null : '');
     useEffect(() => { void startup?.then(setStartupMessage); }, []);
+    // Another window changed the theme: follow it.
+    useEffect(() => {
+        const follow = (e: StorageEvent) => { if (e.key === 'folio-theme') { const next = readTheme(); applyTheme(next); setTheme(next); } };
+        window.addEventListener('storage', follow);
+        return () => window.removeEventListener('storage', follow);
+    }, []);
     if (startupMessage === null) return <main className="loading-screen" role="status">Starting Folio on this Mac…</main>;
     if (isMarketScreen) return <Suspense fallback={<main role="status">Loading market screen…</main>}><MarketScreen/></Suspense>;
     return <>{startupMessage&&<div className="panel research-pad" role="alert"><strong>Folio could not start its local monitor.</strong> {startupMessage} <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div>}<App/><button type="button" className="folio-theme-switch" onClick={() => {
         const next = theme === 'dark' ? 'light' : 'dark';
-        localStorage.setItem('folio-theme', next);
-        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('folio-theme', next); } catch { /* not remembered, still applied */ }
+        applyTheme(next);
         setTheme(next);
     }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button></>;
 }
