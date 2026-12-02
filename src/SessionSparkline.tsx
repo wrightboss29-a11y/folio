@@ -15,16 +15,16 @@ export default function SessionSparkline({symbol,bars,session,status='ready',com
     if(quoteSessionKey(bar.date)===day&&Number.isFinite(time)&&Number.isFinite(bar.close)&&bar.close>0)byTime.set(bar.date,bar);
   }
   const points=[...byTime.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
-  const empty=(text:string,detail:string)=><small className={'session-sparkline-empty'+size} title={detail} role={status==='error'?'status':undefined}>{text}</small>;
+  const empty=(text:string,detail:string,why?:string)=><small className={'session-sparkline-empty'+size} title={detail} role={status==='error'?'status':undefined}>{text}{why&&<span className="session-sparkline-why">{why}</span>}</small>;
   if(points.length<2){
     if(!points.length&&(status==='loading'||status==='idle'))return empty('Loading intraday…','Waiting for saved minute bars');
-    if(!points.length&&status==='error')return empty('Intraday could not load','The monitor did not return minute bars. The last saved line, if any, is not available.');
-    return empty('No intraday data',!bars.length?`${symbol} has no saved minute bars`:points.length?`${symbol} has only one saved minute bar${day?` for ${day}`:''}`:`${symbol} has no saved minute bars for ${day||'this session'}`);
+    if(!points.length&&status==='error')return empty('Intraday could not load','The monitor did not return minute bars. The last saved line, if any, is not available.','monitor did not answer');
+    return empty('No intraday data',!bars.length?`${symbol} has no saved minute bars`:points.length?`${symbol} has only one saved minute bar${day?` for ${day}`:''}`:`${symbol} has no saved minute bars for ${day||'this session'}`,!bars.length?'no minute bars saved':points.length?'only one bar saved':'none for this session');
   }
   const low=Math.min(...points.map(bar=>bar.close));
   const high=Math.max(...points.map(bar=>bar.close));
   const first=Date.parse(points[0].date),last=Date.parse(points[points.length-1].date);
-  if(!Number.isFinite(first)||!Number.isFinite(last)||last<=first)return empty('No intraday data','Saved minute bars do not span a usable time range');
+  if(!Number.isFinite(first)||!Number.isFinite(last)||last<=first)return empty('No intraday data','Saved minute bars do not span a usable time range','bars span no time');
   const coordinates=points.map(bar=>`${4+(Date.parse(bar.date)-first)*112/(last-first)},${high===low?20:36-(bar.close-low)*32/(high-low)}`).join(' ');
   const change=(points[points.length-1].close/points[0].close-1)*100;
   const description=`${symbol} intraday prices on ${day}; ${points.length} saved points; ${change>=0?'+':''}${change.toFixed(2)} percent from first to last; range $${low.toFixed(2)} to $${high.toFixed(2)}${status==='stale'?'. The last refresh failed, so this line may be out of date':''}`;

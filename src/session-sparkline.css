@@ -8,7 +8,8 @@
 .session-sparkline-empty { display: block; padding: 7px; border-radius: 5px; background: #f7faf7; color: #596a60; font-size: 10px; line-height: 1.35; }
 /* Compact variant for table cells and list rows. */
 .session-sparkline.session-sparkline-compact { width: 76px; height: 28px; padding: 2px 3px; }
-.session-sparkline-empty.session-sparkline-compact { width: auto; max-width: 76px; padding: 3px 5px; font-size: 9px; }
+.session-sparkline-why { display: block; margin-top: 1px; font-size: 9px; opacity: .85; }
+.session-sparkline-empty.session-sparkline-compact { width: auto; max-width: 100px; overflow-wrap: anywhere; padding: 3px 5px; font-size: 9px; }
 .market-benchmark-card .session-sparkline, .market-benchmark-card .session-sparkline-empty { grid-column: 1 / -1; }
 .market-screen-tiles .session-sparkline, .market-screen-tiles .session-sparkline-empty { grid-column: 1 / -1; }
 

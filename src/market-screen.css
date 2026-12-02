@@ -213,6 +213,16 @@ html[data-screen="true"][data-theme="dark"] .market-screen .price-action-chart :
 html[data-screen="true"][data-theme="dark"] .market-screen .price-action-chart :is(.price-action-control-row button,.price-action-overlays button,.price-action-volume) { color: #dce9f8; }
 html[data-screen="true"][data-theme="dark"] .market-screen .price-action-chart :is(button.selected,button.active) { background: #3c5674; color: #fff; box-shadow: none; }
 html[data-screen="true"][data-theme="dark"] .market-screen .price-action-chart :is(button:hover,button:focus-visible) { background: #3c5674; color: #fff; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-key-stats { border-top-color: #34455b; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-key-stats dt { color: #c8d6e8; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-key-stats dd { color: #f3f6fc; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-key-stats dd.positive { color: #74e2a0; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-key-stats dd.negative { color: #ff9b9b; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-key-stats > small { color: #c8d6e8; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-export { background: #223149; border-color: #465975; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-export button { color: #dce9f8; }
+html[data-screen="true"][data-theme="dark"] .market-screen .chart-export button:hover:not(:disabled) { background: #3c5674; color: #fff; }
+html[data-screen="true"][data-theme="dark"] .market-screen .price-action-prevclose text { fill: #f0c36a; }
 html[data-screen="true"][data-theme="dark"] .market-screen .price-action-gridline { stroke: #465975; }
 html[data-screen="true"][data-theme="dark"] .market-screen :is(.price-action-axis-label,.price-action-date-label) { fill: #d0ddef; }
 html[data-screen="true"][data-theme="dark"] .market-screen .price-action-line { stroke: #75e6ad; }

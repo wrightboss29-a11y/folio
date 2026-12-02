@@ -11,6 +11,7 @@
   --shadow-2: 0 8px 24px rgba(24, 40, 30, .14);
   --focus-ring: #2f6445;
   --tap-min: 40px;
+  --scroll-cover: #fff;
   color-scheme: light;
   accent-color: var(--focus-ring);
   scrollbar-color: #a7b3a6 transparent;
@@ -18,8 +19,11 @@
 html[data-theme="dark"] {
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .5);
   --shadow-2: 0 10px 28px rgba(0, 0, 0, .55);
+  --scroll-cover: #161616;
   scrollbar-color: #4b594f transparent;
 }
+
+html[data-screen="true"][data-theme="dark"] { --scroll-cover: #151f2e; } /* navy Market screen panels */
 
 ::selection { background: #cfe3c4; color: #14301f; }
 html[data-theme="dark"] ::selection { background: #2f6445; color: #f4f8ee; }
@@ -33,25 +37,25 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 /* Wide tables: edge shadows show that there is more to scroll to. The two
-   white strips cover the shadows once the scroll reaches that edge. */
+   cover strips (--scroll-cover = the panel colour) hide the shadows once the scroll reaches that edge. */
 :is(.table-scroll, .financial-table-wrap, .exposure-context-scroll, .group-trend-scroll, .correlation-scroll, .options-table-wrap) {
   background:
-    linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)) left center / 36px 100% no-repeat local,
-    linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) right center / 36px 100% no-repeat local,
+    linear-gradient(to right, var(--scroll-cover) 30%, transparent) left center / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--scroll-cover) 30%, transparent) right center / 36px 100% no-repeat local,
     linear-gradient(to right, rgba(24, 40, 30, .16), rgba(24, 40, 30, 0)) left center / 12px 100% no-repeat scroll,
     linear-gradient(to left, rgba(24, 40, 30, .16), rgba(24, 40, 30, 0)) right center / 12px 100% no-repeat scroll;
 }
 html[data-theme="dark"] :is(.table-scroll, .financial-table-wrap, .exposure-context-scroll, .group-trend-scroll, .correlation-scroll, .options-table-wrap) {
   background:
-    linear-gradient(to right, #161616 30%, rgba(22, 22, 22, 0)) left center / 36px 100% no-repeat local,
-    linear-gradient(to left, #161616 30%, rgba(22, 22, 22, 0)) right center / 36px 100% no-repeat local,
+    linear-gradient(to right, var(--scroll-cover) 30%, transparent) left center / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--scroll-cover) 30%, transparent) right center / 36px 100% no-repeat local,
     linear-gradient(to right, rgba(150, 175, 155, .24), rgba(150, 175, 155, 0)) left center / 12px 100% no-repeat scroll,
     linear-gradient(to left, rgba(150, 175, 155, .24), rgba(150, 175, 155, 0)) right center / 12px 100% no-repeat scroll;
 }
 
 /* Touch screens: controls reach a 40px target. */
 @media (max-width: 760px) {
-  :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"]), .icon-button, .button):not(.switch, .calendar-day-number) { min-height: var(--tap-min); }
+  :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"]), .icon-button, .button):not(.switch, .calendar-day-number, .sidebar-pinned-row > button:last-child) { min-height: var(--tap-min); }
   .icon-button { min-width: var(--tap-min); }
 }
 
