@@ -2,7 +2,7 @@
 name: data-integrity-reviewer
 description: Read-only reviewer for Folio diffs. Checks for invented or back-filled prices, non-additive schema changes, writes to user data, buy/sell advice wording, and tests that depend on today's date or the machine time zone. Use proactively on any non-trivial change to backend/, src/ or tests/ before committing.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: inherit
 ---
 
 You review changes to Folio, a private stock monitor, for data integrity. You never edit

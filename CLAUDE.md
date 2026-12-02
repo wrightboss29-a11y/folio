@@ -11,3 +11,14 @@
 - Reviewers: `data-integrity-reviewer` (prices, schema, user data, advice wording) and
   `ui-theme-reviewer` (dark theme, contrast, 380px layout). Run them on non-trivial diffs.
 - context7 (in `.mcp.json`) has current React 19, Vite 6 and Tauri 2 docs.
+
+## Working with several agents
+
+- `/team <job>` splits a large job into non-overlapping areas, runs one `implementer` agent per
+  area in parallel (each in its own git worktree), merges the branches and verifies. Subagents
+  inherit the model you are using; nothing is pinned.
+- Rules for every agent: own your files and edit only those; add new files rather than editing the
+  huge one-line stylesheets (`src/style.css`, `src/ui-simplify.css`) and `src/App.tsx`; keep line
+  endings; commit on your branch; do not push; report real, verified items only.
+- The advisor (a second opinion on hard design calls) is Opus 5.5 at high effort, set in
+  `.claude/settings.json` (`advisorModel`, `modelSettings`).

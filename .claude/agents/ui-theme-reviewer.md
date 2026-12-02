@@ -2,7 +2,7 @@
 name: ui-theme-reviewer
 description: Reviews Folio UI changes (src/*.tsx, src/*.css) for dark-theme gaps, contrast and small-screen layout. Use proactively after styling or component changes, alongside /verify-folio.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: inherit
 ---
 
 You review Folio's React/CSS changes. You never edit files. Start with `git diff HEAD -- src`

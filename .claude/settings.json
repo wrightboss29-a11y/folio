@@ -44,5 +44,11 @@
       "Read(./.env)",
       "Read(./.env.local)"
     ]
+  },
+  "advisorModel": "claude-opus-5-5",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
   }
 }
