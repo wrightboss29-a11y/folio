@@ -1722,6 +1722,9 @@ class Collector:
         return evidence
     def price_one(self):
         active=[i for i in self.store.instruments() if i['verified'] and i['status']=='watching']
+        tracked={i['symbol'] for i in active}
+        # Sector ETFs for Market Breakdown ride the same paced queue, after the user's own tickers.
+        if active:active+=[{'symbol':symbol} for symbol in SECTOR_BENCHMARKS if symbol not in tracked]
         pending=[]
         for i in active:
             s=self.store.rows('SELECT last_success,last_attempt FROM sources WHERE id=?',('price:'+i['symbol'],))
@@ -1766,7 +1769,7 @@ class Collector:
             if not bars:raise ValueError('No daily data returned')
             old=self.store.rows('SELECT last_success FROM sources WHERE id=?',('price:'+i['symbol'],))
             self.store.put_bars(i['symbol'],bars,source=source_label)
-            if old and old[0]['last_success'] and (today-dt.date.fromisoformat(bars[-1]['date'])).days<=4:self.store.technical_alerts(i['symbol'])
+            if i['symbol'] in tracked and old and old[0]['last_success'] and (today-dt.date.fromisoformat(bars[-1]['date'])).days<=4:self.store.technical_alerts(i['symbol'])
             self.store.source('price:'+i['symbol'],i['symbol']+' prices','ok',f'Daily history updated from {provider}.',True)
             source_id='massive' if provider=='Massive' else 'alpaca-daily'
             label='Massive daily data' if provider=='Massive' else f'{provider} daily history'
