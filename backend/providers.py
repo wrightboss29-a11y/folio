@@ -1901,7 +1901,9 @@ class Collector:
         if feed not in PRICE_FEEDS:feed='iex'
         feed_name=price_feed(feed)['name']
         label=price_feed(feed)['market_label']
-        if not symbols:
+        # With Alpaca keys saved, still request the market references (SPY, QQQ, SMH and the sector funds) so a fresh
+        # install shows prices before any company identity has been confirmed.
+        if not symbols and not (feed in ('iex','sip') and self.alpaca_key and self.alpaca_secret):
             source_id='massive-snapshot' if feed=='massive_delayed' else 'alpaca'
             self.store.source(source_id,label,'setup','Confirm active ticker identities to enable market snapshots.');return
         if feed=='massive_delayed':
@@ -1942,15 +1944,17 @@ class Collector:
         if iex_trade_checks and time.monotonic()-self.last_iex_trade_sample>=7200:
             if self.store.record_iex_trade_checks(iex_trade_checks,now()):
                 self.last_iex_trade_sample=time.monotonic()
-        status='ok' if updated==len(symbols) else 'partial'
+        status=('ok' if benchmark_updated else 'partial') if not symbols else ('ok' if updated==len(symbols) else 'partial')
         feed_scope=('IEX is one exchange, not consolidated U.S. market coverage.' if feed=='iex' else
                     'The SIP sample is delayed by 15 minutes.' if feed=='delayed_sip' else
                     'SIP covers U.S. exchanges in real time, subject to the account subscription.')
         message=(f'{updated} of {len(symbols)} confirmed symbols returned usable Alpaca snapshots from {feed_name}; '
                  f'{minute_count} latest minute bars were supplied. Market references saved: {benchmark_updated}/{len(REFERENCE_SYMBOLS)}. '
                  f'Snapshot timestamps determine freshness; {feed_scope}')
-        if not updated:message+=' No usable quotes were returned on this check; this can happen outside trading hours or for unavailable symbols.'
-        self.store.source('alpaca',label,status,message,updated>0)
+        if not symbols:message=(f'No companies are confirmed yet, so only the market references were requested from {feed_name}: '
+                                f'{benchmark_updated}/{len(REFERENCE_SYMBOLS)} saved. Confirm company identities in Watchlists to price them.')
+        elif not updated:message+=' No usable quotes were returned on this check; this can happen outside trading hours or for unavailable symbols.'
+        self.store.source('alpaca',label,status,message,updated>0 or benchmark_updated>0)
 
     def live_massive_delayed(self,symbols,label):
         """Read Massive's batched 15-minute delayed full-market snapshot endpoint."""

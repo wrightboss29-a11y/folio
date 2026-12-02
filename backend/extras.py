@@ -255,3 +255,33 @@ def slow_threshold_ms(environ=None):
 def route_label(method, path):
     """First two path segments only: enough to find a slow route, never a ticker, id or query."""
     return f"{method} /{'/'.join([p for p in path.split('/') if p][:2])}"
+
+
+def alpaca_check(key, secret, opener=None):
+    """Ask Alpaca's market-data API one tiny read-only question to see whether the keys are accepted.
+
+    Returns {ok, status, message}. The keys are never returned or logged. `opener` is injectable for tests."""
+    import urllib.error
+    import urllib.request
+    key, secret = str(key or '').strip(), str(secret or '').strip()
+    if not key or not secret:
+        return {'ok': False, 'status': None, 'message': 'No Alpaca keys are saved yet. Enter the key ID and secret first.'}
+    request = urllib.request.Request('https://data.alpaca.markets/v2/stocks/snapshots?symbols=SPY&feed=iex',
+                                     headers={'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json'})
+    try:
+        with (opener or urllib.request.urlopen)(request, timeout=12) as response:
+            status = getattr(response, 'status', 200)
+            body = json.loads(response.read() or b'{}')
+    except urllib.error.HTTPError as error:
+        status = error.code
+        reason = {401: 'Alpaca rejected these keys. Check that the key ID and secret belong to the same account and were copied in full.',
+                  403: 'Alpaca refused this request. The account may not have market-data access or the keys were revoked.',
+                  429: 'Alpaca says Folio is asking too often. Wait a minute and test again.'}.get(status)
+        return {'ok': False, 'status': status, 'message': reason or f'Alpaca answered with an error ({status}).'}
+    except Exception:
+        return {'ok': False, 'status': None, 'message': 'Could not reach Alpaca from this computer. Check the internet connection, a VPN or a firewall.'}
+    quote = (body.get('SPY') or {}) if isinstance(body, dict) else {}
+    price = (quote.get('latestTrade') or {}).get('p')
+    if price is None:
+        return {'ok': True, 'status': status, 'message': 'Alpaca accepted the keys but returned no SPY price right now (the market may be closed). Prices will appear when it is open.'}
+    return {'ok': True, 'status': status, 'message': 'Alpaca accepted the keys and returned a live SPY price. Prices will appear on the Market screen within about 15 seconds.'}

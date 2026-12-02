@@ -405,6 +405,10 @@ class Handler(BaseHTTPRequestHandler):
                     collector.key=data['key']
                     collector.reset_live_prices()
                 result=True
+            elif path=='/api/connections/alpaca/test':
+                collector=self.app.collector
+                key=str(data.get('key_id') or '').strip() or collector.alpaca_key;secret=str(data.get('secret_key') or '').strip() or collector.alpaca_secret
+                result=extras.alpaca_check(key,secret)
             elif path=='/api/connections/alpaca':
                 key=data.get('key_id');secret=data.get('secret_key')
                 collector=self.app.collector
