@@ -10,9 +10,23 @@ const PROTECTED = [
   { re: /\.(sqlite3?|db)(-wal|-shm|-journal)?$/i, why: 'a database file' },
   { re: /(^|[\\/])access-key\.txt$/, why: 'the device access key' },
   { re: /(^|[\\/])\.env(\.(?!example$)[^\\/]*)?$/, why: 'an environment secrets file' },
-  { re: /(^|[\\/])(credentials|secrets?)\.json$/i, why: 'a credentials file' },
+  // provider-credentials.json (backend/credentials.py) and vapid-private.pem (backend/push.py) live in
+  // the data folder, which is not always named data/ (macOS: ~/Library/Application Support/Folio).
+  { re: /(^|[\\/])([\w.-]*credentials?|secrets?)\.json$/i, why: 'a credentials file' },
+  { re: /(^|[\\/])vapid[-_]private\.pem$/i, why: 'the Web Push private key' },
 ];
-const WRITE_VERBS = /(^|[\s;&|(])(rm|mv|cp|tee|truncate|shred|dd|unlink|chmod|chown|sqlite3|install)(\s|$)|sed\s+-i|>{1,2}\s*\S|\.write_text|\.write_bytes|open\([^)]*['"][wa]/;
+const WRITE_VERBS = new RegExp([
+  // shell and PowerShell commands that change or delete files
+  '(^|[\\s;&|(])(rm|rmdir|rd|del|erase|mv|move|ren|cp|copy|tee|truncate|shred|dd|unlink|chmod|chown|sqlite3|install',
+  'ri|ni|Remove-Item|Move-Item|Copy-Item|Rename-Item|New-Item|Set-Content|Add-Content|Clear-Content|Out-File)(\\s|$)',
+  'sed\\s+-i', '>{1,2}\\s*\\S',
+  // scripting one-liners
+  '\\.write_text|\\.write_bytes|open\\([^)]*[\'"][wa]',
+  '\\b(write|append|copy)File(Sync)?\\b|createWriteStream|\\b(unlink|rm|rename)Sync\\b|shutil\\.(copy|move|rmtree)|os\\.(remove|rename|unlink)|\\.unlink\\(',
+].join('|'), 'i');
+// Deleting or moving the data folder itself ("rm -rf data") names no file inside it.
+const DESTROYS = /(^|[\s;&|(])(rm|rmdir|rd|del|erase|mv|ri|Remove-Item|Move-Item|Rename-Item)(\s|$)/i;
+const BARE_DATA = /^(\.{1,2}[\\/])*data[\\/]*$/;
 
 const tempRoots = [tmpdir(), '/tmp', process.env.TEMP, process.env.TMP]
   .filter(Boolean).map(p => resolve(p) + sep);
@@ -40,11 +54,15 @@ if (['Edit', 'Write', 'NotebookEdit', 'MultiEdit'].includes(tool)) {
 } else if (tool === 'Bash' || tool === 'PowerShell') {
   const command = String(args.command || '');
   if (WRITE_VERBS.test(command)) {
-    for (const token of command.split(/[\s;&|<>()]+/)) {
+    // Split on quotes, commas and "=" too, so paths inside "python -c ..." and --data-dir=... are seen.
+    const tokens = command.split(/[\s;&|<>()'",=`]+/);
+    for (const token of tokens) {
       if (!token || isTemp(token)) continue;
       const rule = hit(token);
       if (rule) block(`a shell command that writes near ${rule.why} (${token})`);
     }
+    if (DESTROYS.test(command) && tokens.some(t => BARE_DATA.test(t)))
+      block('a shell command that deletes or moves the runtime data folder');
   }
 }
 process.exit(0);

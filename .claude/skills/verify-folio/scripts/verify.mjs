@@ -4,18 +4,27 @@
 // spare ports with a temporary --data-dir and --no-network.
 //
 //   node .claude/skills/verify-folio/scripts/verify.mjs [--quick] [--ui-only]
-//        [--widths 1280,380] [--themes dark,light] [--out DIR] [--api-port N] [--ui-port N]
+//        [--changed [BASE]] [--widths 1280,380] [--themes dark,light] [--out DIR]
+//        [--summary FILE.md] [--api-port N] [--ui-port N]
 //   (parallel runs, e.g. several agents, must each pass their own two ports)
 //
 // --quick    tests + type check only (no build, no UI)
 // --ui-only  build + UI audit only
-// Exit code 0 when everything passed; 1 otherwise. Summary JSON is printed last.
+// --changed  pick the checks from the files changed since BASE (default origin/main or main) plus
+//            uncommitted and untracked files: backend/tests -> Python, src/scripts -> frontend tests
+//            and type check, UI files -> build + UI audit (combine with --quick to skip the UI);
+//            docs/tooling-only changes verify nothing and pass
+// --out DIR  screenshots, audit.json, summary.json and summary.md go there (upload it as a CI artifact);
+//            --summary FILE.md writes the markdown elsewhere (GITHUB_STEP_SUMMARY is appended to when set)
+// Exit code 0: everything passed. 1: a check failed. 2: the UI audit could not run (no Playwright,
+// service did not start) and nothing else failed. The summary JSON is printed last.
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
+import { classify, renderMarkdown } from './lib.mjs';
 
 const ROOT = resolve(new URL('../../../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const argv = process.argv.slice(2);
@@ -29,6 +38,22 @@ const OUT = resolve(opt('--out', join(WORK, 'shots')));
 const API_PORT = Number(opt('--api-port', 18766)), UI_PORT = Number(opt('--ui-port', 14173));
 const summary = { work: WORK, screenshots: OUT, steps: [] };
 const isWin = process.platform === 'win32';
+let RUN_TESTS = !UI_ONLY, RUN_UI = !QUICK;
+
+function changedFiles() {
+  const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
+  const arg = argv[argv.indexOf('--changed') + 1];
+  const base = arg && !arg.startsWith('--') ? arg : ['origin/main', 'main'].find(b => git('rev-parse', '--verify', '-q', b).status === 0);
+  const mergeBase = base && git('merge-base', base, 'HEAD').stdout.trim();
+  const lists = [mergeBase && git('diff', '--name-only', mergeBase, 'HEAD'), git('diff', '--name-only', 'HEAD'), git('ls-files', '--others', '--exclude-standard')];
+  return [...new Set(lists.filter(Boolean).flatMap(r => r.stdout.split('\n').filter(Boolean)))];
+}
+if (flag('--changed')) {
+  const files = changedFiles(), scope = classify(files);
+  RUN_TESTS = RUN_TESTS && scope.tests; RUN_UI = RUN_UI && scope.ui;
+  summary.scope = `${files.length} changed file(s): ${RUN_TESTS ? 'tests + type check' : 'no tests'}, ${RUN_UI ? 'build + UI audit' : 'no UI audit'}`;
+  console.log(summary.scope);
+}
 
 function step(name, cmd, args, env = {}) {
   const started = Date.now();
@@ -156,7 +181,7 @@ const cleanup = () => { for (const c of children) { try { isWin ? spawnSync('tas
 process.on('exit', cleanup); process.on('SIGINT', () => process.exit(130));
 
 let ok = true;
-if (!UI_ONLY) {
+if (RUN_TESTS) {
   const [py, pre] = python();
   ok = step('Python tests', py, [...pre, '-m', 'pytest', 'tests', '-q', '-p', 'no:cacheprovider']) && ok;
   const nodeTests = spawnSync(isWin ? 'cmd' : 'sh', isWin ? ['/c', 'dir /b tests\\*.test.mjs'] : ['-c', 'ls tests/*.test.mjs'], { cwd: ROOT, encoding: 'utf8' })
@@ -164,13 +189,13 @@ if (!UI_ONLY) {
   ok = step('Frontend tests (TZ=America/New_York)', process.execPath, ['--experimental-strip-types', '--test', ...nodeTests], { TZ: 'America/New_York' }) && ok;
   ok = step('Type check', 'npx', ['tsc', '-b']) && ok;
 }
-if (!QUICK) {
+if (RUN_UI) {
   const dist = join(WORK, 'dist');
   const built = step('Production build', 'npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir']);
   ok = built && ok;
   const playwright = built && loadPlaywright();
   if (!playwright) {
-    summary.steps.push({ name: 'UI audit', ok: false, tail: built ? 'Playwright not found: run `npm i -D playwright && npx playwright install chromium`, or use the Playwright MCP plugin.' : 'Skipped: build failed.' });
+    summary.steps.push({ name: 'UI audit', ok: false, blocked: built, tail: built ? 'Playwright not found: run `npm i -D playwright && npx playwright install chromium`, or use the Playwright MCP plugin.' : 'Skipped: build failed.' });
     ok = false;
   } else {
     const [py, pre] = python();
@@ -179,7 +204,7 @@ if (!QUICK) {
     children.push(svc);
     server = serveUi(dist);
     if (!(await waitFor(`http://127.0.0.1:${UI_PORT}/api/health`))) {
-      summary.steps.push({ name: 'UI audit', ok: false, tail: `Isolated service did not start on port ${API_PORT} (is the port in use?)` }); ok = false;
+      summary.steps.push({ name: 'UI audit', ok: false, blocked: true, tail: `Isolated service did not start on port ${API_PORT} (is the port in use?)` }); ok = false;
     } else {
       const results = await uiAudit(playwright);
       const problems = results.filter(r => r.errors || r.overflowX > 0 || r.bright?.length);
@@ -192,8 +217,17 @@ if (!QUICK) {
     }
   }
 }
+if (!RUN_TESTS && !RUN_UI) console.log('Nothing to verify for these changes.');
 summary.ok = ok;
+mkdirSync(OUT, { recursive: true });
+const markdown = renderMarkdown(summary);
+writeFileSync(join(OUT, 'summary.json'), JSON.stringify(summary, null, 1));
+writeFileSync(join(OUT, 'summary.md'), markdown);
+if (opt('--summary', '')) writeFileSync(resolve(opt('--summary', '')), markdown);
+else if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
 console.log('\n' + JSON.stringify(summary, null, 1));
+console.log(`Artifacts (screenshots, audit.json, summary.md/json): ${OUT}`);
 cleanup();
 if (ok && !argv.includes('--keep')) rmSync(join(WORK, 'data'), { recursive: true, force: true });
-process.exit(ok ? 0 : 1);
+// 1 = something failed, 2 = only the UI audit could not run.
+process.exit(ok ? 0 : summary.steps.some(x => !x.ok && !x.blocked) ? 1 : 2);

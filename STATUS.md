@@ -5,6 +5,19 @@ Light-mode secondary text (labels, table headers, footers, timestamps, group chi
 The verify-folio audit now treats an opaque gradient background as its average color, so text on the welcome banner is measured against the banner instead of the page.
 
 Checked with `/verify-folio`: low-contrast text went from 47/37/30/23/18/18/18/14/4 (overview, analysis, watchlists, events, alerts, settings, portfolio, news, market screen) to 0 on every screen, at 1280px and 380px, in light and dark. No overflow or bright-surface problems. 423 Python tests passed (8 skipped), 100/100 frontend tests passed, type check and build passed. Not verified: screens that need live prices or AI results, since the audit runs with no market data.
+# December 2, 2026 — tooling, tests, docs and CI
+
+No change to the app itself; this session hardened the checks around it.
+
+The Claude desktop bundle now has a checker, `claude-desktop/check-bundle.mjs`, run at the end of `build.mjs` and `build.sh` and by `/desktop-release`. It fails the build when `index.html` lacks the artifact manifest or shell script, when `folio-src/manifest.json` omits `backend/server.py` or `requirements.txt` or has a version that does not match the bundled files or the working tree, when `bridge.py.txt` is missing, when the CSS has no `html[data-theme=dark]` rules or contains `invert(`, when a lazy script chunk is missing, or when any data, database, key or `.env` file is inside `pub/`. It also prints a size report against the publish limits (the current bundle is 88 files, 2.10 MB).
+
+Tests added: `tests/hooks.test.mjs` for the Claude Code hooks, `tests/check_bundle.test.mjs`, `tests/verify_script.test.mjs` and `tests/git_hooks.test.mjs`. They exposed holes in `protect-data.mjs`, now closed: `provider-credentials.json` and `vapid-private.pem` (outside a `data/` folder on macOS) were not protected, and `rm -rf data`, PowerShell `Remove-Item`/`Set-Content` and node/python write one-liners were not caught. `edit-check.mjs` no longer writes `__pycache__` beside edited files.
+
+`verify.mjs` gained `--changed [BASE]` (checks chosen from the changed files), `summary.md`/`summary.json` in `--out` (also appended to the GitHub job summary) and exit code 2 for "the UI audit could not run". `pnpm run test:frontend` now sets `TZ=America/New_York` itself (it failed in other time zones); new scripts include `test:all`, `verify`, `verify:quick`, `verify:changed`, `check:bundle`, `build:desktop` and `hooks:install`. `scripts/install-git-hooks.mjs` installs a pre-commit line-ending check and a pre-push `verify --changed --quick`. `scripts/check-line-endings.mjs` found `scripts/Open-Folio-Windows.cmd` stored with mixed endings; it is now LF in the repository and CRLF on a Windows checkout through `.gitattributes`.
+
+CI (`checks.yml`) now has three jobs: the existing tests/build plus a line-ending check, a UI audit that uploads screenshots when it fails, and a Claude bundle build and check that uploads `pub/`. New docs: `docs/ARCHITECTURE.md` and `docs/DEVELOPMENT.md`. README corrections: Node 22 and pnpm 10 are enough (it said Node 24 and pnpm 11), the view list was incomplete, and "no automatic earnings calendar" ignored the issuer calendar collectors.
+
+Verified here: 423 Python tests passed (8 skipped), 134 frontend tests passed under `TZ=America/New_York` (and under `TZ=Asia/Tokyo` through `pnpm run test:frontend`), TypeScript build and Vite build passed, `node claude-desktop/build.mjs` exited 0 with the bundle check passing, and `verify.mjs --ui-only` passed with no UI problems. Not verified: the GitHub Actions workflows were not run (the YAML parses and each command was run locally; the Playwright install step in the UI job was not), and the hooks installer was only exercised in temporary repositories, not in this clone.
 
 # November 22, 2026 — show article text availability in News
 

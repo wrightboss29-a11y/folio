@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Cross-platform equivalent of build.sh (works on Windows without bash):
-// builds the Claude desktop-app bundle of Folio into claude-desktop/pub.
+// builds the Claude desktop-app bundle of Folio into claude-desktop/pub, then checks it.
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,3 +22,5 @@ run('pnpm', ['install', '--frozen-lockfile']);
 run('npx', ['vite', 'build', '--base', './', '--outDir', 'claude-desktop/.dist', '--emptyOutDir']);
 const [py, pre] = python();
 run(py, [...pre, 'claude-desktop/package.py']);
+// Fail the build when the bundle is incomplete or contains something private.
+run(process.execPath, ['claude-desktop/check-bundle.mjs']);

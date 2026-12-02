@@ -18,7 +18,7 @@ The existing local Qdrant news index now uses publisher-supplied feed text and r
 
 ## What is implemented
 
-- React/TypeScript dashboard with Overview, Watchlists, Portfolio, Events, Alerts, Technicals, News, Reports, and Settings.
+- React/TypeScript dashboard with Overview, Watchlists, Portfolio, Events, Alerts, Updates, Technicals, News, Reports, Analysis, Options Lab, Financials, and Settings (the `View` list in `src/App.tsx`).
 - All supplied groups, overlapping memberships, sold history, research themes, and unresolved names. The seed contains **86 unique records**, including NOWL and two unresolved company names. This is an October snapshot, not a statement of current ownership.
 - Explicit instrument confirmation, editable groups, manual fractional shares and average USD purchase costs. Unpriced holdings remain missing; partial totals are labeled.
 - The Portfolio view summarizes largest-position weight, combined top-three weight, an effective-position concentration measure, and exposure by saved group. It labels incomplete price coverage and overlapping groups explicitly; it does not estimate correlation or total risk.
@@ -57,7 +57,7 @@ The existing local Qdrant news index now uses publisher-supplied feed text and r
 
 The service normally runs at **http://127.0.0.1:8766**. Open that URL on the service computer. Localhost sign-in is automatic. Other devices must use your private HTTPS address and access key.
 
-For the source project, install Node.js 24+, pnpm 11, and Python 3.11+ (Python 3.12 recommended), then:
+For the source project, install Node.js 22 or newer, pnpm 10 or newer, and Python 3.11+ (Python 3.12 recommended), then (CI builds and tests with Node 22 and pnpm 10; the desktop release workflow uses Node 24 and pnpm 11; see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)):
 
 ```sh
 pnpm install --frozen-lockfile
@@ -167,7 +167,8 @@ To restore, stop the service, preserve the existing data directory, then replace
 ## Verification and seven-day observation
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v   # or: python -m pytest tests -q
+pnpm run test:frontend                      # sets TZ=America/New_York itself
 pnpm build
 python3 scripts/observe.py --days 7
 ```
@@ -182,10 +183,12 @@ See `STATUS.md` for the actual validation results and outstanding release checks
 
 ## Current boundaries
 
-Personal USD monitoring only. No broker sync, options chains, broker-accurate margin or liquidation calculations, order routing, trade recommendations, live X ingestion, native phone widgets, automatic earnings calendar, or historical portfolio performance. Local source-grounded AI and manual Following imports are described in RESEARCH.md. This first release intentionally does not execute the larger report's later phases.
+Personal USD monitoring only. No broker sync, options chains, broker-accurate margin or liquidation calculations, order routing, trade recommendations, live X ingestion, native phone widgets, a complete automatic earnings calendar (only issuers with an official calendar source are polled: AMD, AMZN, AVGO, BE, META, MSFT, NBIS, NVDA, PLTR and RDDT, plus the BEA, BLS and FOMC schedules), or historical portfolio performance. Local source-grounded AI and manual Following imports are described in RESEARCH.md. This first release intentionally does not execute the larger report's later phases.
 
 ## Reference documentation
 
+- [Architecture](docs/ARCHITECTURE.md): data flow, tables, API, build outputs
+- [Development](docs/DEVELOPMENT.md): setup, tests, verification, dark theme, multi-agent workflow
 - [Massive daily bars](https://massive.com/docs/rest/stocks/aggregates/custom-bars)
 - [SEC public APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
 - [Tailscale private HTTPS](https://tailscale.com/docs/features/tailscale-serve)

@@ -1,7 +1,7 @@
 ---
 name: verify-folio
 description: Verify a Folio change before calling it done. Runs the Python and frontend test suites, the TypeScript check and a production build, then audits every main screen at 1280px and 380px in dark and light themes (sideways overflow, bright surfaces in dark mode, low-contrast text, page errors) against an isolated service with a temporary data folder. Use after any change to backend/, src/, scripts/ or styles, and before reporting that something works.
-argument-hint: "[--quick | --ui-only] [--widths 1280,380] [--themes dark,light] [--api-port N --ui-port N]"
+argument-hint: "[--quick | --ui-only | --changed [BASE]] [--widths 1280,380] [--themes dark,light] [--out DIR] [--api-port N --ui-port N]"
 ---
 
 # Verify Folio
@@ -15,6 +15,17 @@ node .claude/skills/verify-folio/scripts/verify.mjs $ARGUMENTS
 - No arguments: everything (about 2 minutes).
 - `--quick`: tests and type check only, for backend-only changes.
 - `--ui-only`: build and UI audit only, for CSS/TSX-only changes after tests already passed.
+- `--changed [BASE]`: choose the checks from `git diff` against BASE (default `origin/main`, else
+  `main`) plus uncommitted and untracked files. `backend/` or Python tests run the Python suite;
+  `src/`, `tests/*.mjs`, `scripts/*.mjs`, hooks or `package.json` run the frontend tests and type
+  check; `src/`, `public/`, `vite.config.ts` or the dark-theme script also run build + UI audit.
+  Docs, CI and launcher-only changes verify nothing and pass. Add `--quick` to skip the UI audit.
+- `--out DIR`: screenshots, `audit.json`, `summary.json` and `summary.md` are written there (CI
+  uploads it as an artifact). `--summary FILE.md` writes the markdown elsewhere; when
+  `GITHUB_STEP_SUMMARY` is set it is appended to that file.
+
+Exit codes: 0 everything passed; 1 a check failed (tests, type check, build, UI problems); 2 only
+the UI audit could not run (Playwright missing, port busy) and nothing else failed.
 
 The script never touches `data/` or a running Folio. It starts the service with
 `--data-dir <temp> --no-network` on ports 18766 (API) and 14173 (UI), serves its own build,
