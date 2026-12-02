@@ -62,7 +62,10 @@ class Store:
             CREATE INDEX IF NOT EXISTS events_published_id_idx ON events(published_at DESC,id);
             CREATE INDEX IF NOT EXISTS events_symbol_kind_published_idx ON events(symbol,kind,published_at DESC);
             CREATE INDEX IF NOT EXISTS events_kind_published_idx ON events(kind,published_at DESC);
+            CREATE INDEX IF NOT EXISTS events_occurs_idx ON events(occurs_at) WHERE occurs_at IS NOT NULL;
             CREATE TABLE IF NOT EXISTS alerts(id TEXT PRIMARY KEY,event_id TEXT,symbol TEXT,kind TEXT,title TEXT,body TEXT,url TEXT,created_at TEXT,read_at TEXT,snoozed_until TEXT);
+            CREATE INDEX IF NOT EXISTS alerts_created_idx ON alerts(created_at DESC);
+            CREATE INDEX IF NOT EXISTS alerts_event_idx ON alerts(event_id);
             CREATE TABLE IF NOT EXISTS rules(id TEXT PRIMARY KEY,kind TEXT NOT NULL,target_type TEXT NOT NULL,target TEXT NOT NULL,enabled INTEGER NOT NULL,threshold REAL);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,label TEXT,status TEXT,message TEXT,last_success TEXT,last_attempt TEXT);
@@ -72,6 +75,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY,subscription TEXT NOT NULL,created_at TEXT);
             CREATE TABLE IF NOT EXISTS push_deliveries(alert_id TEXT,endpoint TEXT,delivered_at TEXT,PRIMARY KEY(alert_id,endpoint));
             CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,expires_at TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS sessions_expires_idx ON sessions(expires_at);
             CREATE TABLE IF NOT EXISTS instrument_profiles(symbol TEXT PRIMARY KEY REFERENCES instruments(symbol),body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS financial_facts(
                 symbol TEXT NOT NULL REFERENCES instruments(symbol), metric TEXT NOT NULL,
