@@ -272,7 +272,13 @@ class Store:
             c.execute('INSERT OR REPLACE INTO market_benchmark_quotes VALUES(?,?,?,?,?,?)',
                       (symbol,close,previous,stamp.isoformat(),feed,now()))
         return True
-    def market_benchmark_quotes(self):
+    @staticmethod
+    def quote_freshness(timestamp,feed,moment=None):
+        """Age of a saved price reading and whether it is inside its feed's window on the same U.S. session day."""
+        current=moment or dt.datetime.now(UTC);stamp=parse_time(timestamp).astimezone(UTC)
+        age=max(0,(current-stamp).total_seconds());zone=ZoneInfo('America/New_York')
+        return {'age_seconds':int(age),'fresh':age<=price_feed(feed)['freshness_minutes']*60 and stamp.astimezone(zone).date()==current.astimezone(zone).date()}
+    def market_benchmark_quotes(self,moment=None):
         saved={row['symbol']:row for row in self.rows('SELECT * FROM market_benchmark_quotes')}
         result=[]
         for symbol,name in MARKET_BENCHMARKS.items():
@@ -281,7 +287,8 @@ class Store:
             change=100*(close/previous-1) if close is not None and previous is not None and previous>0 else None
             result.append({'symbol':symbol,'name':name,'close':close,'previous_close':previous,
                            'change_pct':change,'timestamp':row['timestamp'] if row else None,
-                           'feed':row['feed'] if row else None,'updated_at':row['updated_at'] if row else None})
+                           'feed':row['feed'] if row else None,'updated_at':row['updated_at'] if row else None,
+                           **(self.quote_freshness(row['timestamp'],row['feed'],moment) if row else {'age_seconds':None,'fresh':None})})
         return result
     def clear_live_quotes(self):
         """Drop the current-quote cache when the selected feed changes."""
@@ -645,7 +652,7 @@ class Store:
                     f'{symbol} daily close moved {direction} the 20-session Bollinger band',
                     f'Daily close {close:.2f} crossed {direction} the 20-session band at {new_band:.2f}{pct_text} on {stamp}. Bands use a 20-session average and two population standard deviations; this describes volatility context, not a forecast.',
                     f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
-    def snapshot(self):
+    def snapshot(self,moment=None):
         instruments=self.instruments();bars_by_symbol=self.bars_for_symbols(i['symbol'] for i in instruments)
         positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;cost=0;unrealized=0;daily=0;day_count=0
         for i in instruments:
@@ -661,6 +668,7 @@ class Store:
             if quote:
                 quote=dict(quote)
                 quote['feed']=quote.get('feed') if quote.get('feed') in PRICE_FEEDS else 'iex'
+                quote.update(self.quote_freshness(quote['timestamp'],quote['feed'],moment))
             i['market_quote']=quote
             if quote:
                 source=price_feed(quote['feed'])['bar_source']
@@ -687,7 +695,7 @@ class Store:
         for alert in alerts:
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
-        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
+        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
                 'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
                 'alerts':alerts,'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id
