@@ -1,3 +1,13 @@
+# December 2, 2026 — News read and saved marks, alert bulk actions and snooze
+
+**News (Market feed):** each story can be marked read or unread and saved. The marks are kept by the service (new additive `story_flags` table and signed-in `GET /api/stories/flags`, `POST /api/stories/flag` and `POST /api/stories/flags/read-many`; existing databases gain the table without touching any row), and the Save button also keeps the existing local list. There are Unread and Saved chips, **Mark visible as read**, keyboard keys (j/k move, o open, s save, m read) with a visible hint, a **Since you last looked** divider based on a time stored only in this browser, CSV export of the visible stories (shown fields only, spreadsheet-formula guard), a per-publisher count of the listed stories, and a filtered-empty state that names the filters hiding everything and clears each in one click. If the service lacks the flags endpoints the read and saved controls hide with a note.
+
+**Alerts:** snooze presets (1 hour, until the next market open, 1 week) and **Clear snooze**; bulk **Mark shown read** and **Snooze shown…** with an Undo bar and a confirmation above 25 alerts; CSV export of the shown alerts; day headers with unread counts; per-type unread counts; keyboard keys j/k, e and s. **Send test** notification now reports what will and will not be delivered (push dependency, push off, no registered device, quiet hours) and never claims delivery. "Until the next market open" ignores market holidays.
+
+Not built, and why: a per-company alert mute (the rules model is enable-only and cannot express a mute without a schema change) and a "rule that fired" view (alerts do not record which rule fired, and Folio will not guess).
+
+Checked: 472 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems; the flags endpoints were also called against a real service on a temporary data folder. Not verified: the new News and Alerts controls with real stories and alerts in a browser (the test service has none; News was exercised with a labelled mock), keyboard shortcuts and the confirmation dialog, and real push delivery.
+
 # December 2, 2026 — sector prices, older alerts and stories, service details
 
 **Sector ETFs are now priced by the service**, separately from the SPY/QQQ/SMH Backdrop set: the 11 sector funds are collected through the existing quote and daily-bar collectors into the existing tables (no schema change) and appear in `/api/state` as `sector_benchmarks`; Market Breakdown uses them for funds that are not on the tracked list. A missing price stays missing. This has not been seen with real Alpaca or Massive data yet.
