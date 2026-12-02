@@ -9,16 +9,6 @@ html[data-theme="dark"] body { background: #0f1411; }
 .folio-theme-switch { position: fixed; bottom: 12px; right: 14px; z-index: 110; background: #fff; border: 1px solid #cbd7cb; color: #264e36; padding: 8px 12px; border-radius: 7px; cursor: pointer; font-size: 12px; }
 html[data-theme="dark"] .folio-theme-switch { background: #1b231e; border-color: #3a463e; color: #cfe0d2; }
 
-/* Calendar day numbers: the generator treats every .calendar-day-number rule
-   as a dark island because the "today" variant has a green background, so
-   ordinary days get no twin. This is the color the generator would emit. */
-html[data-theme="dark"] .calendar-day-number { color: #a5b5a7; }
-
-/* Welcome banner stays dark green in both themes. The generic .banner-meta and
-   .card-back twins dim their text, so restore the banner's own colors. */
-html[data-theme="dark"] .desk-banner .banner-meta { color: #c5d2b8; }
-html[data-theme="dark"] .desk-banner .card-back { color: #d5e1c5; }
-
 /* Options scenario chart: grid and label colors are SVG attributes. */
 html[data-theme="dark"] .options-chart-wrap line[stroke="#e8ebe5"] { stroke: #2f3832; }
 html[data-theme="dark"] .options-chart-wrap line[stroke="#9aa59c"] { stroke: #7d887f; }

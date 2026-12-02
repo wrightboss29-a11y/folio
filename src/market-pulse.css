@@ -5,7 +5,7 @@
 .market-heatmap-controls label { display: grid; gap: 4px; }
 .market-heatmap-controls :is(input,select,button) { min-height: 34px; padding: 6px 9px; border: 1px solid #c9d5ca; border-radius: 5px; background: #f7faf7; color: #263b2e; font: inherit; }
 .market-heatmap-controls button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
-.market-heatmap-controls button:focus-visible,.market-heatmap-controls :is(input,select):focus-visible { outline: 3px solid #4c91dd; outline-offset: 2px; }
+.market-heatmap-controls button:focus-visible,.market-heatmap-controls :is(input,select):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .market-heatmap-missing { display: flex !important; align-items: center; min-height: 34px; gap: 7px !important; white-space: nowrap; }
 .market-heatmap-missing input { width: 16px; min-height: 16px; accent-color: #398a63; }
 .market-heatmap-controls p { margin: 0; color: #52634f; font-size: 12px; }

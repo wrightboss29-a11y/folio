@@ -1,0 +1,17 @@
+/* Printing (reports, news, analysis): paper layout. main.tsx switches to the
+   light theme while printing, so ink is dark on white. */
+@page { margin: 14mm; }
+@media print {
+  html body .sidebar, html body .sidebar-scrim, html body .topbar, html body .folio-theme-switch, html body .toast,
+  html body .mobile-menu, html body .icon-button, html body .button, html body .text-button, html body .quick-search-button,
+  html body .page-footer, html body .price-tape { display: none !important; }
+  html body .app-shell { display: block; min-height: 0; }
+  html body .main-shell { margin: 0; width: 100%; }
+  html body .panel, html body .stat-card { box-shadow: none; overflow: visible; break-inside: avoid; border-color: #cfd6cb; }
+  html body :is(.table-scroll, .financial-table-wrap, .exposure-context-scroll, .group-trend-scroll, .correlation-scroll, .options-table-wrap) { overflow: visible; background: none; }
+  html body tr { break-inside: avoid; }
+  html body thead { display: table-header-group; }
+  /* Show where a source link points, since a printed link cannot be clicked. */
+  html body .main-shell a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; word-break: break-all; }
+  html, html body { background: #fff; color: #000; }
+}
