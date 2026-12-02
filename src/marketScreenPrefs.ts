@@ -11,6 +11,9 @@ export const VIEW_PANELS: Record<Exclude<ScreenView, 'all'>, readonly string[]> 
   news: ['news', 'alerts', 'events'],
 };
 
+/** Panels drawn across the full width in each preset; the rest sit two to a row. */
+export const VIEW_FULL: Record<Exclude<ScreenView, 'all'>, readonly string[]> = { overview: ['breakdown', 'events'], movers: ['heatmap'], news: ['events'] };
+
 type ReadStorage = Pick<Storage, 'getItem'>;
 const browserStorage = (): ReadStorage | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
 
