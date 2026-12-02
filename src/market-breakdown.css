@@ -1,0 +1,66 @@
+/* Market breakdown (sector funds) and Most active. Light mode; the build adds the dark twin, bars get explicit dark colours below. */
+.market-breakdown { margin: 0 0 15px; padding: 14px 16px; border: 1px solid #e4e9dd; background: #fbfcf9; color: #2d3d2c; }
+details.market-breakdown > summary { cursor: pointer; font-size: 12px; font-weight: 650; color: #42543d; }
+details.market-breakdown[open] > summary { margin-bottom: 10px; }
+.market-breakdown-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.market-breakdown-heading h3 { margin: 3px 0; font-size: 14px; color: #42543d; }
+.market-breakdown-heading p { margin: 3px 0 0; max-width: 62ch; color: #5f6c5b; font-size: 11px; line-height: 1.5; }
+.market-breakdown-heading .market-breakdown-source { color: #6b7667; font-size: 10px; }
+.market-breakdown-controls { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.market-breakdown-controls label { display: grid; gap: 3px; color: #566451; font-size: 10px; font-weight: 650; }
+.market-breakdown-controls select, .market-breakdown-controls button { min-height: 32px; box-sizing: border-box; padding: 5px 9px; border: 1px solid #c7d3c9; border-radius: 6px; background: #fff; color: #263a2b; font: inherit; font-size: 11px; font-weight: 500; }
+.market-breakdown-controls button { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.market-breakdown-controls button:disabled { opacity: .5; cursor: default; }
+.market-breakdown-empty { margin: 12px 0 4px; padding: 12px 14px; border: 1px dashed #b9c8b6; border-radius: 8px; background: #f4f8f1; }
+.market-breakdown-empty strong { display: block; color: #374d36; font-size: 12px; }
+.market-breakdown-empty p { margin: 5px 0 8px; max-width: 70ch; color: #5a6956; font-size: 11px; line-height: 1.55; }
+.market-breakdown-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 6px; color: #66735f; font-size: 10px; }
+.market-breakdown-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.market-breakdown-legend i { width: 14px; height: 8px; border-radius: 2px; background: #b9bfb5; }
+.market-breakdown-legend i.gain { background: #3f9565; }
+.market-breakdown-legend i.loss { background: #c15d55; }
+.market-breakdown-legend i.axis { width: 2px; height: 12px; background: #7d8a79; }
+.market-breakdown-rows { display: grid; gap: 4px; }
+.market-breakdown-rows > [role="listitem"] { min-width: 0; }
+.market-breakdown-row { display: grid; grid-template-columns: minmax(104px, 150px) minmax(120px, 1fr) 78px 96px minmax(0, 150px); align-items: center; gap: 4px 12px; width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid #e8ece3; border-radius: 7px; background: #fff; color: inherit; font: inherit; text-align: left; }
+button.market-breakdown-row { cursor: pointer; }
+button.market-breakdown-row:hover { border-color: #b9c8b6; background: #f6f9f3; }
+button.market-breakdown-row:focus-visible { outline: 3px solid #4c91dd; outline-offset: 1px; }
+.market-breakdown-row.missing { background: #f7f8f5; border-style: dashed; color: #5c6958; }
+.market-breakdown-row.older { background: #f7f8f5; }
+.market-breakdown-row.older .market-breakdown-bar { opacity: .45; }
+.market-breakdown-name { display: grid; min-width: 0; }
+.market-breakdown-name strong { font-size: 12px; color: #2b4128; }
+.market-breakdown-name small, .market-breakdown-note { color: #667362; font-size: 10px; line-height: 1.35; }
+.market-breakdown-track { position: relative; height: 16px; border-radius: 3px; background: linear-gradient(to right, transparent calc(50% - 1px), #aab5a6 calc(50% - 1px), #aab5a6 calc(50% + 1px), transparent calc(50% + 1px)), #f1f4ee; }
+.market-breakdown-bar { position: absolute; top: 2px; bottom: 2px; min-width: 2px; border-radius: 2px; }
+.market-breakdown-bar.gain { left: 50%; background: #3f9565; }
+.market-breakdown-bar.loss { right: 50%; background: #c15d55; }
+.market-breakdown-bar.flat { left: calc(50% - 3px); width: 6px !important; background: #8d9989; }
+.market-breakdown-change { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; color: #5c6958; }
+.market-breakdown-change.gain { color: #277a50; }
+.market-breakdown-change.loss { color: #a8433c; }
+.market-breakdown-row.missing .market-breakdown-change, .market-breakdown-row.no-price .market-breakdown-change { grid-column: 2 / 4; text-align: left; font-weight: 600; font-size: 11px; color: #5c6958; }
+.market-breakdown-row.missing .market-breakdown-track, .market-breakdown-row.no-price .market-breakdown-track { display: none; }
+.market-breakdown-spark { min-width: 0; }
+.market-breakdown-foot, .market-breakdown-none { margin: 9px 0 0; color: #66735f; font-size: 10px; line-height: 1.5; }
+@media (max-width: 720px) {
+  .market-breakdown { padding: 11px; }
+  .market-breakdown-row { grid-template-columns: minmax(0, 1fr) 72px; grid-template-areas: "name change" "track track" "spark note"; gap: 4px 8px; }
+  .market-breakdown-name { grid-area: name; }
+  .market-breakdown-change { grid-area: change; }
+  .market-breakdown-track { grid-area: track; }
+  .market-breakdown-spark { grid-area: spark; }
+  .market-breakdown-note { grid-area: note; }
+  .market-breakdown-row.missing, .market-breakdown-row.no-price { grid-template-areas: "name name" "change change" "note note"; }
+  .market-breakdown-row.missing .market-breakdown-change, .market-breakdown-row.no-price .market-breakdown-change { grid-column: auto; }
+}
+html[data-theme="dark"] .market-breakdown-bar.gain, html[data-theme="dark"] .market-breakdown-legend i.gain { background: #5bc88a; }
+html[data-theme="dark"] .market-breakdown-bar.loss, html[data-theme="dark"] .market-breakdown-legend i.loss { background: #e57e75; }
+html[data-theme="dark"] .market-breakdown-bar.flat { background: #aeb9ab; }
+html[data-theme="dark"] .market-breakdown-change.gain { color: #7fe0a6; }
+html[data-theme="dark"] .market-breakdown-change.loss { color: #ff9f98; }
+html[data-theme="dark"] .market-breakdown-track { background: linear-gradient(to right, transparent calc(50% - 1px), #7d8a79 calc(50% - 1px), #7d8a79 calc(50% + 1px), transparent calc(50% + 1px)), #1a231d; }
+
+.most-active-note { display: block; margin-top: 8px; color: #5b7062; font-size: 10px; line-height: 1.5; }
+.most-active-panel .market-screen-tiles button > span { font-size: 11px; font-variant-numeric: tabular-nums; }
