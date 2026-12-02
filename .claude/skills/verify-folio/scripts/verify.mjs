@@ -4,7 +4,8 @@
 // spare ports with a temporary --data-dir and --no-network.
 //
 //   node .claude/skills/verify-folio/scripts/verify.mjs [--quick] [--ui-only]
-//        [--widths 1280,380] [--themes dark,light] [--out DIR]
+//        [--widths 1280,380] [--themes dark,light] [--out DIR] [--api-port N] [--ui-port N]
+//   (parallel runs, e.g. several agents, must each pass their own two ports)
 //
 // --quick    tests + type check only (no build, no UI)
 // --ui-only  build + UI audit only
@@ -25,7 +26,7 @@ const WIDTHS = opt('--widths', '1280,380').split(',').map(Number);
 const THEMES = opt('--themes', 'dark,light').split(',');
 const WORK = mkdtempSync(join(tmpdir(), 'folio-verify-'));
 const OUT = resolve(opt('--out', join(WORK, 'shots')));
-const API_PORT = 18766, UI_PORT = 14173;
+const API_PORT = Number(opt('--api-port', 18766)), UI_PORT = Number(opt('--ui-port', 14173));
 const summary = { work: WORK, screenshots: OUT, steps: [] };
 const isWin = process.platform === 'win32';
 

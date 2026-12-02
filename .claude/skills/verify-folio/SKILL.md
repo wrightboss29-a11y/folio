@@ -1,7 +1,7 @@
 ---
 name: verify-folio
 description: Verify a Folio change before calling it done. Runs the Python and frontend test suites, the TypeScript check and a production build, then audits every main screen at 1280px and 380px in dark and light themes (sideways overflow, bright surfaces in dark mode, low-contrast text, page errors) against an isolated service with a temporary data folder. Use after any change to backend/, src/, scripts/ or styles, and before reporting that something works.
-argument-hint: "[--quick | --ui-only] [--widths 1280,380] [--themes dark,light]"
+argument-hint: "[--quick | --ui-only] [--widths 1280,380] [--themes dark,light] [--api-port N --ui-port N]"
 ---
 
 # Verify Folio
@@ -18,7 +18,8 @@ node .claude/skills/verify-folio/scripts/verify.mjs $ARGUMENTS
 
 The script never touches `data/` or a running Folio. It starts the service with
 `--data-dir <temp> --no-network` on ports 18766 (API) and 14173 (UI), serves its own build,
-and stops both when done. If either port is busy, stop whatever holds it and re-run;
+and stops both when done. Several runs at once (parallel agents) must each pass distinct
+`--api-port` and `--ui-port`. If either port is busy, stop whatever holds it and re-run;
 do not point the audit at port 8766 or 4173.
 
 If Playwright is missing locally, either `npm i -D playwright && npx playwright install chromium`
