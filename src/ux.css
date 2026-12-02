@@ -14,3 +14,7 @@ button.ux-copy{white-space:nowrap;display:inline-flex;align-items:center;gap:5px
 .ux-panel-error p{margin:0 0 8px;font-size:13px}
 .ux-panel-error details{margin:0 0 10px;font-size:12px}
 .calendar-week{display:contents}
+.ux-fresh{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid #cfdac9;border-radius:99px;background:#f2f6ee;color:#2f5a3a;font-size:11px;font-weight:600}
+.ux-fresh-aging{background:#fff7e0;border-color:#e6d49a;color:#6b5210}
+.ux-fresh-stale{background:#fdecea;border-color:#e0b4ae;color:#8a2c22}
+.ux-fresh-unknown{background:#f3f4f1;border-color:#d8dcd4;color:#5a6657;font-weight:500}
