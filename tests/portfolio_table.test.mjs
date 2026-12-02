@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sortHoldings, filterHoldings, nextSort, signedMoney, coverageLabel, todayLabel } from '../src/portfolioTable.ts';
+
+const row = (symbol, value, day_change = null) => ({ symbol, position: { quantity: 1, avg_cost: 1 }, metrics: value == null ? null : { value, unrealized: null, unrealized_pct: null, day_change, weight: null } });
+const rows = [row('AAA', 100, -5), row('BBB', null), row('CCC', 300, 2), row('DDD', 200)];
+
+test('sort puts unpriced holdings last in both directions', () => {
+  assert.deepEqual(sortHoldings(rows, { key: 'value', dir: 'desc' }).map(r => r.symbol), ['CCC', 'DDD', 'AAA', 'BBB']);
+  assert.deepEqual(sortHoldings(rows, { key: 'value', dir: 'asc' }).map(r => r.symbol), ['AAA', 'DDD', 'CCC', 'BBB']);
+  assert.deepEqual(sortHoldings(rows, { key: 'day_change', dir: 'desc' }).map(r => r.symbol), ['CCC', 'AAA', 'BBB', 'DDD']);
+  assert.equal(sortHoldings(rows, null), rows);
+  assert.deepEqual(sortHoldings(rows, { key: 'symbol', dir: 'desc' }).map(r => r.symbol), ['DDD', 'CCC', 'BBB', 'AAA']);
+});
+
+test('filter splits priced from unpriced', () => {
+  assert.deepEqual(filterHoldings(rows, 'priced').map(r => r.symbol), ['AAA', 'CCC', 'DDD']);
+  assert.deepEqual(filterHoldings(rows, 'unpriced').map(r => r.symbol), ['BBB']);
+  assert.equal(filterHoldings(rows, 'all'), rows);
+});
+
+test('header clicks cycle large-first, small-first, default', () => {
+  const a = nextSort(null, 'value');
+  assert.deepEqual(a, { key: 'value', dir: 'desc' });
+  const b = nextSort(a, 'value');
+  assert.deepEqual(b, { key: 'value', dir: 'asc' });
+  assert.equal(nextSort(b, 'value'), null);
+  assert.deepEqual(nextSort(null, 'symbol'), { key: 'symbol', dir: 'asc' });
+});
+
+test('labels never guess missing data', () => {
+  assert.equal(signedMoney(null), '—');
+  assert.equal(signedMoney(12.5), '+$12.50');
+  assert.equal(signedMoney(-3), '−$3.00');
+  assert.equal(coverageLabel({ priced: 0, positions: 0, complete: false }), '');
+  assert.equal(coverageLabel({ priced: 2, positions: 3, complete: false }), '2 of 3 holdings priced · totals leave out unpriced holdings');
+  assert.equal(coverageLabel({ priced: 1, positions: 1, complete: true }), '1 of 1 holding priced');
+  assert.equal(todayLabel({ day_change: null, day_complete: false, positions: 2 }).value, '—');
+  assert.match(todayLabel({ day_change: 4, day_complete: false, positions: 2 }).note, /Partial/);
+  assert.equal(todayLabel({ day_change: 4, day_complete: true, positions: 2 }).value, '+$4.00');
+});
