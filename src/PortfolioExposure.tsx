@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Layers3, PieChart, ShieldAlert } from 'lucide-react';
 import type { Instrument } from './types';
 import { calculatePortfolioExposure, type ExposurePosition } from './portfolioExposureData';
+import { CopyTableButton, SortableTh } from './TableTools';
+import { sortRows, type SortState } from './tableSort';
 import './portfolio-exposure.css';
 
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
@@ -37,10 +39,19 @@ function Scenario({ value, positions, priced, total }: { value: number; position
   </details>;
 }
 
+type ContextSort = 'symbol' | 'average' | 'range' | 'return21' | 'rsi' | 'drawdown';
+const CONTEXT_VALUE: Record<ContextSort, (item: Instrument) => number | string | null> = {
+  symbol: item => item.symbol, average: item => item.indicators.vs_sma252_pct, range: item => item.indicators.range52_pct,
+  return21: item => item.indicators.return21_pct, rsi: item => item.indicators.rsi14, drawdown: item => item.indicators.drawdown20,
+};
+
 function PositionContext({ instruments }: { instruments: Instrument[] }) {
-  const held = instruments.filter(item => item.position && item.position.quantity > 0);
+  const [sort, setSort] = useState<SortState<ContextSort>>(null);
+  const scope = useRef<HTMLDivElement>(null);
+  const held = sortRows(instruments.filter(item => item.position && item.position.quantity > 0), sort, (item, key) => CONTEXT_VALUE[key](item));
   if (!held.length) return null;
-  return <div className="exposure-position-context"><div className="exposure-groups-title"><h3><PieChart size={15}/> Your positions in context</h3><span>Completed daily bars</span></div><div className="exposure-context-scroll"><table><thead><tr><th>Company</th><th>Vs. 252-session average</th><th>52-week range</th><th>21-session return</th><th>RSI (14)</th><th>20-session drawdown</th></tr></thead><tbody>{held.map(item => {
+  const th = (label: string, key: ContextSort, first: 'asc' | 'desc' = 'desc') => <SortableTh label={label} sortKey={key} sort={sort} onSort={setSort} first={first}/>;
+  return <div className="exposure-position-context" ref={scope}><div className="exposure-groups-title"><h3><PieChart size={15}/> Your positions in context</h3><span>Completed daily bars</span><CopyTableButton scope={scope} label="Copy table"/></div><div className="exposure-context-scroll ux-scroll" role="region" aria-label="Your positions in context, scrollable table" tabIndex={0}><table><caption className="ux-sr-only">Your positions in context. Use the column buttons to sort; missing readings stay last.</caption><thead><tr>{th('Company', 'symbol', 'asc')}{th('Vs. 252-session average', 'average')}{th('52-week range', 'range')}{th('21-session return', 'return21')}{th('RSI (14)', 'rsi')}{th('20-session drawdown', 'drawdown')}</tr></thead><tbody>{held.map(item => {
     const average = item.indicators.vs_sma252_pct;
     const averageLabel = average == null ? 'Need 252 sessions' : `${average > 0 ? 'Above' : average < 0 ? 'Below' : 'At'} · ${percent(Math.abs(average))}`;
     return <tr key={item.symbol}><th scope="row"><strong>{item.symbol}</strong><small>{item.name}</small></th><td className={average == null ? '' : average >= 0 ? 'positive' : 'negative'}>{averageLabel}</td><td>{item.indicators.range52_pct == null ? '—' : `${item.indicators.range52_pct.toFixed(0)}% of range`}</td><td className={item.indicators.return21_pct == null ? '' : item.indicators.return21_pct >= 0 ? 'positive' : 'negative'}>{percent(item.indicators.return21_pct)}</td><td>{item.indicators.rsi14?.toFixed(0) ?? '—'}</td><td className={item.indicators.drawdown20 == null ? '' : item.indicators.drawdown20 >= 0 ? 'positive' : 'negative'}>{percent(item.indicators.drawdown20)}</td></tr>;

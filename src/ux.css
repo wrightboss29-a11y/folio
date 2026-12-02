@@ -1,0 +1,11 @@
+/* Shared UX helpers (light mode only; the build generates the dark twin). */
+.ux-sort{display:inline-flex;align-items:center;gap:4px;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ux-sort:hover{text-decoration:underline}
+.ux-sort:focus-visible,.ux-copy:focus-visible,.ux-scroll:focus-visible{outline:2px solid #1684c4;outline-offset:2px}
+.ux-copy-wrap{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+button.ux-copy{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 10px;border:1px solid #cfdac9;border-radius:6px;background:#fff;color:#304334;font:inherit;font-size:12px;font-weight:500;width:auto;cursor:pointer}
+.ux-copy:hover{background:#f2f6ee}
+.ux-copy-status{font-size:11px;color:#49604b}
+.ux-copy-status:empty{display:none}
+.ux-table-tools{display:flex;justify-content:flex-end;margin:0 0 6px}
+.ux-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
