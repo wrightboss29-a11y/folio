@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { isFreshMarketSnapshot, quoteSessionKey } from './marketBreadth';
+import { isFreshQuote, quoteSessionKey } from './marketBreadth';
 import { marketPriceFeedInfo } from './marketPriceFeed';
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import type { Instrument } from './types';
@@ -36,7 +36,7 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
     const timestamp=marketQuote?.timestamp||quote?.date||'';
     const date=timestamp ? quoteSessionKey(timestamp,MARKET_ZONE) : '';
     const value=values?.[metric];
-    const fresh=marketQuote?isFreshMarketSnapshot(marketQuote.timestamp,MARKET_ZONE,Date.now(),marketQuote.feed):false;
+    const fresh=marketQuote?isFreshQuote(marketQuote, MARKET_ZONE, Date.now()):false;
     const source=marketQuote?marketPriceFeedInfo(marketQuote.feed).clockLabel:quote?.source||'Daily close';
     const observedAt=marketQuote?new Date(marketQuote.timestamp).toLocaleTimeString('en-US',{timeZone:MARKET_ZONE,hour:'numeric',minute:'2-digit'}):quote?.date||'';
     return {item,date,source,value:typeof value==='number'&&Number.isFinite(value)?value:null,marketQuote,fresh,observedAt};

@@ -1,4 +1,4 @@
-import { isFreshMarketSnapshot } from './marketBreadth';
+import { isFreshQuote } from './marketBreadth';
 import type { MarketPriceFeed } from './marketPriceFeed';
 import type { Instrument } from './types';
 
@@ -56,7 +56,7 @@ export function filterMarketMovers(
     if (move == null || Math.abs(move) < filters.minMove) return false;
     const quote = item.market_quote;
     if (filters.quoteMode === 'close' && quote) return false;
-    if (filters.quoteMode === 'fresh' && (!quote || (selectedFeed != null && quote.feed !== selectedFeed) || !isFreshMarketSnapshot(quote.timestamp, timeZone, now, quote.feed))) return false;
+    if (filters.quoteMode === 'fresh' && (!quote || (selectedFeed != null && quote.feed !== selectedFeed) || !isFreshQuote(quote, timeZone, now))) return false;
     return true;
   });
   rows.sort((left, right) => {

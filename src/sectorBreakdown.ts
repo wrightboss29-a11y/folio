@@ -1,5 +1,5 @@
 import type { Instrument } from './types.ts';
-import { isFreshMarketSnapshot, quoteSessionKey } from './marketBreadth.ts';
+import { isFreshQuote, quoteSessionKey } from './marketBreadth.ts';
 import type { MarketPriceFeed } from './marketPriceFeed.ts';
 
 /** The eleven Select Sector SPDR funds. Only saved quotes and closes are ever read for them. */
@@ -65,7 +65,7 @@ function readSector(item: Instrument | undefined, symbol: string, sector: string
     return { ...row, state: 'priced', changePct: 100 * (quote.close / quote.previous_close - 1), close: quote.close,
       previousClose: quote.previous_close, basis: 'snapshot', feed: quote.feed, asOf: quote.timestamp,
       session: quoteSessionKey(quote.timestamp, timeZone),
-      fresh: (selectedFeed == null || quote.feed === selectedFeed) && isFreshMarketSnapshot(quote.timestamp, timeZone, now, quote.feed) };
+      fresh: (selectedFeed == null || quote.feed === selectedFeed) && isFreshQuote(quote, timeZone, now) };
   }
 
   // Same completed-close source the rest of Folio uses when no usable snapshot exists.

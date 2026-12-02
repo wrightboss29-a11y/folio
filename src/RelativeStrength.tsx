@@ -2,7 +2,7 @@ import { ArrowDownRight, ArrowUpRight, BarChart3, Minus } from 'lucide-react';
 import { withPanelBoundary } from './PanelBoundary';
 import { useMemo, useRef, useState } from 'react';
 import type { Instrument } from './types';
-import { isFreshMarketSnapshot } from './marketBreadth';
+import { isFreshQuote } from './marketBreadth';
 import { marketPriceFeedInfo } from './marketPriceFeed';
 import { CopyTableButton, SortableTh } from './TableTools';
 import { sortRows, type SortState } from './tableSort';
@@ -36,7 +36,7 @@ function RelativeStrength({ instruments, timeZone, pricesConfigured, onConnect }
   const isLive = horizon === 'day' && tracked.some(item => {
     const quote = item.market_quote;
     if (!quote?.timestamp || !quote.previous_close || quote.previous_close <= 0) return false;
-    return isFreshMarketSnapshot(quote.timestamp, timeZone, Date.now(), quote.feed);
+    return isFreshQuote(quote, timeZone, Date.now());
   });
   const readings: Reading[] = useMemo(() => tracked
     .filter(item => group === 'All groups' || item.groups.includes(group))
@@ -45,7 +45,7 @@ function RelativeStrength({ instruments, timeZone, pricesConfigured, onConnect }
       if (!latestDailySession || dailyQuote(instrument)?.date !== latestDailySession) value = null;
       if (horizon === 'day' && isLive) {
         const quote = instrument.market_quote;
-        value = quote && quote.previous_close && quote.previous_close > 0 && isFreshMarketSnapshot(quote.timestamp, timeZone, Date.now(), quote.feed)
+        value = quote && quote.previous_close && quote.previous_close > 0 && isFreshQuote(quote, timeZone, Date.now())
           ? (quote.close / quote.previous_close - 1) * 100
           : null;
       }
@@ -61,7 +61,7 @@ function RelativeStrength({ instruments, timeZone, pricesConfigured, onConnect }
     const daily = dailyQuote(row.instrument)?.date === latestDailySession ? (row.instrument.daily_indicators ?? row.instrument.indicators) : {};
     return key === 'symbol' ? row.instrument.symbol : key === 'value' ? row.value : key === 'diff' ? (row.value == null || center == null ? null : row.value - center) : key === 'rsi' ? daily.rsi14 : daily.vs_sma252_pct;
   });
-  const freshFeed=tracked.find(item=>item.market_quote&&isFreshMarketSnapshot(item.market_quote.timestamp,timeZone,Date.now(),item.market_quote.feed))?.market_quote?.feed||'iex';
+  const freshFeed=tracked.find(item=>item.market_quote&&isFreshQuote(item.market_quote, timeZone, Date.now()))?.market_quote?.feed||'iex';
   const asOf = horizon === 'day' && isLive
     ? `${marketPriceFeedInfo(freshFeed).snapshotSummary} · ${marketPriceFeedInfo(freshFeed).freshnessMinutes}-minute freshness window`
     : horizon === 'day'

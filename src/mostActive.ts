@@ -1,5 +1,5 @@
 import type { Instrument } from './types.ts';
-import { isFreshMarketSnapshot, quoteSessionKey } from './marketBreadth.ts';
+import { isFreshQuote, quoteSessionKey } from './marketBreadth.ts';
 import type { MarketPriceFeed } from './marketPriceFeed.ts';
 
 export type ActiveRow = {
@@ -32,7 +32,7 @@ export function rankMostActive(instruments: Instrument[], timeZone = 'America/Ne
     if (quote && finite(quote.volume) && quote.volume > 0 && Number.isFinite(Date.parse(quote.timestamp))) {
       candidates.push({ symbol: item.symbol, name: item.name, volume: quote.volume, basis: 'snapshot', feed: quote.feed, asOf: quote.timestamp,
         session: quoteSessionKey(quote.timestamp, timeZone), changePct: finite(item.indicators.daily_pct) ? item.indicators.daily_pct : null, close: quote.close,
-        fresh: (selectedFeed == null || quote.feed === selectedFeed) && isFreshMarketSnapshot(quote.timestamp, timeZone, now, quote.feed) });
+        fresh: (selectedFeed == null || quote.feed === selectedFeed) && isFreshQuote(quote, timeZone, now) });
       continue;
     }
     const daily = item.daily_quote === undefined ? (quote ? null : item.quote) : item.daily_quote;
