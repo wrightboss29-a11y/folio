@@ -234,11 +234,12 @@ export default function MarketScreen() {
     const onKeyDown=(event:KeyboardEvent)=>{
       const target=event.target;
       const typing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-      if(event.key==='Escape'){if(wallRef.current&&!shortcutsRef.current&&!document.fullscreenElement)setWallMode(false);setShowShortcuts(false);return;}
+      if(event.key==='Escape'){if(wallRef.current&&!shortcutsRef.current&&!document.fullscreenElement&&!document.querySelector('[role="dialog"]'))setWallMode(false);setShowShortcuts(false);return;}
+      if(document.querySelector('[role="dialog"]')&&event.key!=='?')return;
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();focusTool('news');return;}
       if(typing||event.altKey||event.ctrlKey||event.metaKey||(event.shiftKey&&event.key!=='?'))return;
       const key=event.key.toLowerCase();
-      if(event.key==='/'){event.preventDefault();focusTool('active');}
+      if(event.key==='/'&&!wallRef.current){event.preventDefault();focusTool('active');}
       else if(event.key==='?'){event.preventDefault();setShowShortcuts(value=>!value);}
       else if(key==='r'){event.preventDefault();void refreshSources();}
       else if(key==='w'){event.preventDefault();setWallMode(!wallRef.current);}
@@ -246,7 +247,7 @@ export default function MarketScreen() {
       else if(viewForKey(key)&&!wallRef.current){event.preventDefault();chooseView(viewForKey(key)!);}
       else if(wallRef.current&&(event.key==='ArrowRight'||key==='n')){event.preventDefault();setWallIndex(index=>index+1);}
       else if(wallRef.current&&event.key==='ArrowLeft'){event.preventDefault();setWallIndex(index=>index-1);}
-      else if(wallRef.current&&event.key===' '){event.preventDefault();setWallPaused(value=>!value);}
+      else if(wallRef.current&&event.key===' '&&!(target instanceof HTMLElement&&target.closest('button,a,summary'))){event.preventDefault();setWallPaused(value=>!value);}
     };
     window.addEventListener('keydown',onKeyDown);
     return()=>window.removeEventListener('keydown',onKeyDown);
