@@ -1738,7 +1738,7 @@ class Research:
         if not isinstance(items,list) or not 1<=len(items)<=100 or any(not isinstance(item,dict) for item in items):
             raise ValueError('Choose between one and one hundred IEX move windows')
         from .evidence_history import records as evidence_records
-        from ..news_matching import match_news
+        from ..news_matching import explicit_tracked_mentions
         from ..source_url_identity import source_url_identity
         moment=dt.datetime.now(UTC);instruments=self.store.instruments();by_symbol={item['symbol']:item for item in instruments}
         saved=evidence_records(self.store,1200,('news','macro','policy','geopolitics'))
@@ -1830,7 +1830,7 @@ class Research:
                     if not start<activity<=end:continue
                     title=row.get('title') or '';text=row.get('article_text') or row.get('text') or ''
                     searchable=title+' '+text
-                    company_match=next((match for match in match_news(title,text,[instrument]) if match.get('symbol')==symbol),None)
+                    company_match=next((match for match in explicit_tracked_mentions(title,text,'',[instrument]) if match.get('symbol')==symbol),None)
                     direct=company_match is not None
                     topic_kind,matched=context_topic_match(searchable,instrument,symbol)
                     if not direct and not matched:continue
