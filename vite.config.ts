@@ -1,9 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
+import folioDarkTheme from './scripts/dark-theme.mjs';
 
 export default defineConfig({
   plugins: [react()],
+  // Generates the dark theme from the light stylesheets (see scripts/dark-theme.mjs).
+  css: { postcss: { plugins: [folioDarkTheme()] } },
   resolve: {
     preserveSymlinks: true,
     // pnpm keeps React's scheduler dependency beside react-dom in its virtual

@@ -1,57 +1,15 @@
-html[data-theme="dark"]:not([data-screen="true"]) { background: #101712; color-scheme: light; filter: invert(.9) hue-rotate(180deg) brightness(1.18); }
-html[data-theme="dark"]:not([data-screen="true"]) img, html[data-theme="dark"]:not([data-screen="true"]) video, html[data-theme="dark"]:not([data-screen="true"]) canvas { filter: brightness(.847) hue-rotate(180deg) invert(1.11); }
-.folio-theme-switch { position: fixed; bottom: 12px; right: 14px; z-index: 110; background: #fff; border: 1px solid #cbd7cb; color: #264e36; padding: 8px 12px; border-radius: 7px; cursor: pointer; }
+/* Dark theme.
+   Component colors come from scripts/dark-theme.mjs, which emits a
+   html[data-theme="dark"] twin after every light rule at build time.
+   This file holds only page-level settings and colors set outside CSS
+   (SVG attributes in TSX). There is no invert filter. */
+html[data-theme="dark"] { color-scheme: dark; background: #0f1411; }
+html[data-theme="dark"] body { background: #0f1411; }
 
-/* Keep dense market tables and the company chart legible after the app-wide dark filter. */
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse {
-  background: #edf2f7;
-  border-color: #d2dbe6;
-  color: #1d3045;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse :is(.market-pulse-header p,.pulse-asof,.pulse-card-top,.pulse-card > small,.pulse-foot,.group-trend-map > header p,.group-trend-map > header > span,.group-trend-note,.group-trend-scroll th,.group-trend-scroll td,.group-trend-scroll small) {
-  color: #293e54;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse :is(.group-trend-map,.pulse-card,.pulse-no-data,.group-trend-empty) {
-  background: #e2eaf3;
-  border-color: #c5d1df;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse :is(.group-trend-map h3,.group-trend-map tbody th strong,.breadth-cell strong,.pulse-card > strong) {
-  color: #172a40;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .group-trend-scroll td.positive,
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .pulse-card > strong.positive { color: #155b38; }
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .group-trend-scroll td.negative,
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .pulse-card > strong.negative { color: #8a303b; }
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .group-trend-scroll :is(th,td) { border-color: #b9c8d8; }
-html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .breadth-bar { background: #becbd9; }
+.folio-theme-switch { position: fixed; bottom: 12px; right: 14px; z-index: 110; background: #fff; border: 1px solid #cbd7cb; color: #264e36; padding: 8px 12px; border-radius: 7px; cursor: pointer; font-size: 12px; }
+html[data-theme="dark"] .folio-theme-switch { background: #1b231e; border-color: #3a463e; color: #cfe0d2; }
 
-html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart {
-  background: #e8eef5;
-  border: 1px solid #cbd6e3;
-  border-radius: 9px;
-  color: #172a40;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart :is(.price-action-symbol,.price-action-symbol span,.price-action-value > strong,.price-action-value > span,.price-action-value > small,.price-action-ohlc,.price-action-ohlc b,.price-action-empty,.price-action-empty strong,.price-action-empty p,.price-action-legend span,.price-action-footer > small,.price-action-control-row button,.price-action-overlays button,.price-action-volume,.price-action-source-context summary,.price-action-source-context p,.price-action-source-context small,.price-action-source-list article > div,.price-action-source-list article > a,.price-action-source-list article > strong,.price-action-source-list article > small,.price-action-source-list > small) {
-  color: #1d3045;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart :is(.price-action-control-row,.price-action-overlays,.price-action-volume.active,.price-action-source-context) {
-  background: #dce5ef;
-  border-color: #bccbdc;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart .price-action-source-list article {
-  background: #d6e1ed;
-  border-color: #b9c8d8;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart :is(.price-action-gridline,.price-action-divider,.price-action-crosshair) { stroke: #8193a8; }
-html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart :is(.price-action-axis-label,.price-action-date-label) { fill: #253a51; }
-
-/* The app-wide dark-mode filter also affects the body-level quote-preview portal.
-   Give it light source colors so it renders as a dark, readable tooltip. */
-html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview {
-  background: #e8eef5;
-  color: #172a40;
-  border-color: #cbd6e3;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview svg { color: #174f68; }
-html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview .positive { color: #155b38; }
-html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview .negative { color: #8a303b; }
+/* Options scenario chart: grid and label colors are SVG attributes. */
+html[data-theme="dark"] .options-chart-wrap line[stroke="#e8ebe5"] { stroke: #2f3832; }
+html[data-theme="dark"] .options-chart-wrap line[stroke="#9aa59c"] { stroke: #7d887f; }
+html[data-theme="dark"] .options-chart-wrap text { fill: #a9b4ab; }

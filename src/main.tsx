@@ -5,6 +5,7 @@ import App from './App';
 import './style.css';
 import './ui-simplify.css';
 import './dark-mode.css';
+import './mobile-topbar.css';
 import { base, native } from './api';
 const MarketScreen = lazy(() => import('./MarketScreen'));
 const storedTheme = localStorage.getItem('folio-theme');

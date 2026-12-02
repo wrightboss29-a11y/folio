@@ -1,0 +1,26 @@
+/* Small screens: keep the top bar on one row and keep the theme switch
+   from covering page content. */
+@media (max-width: 560px) {
+  .topbar { gap: 8px; }
+  .topbar .breadcrumbs { min-width: 0; gap: 6px; }
+  .topbar .breadcrumbs > span, .topbar .breadcrumbs > svg { display: none; }
+  .topbar .breadcrumbs > strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .top-actions { gap: 6px; flex-shrink: 0; }
+  /* Market screen stays reachable from the navigation menu. */
+  .topbar .top-actions > a.button, .topbar .private-pill { display: none; }
+  .topbar .quick-search-button { font-size: 0; gap: 0; padding: 8px; }
+  .topbar .quick-search-button kbd { display: none; }
+}
+
+@media (max-width: 760px) {
+  /* The fixed corner button covered table rows and buttons; place it at
+     the end of the page instead. */
+  .folio-theme-switch { position: static; display: block; margin: 8px 14px 24px auto; }
+}
+
+@media (max-width: 760px) {
+  /* Analysis and News: the desk grid's implicit column grew to its widest
+     child (banner, tab row) and pushed the page sideways. */
+  .research-desk { grid-template-columns: minmax(0, 1fr); }
+  .research-desk > * { min-width: 0; }
+}
