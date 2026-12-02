@@ -12,8 +12,15 @@ Setup modes (saved in `<base>/claude-app.json`): connect to a running service; *
 folder's `data/`); **managed install** (copies backend from the artifact into `<base>/claude-app`, data in
 `~/Library/Application Support/Folio` on macOS, `~/Folio-Claude/data` on Windows).
 
-Rebuild and republish: `claude-desktop/build.sh`, then publish `claude-desktop/pub` with Claude's artifact
-`publish_files` (same slug, patch mode). `.py` files must be served as `.py.txt`.
+Rebuild and republish: `node claude-desktop/build.mjs` (any OS; `claude-desktop/build.sh` does the same on
+macOS/Linux), then publish `claude-desktop/pub` with Claude's artifact `publish_files` (same slug, patch mode).
+`.py` files must be served as `.py.txt`.
+
+Both build scripts finish by running `node claude-desktop/check-bundle.mjs`, which fails the build when the
+bundle is incomplete or contains something private: the artifact manifest and shell script in `index.html`,
+`backend/server.py` and `requirements.txt` in `folio-src/manifest.json` (and a version hash that matches the
+bundled files and the working tree), `bridge.py.txt`, dark-theme CSS without `invert()`, no data/database/key/`.env`
+files, and a size report against the publish limits. Run it alone with `--json` for machine-readable output.
 
 UI patches for Claude (in `src/main.tsx`, `src/App.tsx`): Market Screen uses `#market-screen` instead of
 `?view=screen`; no service worker when `window.__FOLIO_CLAUDE__`.
