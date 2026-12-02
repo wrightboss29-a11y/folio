@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { startVisibleInterval } from './visibleInterval';
 import { ArrowUpRight, CircleHelp, ExternalLink, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { request } from './api';
@@ -11,7 +12,7 @@ const statusLabel=(value:string)=>value.replaceAll('_',' ');
 const timestamp=(value:string)=>{const date=new Date(value);return Number.isNaN(date.valueOf())?'Date unavailable':date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});};
 const titleOf=(run:Run)=>run.entities.length?run.entities.join(', '):`Research run ${run.id.slice(0,8)}`;
 
-export default function ReflexioBridge({compact=false}:{compact?:boolean}){
+function ReflexioBridge({compact=false}:{compact?:boolean}){
  const [connection,setConnection]=useState<Connection|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[report,setReport]=useState<Report|null>(null),[selected,setSelected]=useState('');
  const refresh=useCallback(async()=>{try{setConnection(await request<Connection>('/api/integrations/reflexio'));setError('');}catch(e){setError((e as Error).message);}finally{setLoading(false);}},[]);
  useEffect(()=>{let active=true;const poll=async()=>{if(!active)return;await refresh();};void poll();const stop=startVisibleInterval(poll,45000);return()=>{active=false;stop();};},[refresh]);
@@ -29,3 +30,4 @@ export default function ReflexioBridge({compact=false}:{compact?:boolean}){
   <p className="reflexio-footnote">Read-only connection · completed reports only · opening a report does not submit work or incur model costs.</p>
  </section>;
 }
+export default withPanelBoundary(ReflexioBridge, 'Reflexio deep research');

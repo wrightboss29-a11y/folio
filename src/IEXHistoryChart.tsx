@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { startVisibleInterval } from './visibleInterval';
 import { Clock3, LoaderCircle, RefreshCw, Settings2 } from 'lucide-react';
 import { request } from './api';
@@ -13,7 +14,7 @@ const dateTime=(value?:string|null)=>{
 };
 const money=(value:number)=>'$'+value.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 
-export default function IEXHistoryChart({symbol,configured,eligible=true,onOpenSettings,onOpenAISettings}:{symbol:string;configured:boolean;eligible?:boolean;onOpenSettings:()=>void;onOpenAISettings:()=>void}){
+function IEXHistoryChart({symbol,configured,eligible=true,onOpenSettings,onOpenAISettings}:{symbol:string;configured:boolean;eligible?:boolean;onOpenSettings:()=>void;onOpenAISettings:()=>void}){
   const [history,setHistory]=useState<IEXTradeHistory|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -63,3 +64,4 @@ export default function IEXHistoryChart({symbol,configured,eligible=true,onOpenS
       </>}
   </section><IEXMoveReview symbol={symbol} samples={samples} onOpenAISettings={onOpenAISettings} enabled={eligible}/></>;
 }
+export default withPanelBoundary(IEXHistoryChart, 'Sampled trade history');

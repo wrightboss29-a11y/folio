@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { ArrowDownRight, ArrowUpRight, BarChart3, Plus, X } from 'lucide-react';
 import { request } from './api';
 import type { Bar, Instrument } from './types';
@@ -11,7 +12,7 @@ const COLORS = ['#377a55', '#bf8434', '#6279a7', '#a65e58', '#8772a9'];
 const CORE = ['NVDA', 'AVGO', 'MU', 'INTC', 'SMCI', 'NBIS'];
 const returnText = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 
-export default function PeerPriceComparison({ instruments, pricesConfigured, onConnect }: { instruments: Instrument[]; pricesConfigured: boolean; onConnect: () => void }) {
+function PeerPriceComparison({ instruments, pricesConfigured, onConnect }: { instruments: Instrument[]; pricesConfigured: boolean; onConnect: () => void }) {
   const tracked = useMemo(() => instruments.filter(item => item.verified && item.status === 'watching').sort((a, b) => a.symbol.localeCompare(b.symbol)), [instruments]);
   const [symbols, setSymbols] = useState<string[]>(() => {
     const available = new Set(tracked.map(item => item.symbol));
@@ -117,3 +118,4 @@ export default function PeerPriceComparison({ instruments, pricesConfigured, onC
     {!loading && errors.length > 0 && <p className="peer-price-errors" role="status">Some history requests need attention: {errors.join(' · ')}</p>}
   </section>;
 }
+export default withPanelBoundary(PeerPriceComparison, 'Price comparison');

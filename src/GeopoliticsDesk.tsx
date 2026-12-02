@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { ExternalLink } from 'lucide-react';
 import { groupSavedArticles, mergeStorySymbols, trackedStorySymbols } from './marketStoryUtils';
 import type { EventItem, Instrument } from './types';
@@ -10,7 +11,7 @@ const topics = [
 ];
 type Evidence={id:string;title:string;text:string;url:string;source:string;published_at:string;symbol:string};
 
-export default function GeopoliticsDesk({news,evidence,instruments,timezone}:{
+function GeopoliticsDesk({news,evidence,instruments,timezone}:{
   news:EventItem[];evidence:Evidence[];instruments:Instrument[];timezone:string;
 }) {
   const [topic,setTopic]=useState('');
@@ -41,3 +42,4 @@ export default function GeopoliticsDesk({news,evidence,instruments,timezone}:{
     {!rows.length&&<p>No saved stories match these filters.</p>}
   </section>;
 }
+export default withPanelBoundary(GeopoliticsDesk, 'Geopolitics');

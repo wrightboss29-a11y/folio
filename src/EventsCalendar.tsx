@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { startVisibleInterval } from './visibleInterval';
 import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, Search, Trash2 } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
@@ -48,7 +49,7 @@ function analysisId(event: EventItem) {
   return `${event.kind === 'earnings' ? 'earnings-event' : 'company-event'}:${event.id}`;
 }
 
-export default function EventsCalendar({ events, instruments, reminderHours, timezone, onAdd, onDelete }: {
+function EventsCalendar({ events, instruments, reminderHours, timezone, onAdd, onDelete }: {
   events: EventItem[];
   instruments: Instrument[];
   reminderHours: number[];
@@ -268,3 +269,4 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
   </section>;
 }
 
+export default withPanelBoundary(EventsCalendar, 'Market calendar');

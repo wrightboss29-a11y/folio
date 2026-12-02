@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ExternalLink, Newspaper, RefreshCw, Search, ShieldAlert, TrendingUp } from 'lucide-react';
 import type { Snapshot, Source } from './types';
 import { sourceFreshness } from './sourceStatus';
@@ -11,7 +12,7 @@ const date=(value:string)=>{const d=new Date(value);return Number.isFinite(d.get
 const percent=(value:number|null|undefined)=>value==null||!Number.isFinite(value)?'—':`${value>0?'+':''}${value.toFixed(2)}%`;
 const freshness=(source:Source,now:number)=>{const status=sourceFreshness(source,now);return status==='fresh'?'Fresh':status==='stale'?'Stale':status==='paused'?'Paused':status==='partial'?'Partial':status==='setup'?'Setup needed':status==='error'?'Needs attention':status==='retrying'?'Retrying':'Waiting for first check';};
 
-export default function UpdatesDesk({data,busy,onRefresh,onNews,onAlerts,onEvents,onMarketSettings}:{data:Snapshot;busy:boolean;onRefresh:()=>void;onNews:(symbol?:string)=>void;onAlerts:()=>void;onEvents:()=>void;onMarketSettings:()=>void}){
+function UpdatesDesk({data,busy,onRefresh,onNews,onAlerts,onEvents,onMarketSettings}:{data:Snapshot;busy:boolean;onRefresh:()=>void;onNews:(symbol?:string)=>void;onAlerts:()=>void;onEvents:()=>void;onMarketSettings:()=>void}){
  const [scope,setScope]=useState<Scope>('all'),[windowDays,setWindowDays]=useState(7),[query,setQuery]=useState('');
  const asOf=Date.parse(data.server_time),needle=query.trim().toLocaleLowerCase();
  const windowEvents=useMemo(()=>data.events.filter(event=>{
@@ -53,3 +54,4 @@ export default function UpdatesDesk({data,busy,onRefresh,onNews,onAlerts,onEvent
   </div>
  </div>;
 }
+export default withPanelBoundary(UpdatesDesk, 'Updates');

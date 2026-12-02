@@ -1,4 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, BarChart3, Minus } from 'lucide-react';
+import { withPanelBoundary } from './PanelBoundary';
 import { useMemo, useRef, useState } from 'react';
 import type { Instrument } from './types';
 import { isFreshMarketSnapshot } from './marketBreadth';
@@ -23,7 +24,7 @@ const median = (values: number[]) => {
 const signed = (value: number | null) => value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 const dailyQuote = (item: Instrument) => item.daily_quote === undefined ? (item.market_quote ? null : item.quote) : item.daily_quote;
 
-export default function RelativeStrength({ instruments, timeZone, pricesConfigured, onConnect }: { instruments: Instrument[]; timeZone: string; pricesConfigured: boolean; onConnect: () => void }) {
+function RelativeStrength({ instruments, timeZone, pricesConfigured, onConnect }: { instruments: Instrument[]; timeZone: string; pricesConfigured: boolean; onConnect: () => void }) {
   const [horizon, setHorizon] = useState<Horizon>('month');
   const [group, setGroup] = useState('All groups');
   const [sort, setSort] = useState<SortState<'symbol' | 'value' | 'diff' | 'rsi' | 'avg'>>(null);
@@ -99,3 +100,4 @@ export default function RelativeStrength({ instruments, timeZone, pricesConfigur
     <footer>Daily indicators use the latest shared saved session; stale names are excluded. Group membership can overlap. “vs. median” compares against the displayed universe or selected group; missing price history stays blank. The 52-week column is distance from the 252-session average, not a 52-week return.</footer>
   </section>;
 }
+export default withPanelBoundary(RelativeStrength, 'Relative strength');

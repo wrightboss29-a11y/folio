@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { ExternalLink, FileText, Search, Sparkles } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
 import './insider-activity.css';
@@ -30,7 +31,7 @@ function shortDate(value: string) {
   return Number.isNaN(parsed.valueOf()) ? 'Date unavailable' : parsed.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export default function InsiderActivity({ news, instruments, aiEnabled, busy, onAnalyze }: {
+function InsiderActivity({ news, instruments, aiEnabled, busy, onAnalyze }: {
   news: EventItem[];
   instruments: Instrument[];
   aiEnabled: boolean;
@@ -96,3 +97,4 @@ export default function InsiderActivity({ news, instruments, aiEnabled, busy, on
     </section>
   </div>;
 }
+export default withPanelBoundary(InsiderActivity, 'Insider activity');

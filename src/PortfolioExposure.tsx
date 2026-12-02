@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { Layers3, PieChart, ShieldAlert } from 'lucide-react';
 import type { Instrument } from './types';
 import { calculatePortfolioExposure, type ExposurePosition } from './portfolioExposureData';
@@ -58,7 +59,7 @@ function PositionContext({ instruments }: { instruments: Instrument[] }) {
   })}</tbody></table></div><small className="exposure-note">Average, range, RSI, return and drawdown readings are descriptive; they do not establish why a price moved or imply a trade.</small></div>;
 }
 
-export default function PortfolioExposure({ instruments }: { instruments: Instrument[] }) {
+function PortfolioExposure({ instruments }: { instruments: Instrument[] }) {
   const exposure = calculatePortfolioExposure(instruments);
   if (!exposure.totalPositions) return <section className="portfolio-exposure panel"><div className="exposure-empty"><PieChart size={18}/><div><strong>Portfolio concentration starts with confirmed holdings.</strong><p>Add your current shares in Portfolio to see position concentration and exposure by saved group.</p></div></div></section>;
   if (!exposure.pricedPositions) return <section className="portfolio-exposure panel"><div className="exposure-empty"><ShieldAlert size={18}/><div><strong>Price coverage needed for concentration.</strong><p>{exposure.totalPositions} holding{exposure.totalPositions === 1 ? '' : 's'} entered; none currently has a usable price. Connect daily prices to calculate value-based weights.</p></div></div><PositionContext instruments={instruments}/></section>;
@@ -77,3 +78,4 @@ export default function PortfolioExposure({ instruments }: { instruments: Instru
     <p className="exposure-note">A company in multiple saved groups appears in each group. Group percentages therefore overlap and should not be added. Concentration does not account for correlations, options, cash, taxes, or holdings without prices.</p>
   </section>;
 }
+export default withPanelBoundary(PortfolioExposure, 'Portfolio exposure');

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { AlertTriangle, Calculator, CircleHelp, ShieldCheck } from 'lucide-react';
 import type { Instrument } from './types';
 import { analyzeMarginHealth, analyzeOptionStrategy, countScenarioOutperformance, optionPositionPnlAtExpiry, returnPercent, type MarginHealth } from './optionsAnalytics';
@@ -76,7 +77,7 @@ function Input({ label, children, help }: { label: string; children: ReactNode; 
   return <label className="field-label options-field">{label}{children}{help && <small>{help}</small>}</label>;
 }
 
-export default function OptionsLab({ instruments }: { instruments: Instrument[] }) {
+function OptionsLab({ instruments }: { instruments: Instrument[] }) {
   const available = instruments.filter(i => i.status === 'watching');
   const initial = available.find(i => i.quote?.close) || available.find(i => i.symbol === 'NVDA') || available[0];
   const [symbol, setSymbol] = useState(initial?.symbol || 'NVDA');
@@ -191,3 +192,4 @@ export default function OptionsLab({ instruments }: { instruments: Instrument[] 
     </>}
   </div>;
 }
+export default withPanelBoundary(OptionsLab, 'Options lab');

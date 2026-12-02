@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { startVisibleInterval } from './visibleInterval';
 import { BookmarkPlus, Check, ExternalLink, RefreshCw, Search } from 'lucide-react';
 import { request } from './api';
@@ -44,7 +45,7 @@ function mergeLeadPages(current:DiscoveryState,fresh:DiscoveryState):DiscoverySt
  return {...fresh,items,has_more:hasMore};
 }
 
-export default function WebDiscovery({symbol,jobs,aiReady,onRefresh}:{symbol:string;jobs:ReaderJob[];aiReady:boolean;onRefresh:()=>void}){
+function WebDiscovery({symbol,jobs,aiReady,onRefresh}:{symbol:string;jobs:ReaderJob[];aiReady:boolean;onRefresh:()=>void}){
  const [query,setQuery]=useState(''),[busy,setBusy]=useState(false),[result,setResult]=useState<SearchResponse|null>(null),[error,setError]=useState('');
  const [leadSaveState,setLeadSaveState]=useState<Record<string,{status:'saving'|'saved'|'error';message?:string}>>({});
  const [background,setBackground]=useState<DiscoveryState|null>(null),[backgroundError,setBackgroundError]=useState(''),[backgroundBusy,setBackgroundBusy]=useState(false),[olderBusy,setOlderBusy]=useState(false);
@@ -192,3 +193,4 @@ export default function WebDiscovery({symbol,jobs,aiReady,onRefresh}:{symbol:str
   </details>
  </section>;
 }
+export default withPanelBoundary(WebDiscovery, 'Web discovery');

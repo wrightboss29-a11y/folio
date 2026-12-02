@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { CopyTableButton } from './TableTools';
 import { startVisibleInterval } from './visibleInterval';
 import { BarChart3, ExternalLink, FileText, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react';
@@ -50,7 +51,7 @@ function EarningsAnalysis({job}:{job:AnalysisJob}){
  if(!job.result)return <p className="financial-analysis-pending"><LoaderCircle size={14} className="spin"/> Local earnings review {job.status}. Folio can keep monitoring while it runs.</p>;
  return <div className="financial-analysis-result"><p className="financial-analysis-scope">{job.result.scope_note||'Review of stored SEC standardized facts only.'} Generated with {job.result.model} on {job.result.node}. Confirm figures and inferences in the linked filings.</p><h4>Reported facts</h4>{job.result.facts.map((fact,n)=>{const e=job.result!.evidence.find(x=>x.id===fact.source_id);return <div className="financial-analysis-fact" key={n}><p>{fact.quote}</p>{e?.url&&<a href={e.url} target="_blank" rel="noreferrer">{e.title} · SEC filing <ExternalLink size={11}/></a>}</div>;})}<h4>Possible business implications · AI inference</h4>{job.result.reasoning.map((item,n)=><p className="financial-analysis-reason" key={n}>{item.text}{item.source_ids.map(id=>{const e=job.result!.evidence.find(x=>x.id===id);return e?.url?<a key={id} href={e.url} target="_blank" rel="noreferrer">{e.title} · SEC filing <ExternalLink size={10}/></a>:null;})}</p>)}<h4>What remains uncertain</h4><ul>{job.result.uncertainties.map((item,n)=><li key={n}>{item}</li>)}</ul></div>;
 }
-export default function Financials({instruments}:{instruments:Instrument[]}){
+function Financials({instruments}:{instruments:Instrument[]}){
  const companies=useMemo(()=>instruments.filter(i=>i.verified&&i.status==='watching'&&i.cik&&i.tracking?.sec_eligible!==false),[instruments]);
  const [symbol,setSymbol]=useState(()=>{const requested=new URLSearchParams(location.search).get('symbol')?.toUpperCase();return companies.find(i=>i.symbol===requested)?.symbol||companies.find(i=>i.symbol==='NVDA')?.symbol||companies[0]?.symbol||'';}),[type,setType]=useState<'quarter'|'annual'>('quarter'),[metric,setMetric]=useState('revenue'),[result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false);
  const [analysisSymbol,setAnalysisSymbol]=useState('');
@@ -82,3 +83,4 @@ export default function Financials({instruments}:{instruments:Instrument[]}){
   <div className="financial-source-note"><FileText size={15}/><p>{visibleResult?.source?.message||'The service checks supported SEC facts approximately once per day after the filings identity is configured.'}{sourceDate&&` Last successful SEC refresh: ${sourceDate}.`} Custom company taxonomies, nonstandard units, estimates, valuation multiples, and full financial-statement review are outside this screen.</p></div>
  </div>;
 }
+export default withPanelBoundary(Financials, 'Financials');

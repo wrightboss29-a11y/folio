@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { Download } from 'lucide-react';
 import { request } from './api';
 import type { Instrument } from './types';
@@ -7,7 +8,7 @@ import './holding-correlation.css';
 type Pair = { value: number | null; observations: number; first_interval_from: string | null; last_interval_to: string | null };
 type Matrix = { sessions: number; symbols: string[]; matrix: Pair[][]; latest_dates_aligned: boolean; as_of: string | null; note: string };
 
-export default function HoldingCorrelation({ instruments }: { instruments: Instrument[] }) {
+function HoldingCorrelation({ instruments }: { instruments: Instrument[] }) {
   const held = instruments.filter(item => item.verified && item.status === 'watching' && (item.position?.quantity ?? 0) > 0);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [sessions, setSessions] = useState(60);
@@ -80,3 +81,4 @@ export default function HoldingCorrelation({ instruments }: { instruments: Instr
     </div>
   </details>;
 }
+export default withPanelBoundary(HoldingCorrelation, 'Holding correlations');
