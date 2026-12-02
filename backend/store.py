@@ -136,9 +136,11 @@ class Store:
     def settings(self):return {r['key']:json.loads(r['value']) for r in self.rows('SELECT * FROM settings') if r['key']!='initialized'}
     def update_settings(self,values):
         old=self.settings();new={**old,**{k:v for k,v in values.items() if k in DEFAULTS}}
-        ZoneInfo(new['timezone'])
+        try:ZoneInfo(new['timezone'])
+        except (KeyError,ValueError,TypeError,OSError):raise ValueError('Choose a valid time zone such as America/New_York') from None
         for k in ['quiet_start','quiet_end']:
-            dt.datetime.strptime(new[k],'%H:%M')
+            try:dt.datetime.strptime(new[k],'%H:%M')
+            except (ValueError,TypeError):raise ValueError('Quiet hours must be written as HH:MM, for example 22:00') from None
         for k in ['quiet_enabled','push_enabled']:
             if not isinstance(new[k],bool):raise ValueError('Switches must be true or false')
         if not isinstance(new['sec_user_agent'],str) or len(new['sec_user_agent'])>250 or '\n' in new['sec_user_agent'] or '\r' in new['sec_user_agent']:raise ValueError('Invalid SEC contact identity')

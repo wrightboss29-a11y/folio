@@ -30,6 +30,9 @@ from .publisher_reader import ARTICLE_TEXT_VERSION
 from . import reflexio_bridge
 
 ROOT=Path(__file__).resolve().parents[1]
+def problem(e):
+    """Short client-facing text for a validation failure; a bare KeyError would show only a quoted name."""
+    return f'Missing field: {e.args[0]}' if isinstance(e,KeyError) and e.args else str(e)[:200]
 class App:
     def __init__(self,directory,network=True):
         self.directory=Path(directory).resolve();self.directory.mkdir(parents=True,exist_ok=True)
@@ -88,6 +91,16 @@ class FolioHTTPServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server_version='Folio/0.3'
+    timeout=30 # A stalled client must not hold a worker thread forever.
+    def send_error(self,code,message=None,explain=None):
+        # Protocol-level failures (unknown method, oversized request line) use the same JSON shape as the API.
+        body=json.dumps({'error':message or self.responses.get(code,('Request failed',))[0]}).encode()
+        try:
+            self.send_response(code);self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Type','application/json')
+            self.send_header('Cache-Control','no-store');self.send_header('Connection','close');self.send_header('Content-Length',str(len(body)));self.end_headers()
+            if self.command!='HEAD':self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
+        self.close_connection=True
     @property
     def app(self):return self.server.app
     def log_message(self,fmt,*args):pass # Avoid putting tokens, source identifiers, or holdings in logs.
@@ -129,7 +142,8 @@ class Handler(BaseHTTPRequestHandler):
         maximum=7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document' else 200_000
         if size>maximum or size<0:raise ValueError('Request too large')
         if self.headers.get_content_type()!='application/json':raise ValueError('Send JSON requests')
-        data=json.loads(self.rfile.read(size))
+        try:data=json.loads(self.rfile.read(size))
+        except ValueError:raise ValueError('Send valid JSON') from None
         if not isinstance(data,dict):raise ValueError('Send a JSON object')
         return data
     def do_GET(self):
@@ -292,18 +306,22 @@ class Handler(BaseHTTPRequestHandler):
                     snap=store.snapshot();return self.send(200,{k:snap[k] for k in ['instruments','events','rules','alerts','topics']},headers={'Content-Disposition':'attachment; filename="folio-records.json"'})
                 return self.send(404,{'error':'Not found'})
             self.static(path)
-        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':str(e)[:200]})
+        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
+        except TimeoutError:self.send(408,{'error':'The request took too long to arrive.'})
         except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
         except Exception:self.send(500,{'error':'The monitor could not complete this request.'})
     def do_POST(self):
         try:
             if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
-            path=urllib.parse.urlsplit(self.path).path;data=self.body();store=self.app.store
+            path=urllib.parse.urlsplit(self.path).path;store=self.app.store
+            # Sign-in is checked before the body is read so an unsigned client cannot make the service buffer megabytes.
+            if path not in ['/api/login','/api/local-session'] and not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
+            data=self.body()
             if path in ['/api/login','/api/local-session']:
                 ip=self.client_address[0]
                 with self.app.auth_lock:
                     attempts=[t for t in self.app.failures[ip] if time.monotonic()-t<300];self.app.failures[ip]=attempts
-                    if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'})
+                    if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'},headers={'Retry-After':str(max(1,int(300-(time.monotonic()-attempts[-10]))+1))})
                 host=urllib.parse.urlsplit('http://'+self.headers.get('Host','')).hostname
                 local=path=='/api/local-session' and ip in ['127.0.0.1','::1'] and host in ['localhost','127.0.0.1','::1'] and not self.headers.get('X-Forwarded-For') and not self.headers.get('Forwarded')
                 if not local and not secrets.compare_digest(str(data.get('key','')),self.app.secret):
@@ -311,7 +329,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(401,{'error':'The access key is incorrect.'})
                 token=store.session();secure='; Secure' if self.headers.get('X-Forwarded-Proto')=='https' else ''
                 return self.send(200,{'token':token},headers={'Set-Cookie':f'folio_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000{secure}'})
-            if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
             if path=='/api/logout':
                 token=self.headers.get('Authorization','').removeprefix('Bearer ')
                 if not token:
@@ -395,7 +412,8 @@ class Handler(BaseHTTPRequestHandler):
                 store.create_alert('test:'+secrets.token_hex(8),None,'FOLIO','system','Your Folio notifications are connected','This is a test notification. Quiet hours still apply.','/');result=True
             else:return self.send(404,{'error':'Not found'})
             self.app.collector.wake.set();return self.send(200,{'ok':True,'result':result})
-        except (ValueError,KeyError,TypeError,json.JSONDecodeError) as e:self.send(400,{'error':str(e)[:200]})
+        except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
+        except TimeoutError:self.send(408,{'error':'The request took too long to arrive.'})
         except Exception:self.send(500,{'error':'The monitor could not save this change.'})
     def do_DELETE(self):
         try:
@@ -414,6 +432,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404,{'error':'Not found'})
         except Exception:self.send(400,{'error':'Could not remove this record'})
     def static(self,path):
+        if '\x00' in urllib.parse.unquote(path):return self.send(404,{'error':'Not found'})
         base=ROOT/'dist';candidate=(base/urllib.parse.unquote(path).lstrip('/')).resolve()
         if not candidate.is_relative_to(base.resolve()):return self.send(404,{'error':'Not found'})
         if path=='/':candidate=base/'index.html'
