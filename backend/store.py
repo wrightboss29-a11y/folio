@@ -189,7 +189,10 @@ class Store:
         with self.db() as c:
             if q==0:c.execute('DELETE FROM positions WHERE symbol=?',(symbol,))
             else:c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)',(symbol,q,cost,now()))
-    def bars(self,symbol):return self.rows('SELECT * FROM bars WHERE symbol=? ORDER BY date',(symbol,))
+    def bars(self,symbol,limit=None):
+        if limit is None:return self.rows('SELECT * FROM bars WHERE symbol=? ORDER BY date',(symbol,))
+        if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=5000:raise ValueError('Choose a bar count from 1 to 5000')
+        return self.rows('SELECT * FROM (SELECT * FROM bars WHERE symbol=? ORDER BY date DESC LIMIT ?) ORDER BY date',(symbol,limit))
     def bars_for_symbols(self,symbols):
         """Load several companies' histories in one indexed read for a dashboard snapshot."""
         symbols=tuple(dict.fromkeys(symbols))

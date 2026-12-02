@@ -279,11 +279,20 @@ class Handler(BaseHTTPRequestHandler):
                 if path.startswith('/api/history/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/history/')).upper()
                     if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
-                    return self.send(200,{'bars':store.bars(symbol)})
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid history query')
+                    try:limit=int(query['limit'][0]) if 'limit' in query else None
+                    except ValueError:raise ValueError('Choose a bar count from 1 to 5000') from None
+                    return self.send(200,{'bars':store.bars(symbol,limit)})
                 if path.startswith('/api/intraday/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/intraday/')).upper()
                     if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
-                    return self.send(200,{'bars':store.intraday_bars(symbol,feed=store.settings().get('alpaca_price_feed','iex'))})
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid intraday query')
+                    try:limit=int(query['limit'][0]) if 'limit' in query else 390
+                    except ValueError:raise ValueError('Choose a bar count from 1 to 2000') from None
+                    if not 1<=limit<=2000:raise ValueError('Choose a bar count from 1 to 2000')
+                    return self.send(200,{'bars':store.intraday_bars(symbol,limit,feed=store.settings().get('alpaca_price_feed','iex'))})
                 if path=='/api/market-screen/moves':
                     from .market_screen_moves import hourly_moves
                     return self.send(200,hourly_moves(store),headers={'Cache-Control':'no-store'})

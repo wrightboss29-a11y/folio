@@ -177,5 +177,27 @@ class ServerCase(unittest.TestCase):
                 self.assertEqual(json.loads(body)['error'], 'A field in the request has the wrong type.')
 
 
+    def test_history_endpoints_accept_a_bounded_limit_and_keep_the_default(self):
+        store = self.app.store
+        store.put_bars('NVDA', [{'date': f'2020-01-{day:02d}', 'close': 100 + day, 'volume': 1} for day in range(1, 31)])
+        with store.db() as c:
+            for minute in range(10):
+                c.execute("INSERT OR REPLACE INTO intraday_bars VALUES('NVDA',?,1,2,1,1.5,10,'iex')", (f'2020-01-02T14:{minute:02d}:00+00:00',))
+        try:
+            self.assertEqual(len(self.get('/api/history/NVDA')[1]['bars']), 30)
+            latest = self.get('/api/history/NVDA?limit=5')[1]['bars']
+            self.assertEqual([b['date'] for b in latest], [f'2020-01-{day:02d}' for day in range(26, 31)])
+            self.assertEqual(len(self.get('/api/intraday/NVDA')[1]['bars']), 10)
+            recent = self.get('/api/intraday/NVDA?limit=3')[1]['bars']
+            self.assertEqual([b['date'][11:16] for b in recent], ['14:07', '14:08', '14:09'])
+            for query in ('/api/history/NVDA?limit=0', '/api/history/NVDA?limit=5001', '/api/history/NVDA?limit=x', '/api/history/NVDA?days=5',
+                          '/api/intraday/NVDA?limit=0', '/api/intraday/NVDA?limit=2001', '/api/intraday/NVDA?limit=x'):
+                self.assertIn('400', self.get(query)[0], query)
+        finally:
+            with store.db() as c:
+                c.execute("DELETE FROM bars WHERE symbol='NVDA'")
+                c.execute("DELETE FROM intraday_bars WHERE symbol='NVDA'")
+
+
 if __name__ == '__main__':
     unittest.main()
