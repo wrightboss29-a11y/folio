@@ -696,6 +696,20 @@ class Store:
                     ORDER BY COALESCE(e.occurs_at,e.published_at) DESC,e.id'''),
                 'rules':self.rows('SELECT * FROM rules'),'feeds':self.rows('SELECT * FROM feeds'),'settings':self.settings(),
                 'sources':self.rows('SELECT * FROM sources'),'server_time':now()}
+    def diagnostics(self):
+        """Read-only service facts for the signed-in owner; anything not recorded stays None."""
+        def size(suffix):
+            try:return Path(self.path+suffix).stat().st_size
+            except OSError:return None
+        counts={t:self.rows(f'SELECT COUNT(*) AS n FROM {t}')[0]['n'] for t in ('instruments','positions','events','alerts','bars','intraday_bars','sources')}
+        sources=self.rows('SELECT status,COUNT(*) AS n,MAX(last_success) AS last_success,MAX(last_attempt) AS last_attempt FROM sources GROUP BY status')
+        return {'sqlite_version':sqlite3.sqlite_version,'database_bytes':size(''),'wal_bytes':size('-wal'),
+                'migrations':[r['version'] for r in self.rows('SELECT version FROM schema_migrations ORDER BY version')],
+                'counts':counts,'sources_by_status':{r['status']:r['n'] for r in sources},
+                'last_source_success':max((r['last_success'] for r in sources if r['last_success']),default=None),
+                'last_source_attempt':max((r['last_attempt'] for r in sources if r['last_attempt']),default=None),
+                'newest_live_quote':self.rows('SELECT MAX(timestamp) AS t FROM live_quotes')[0]['t'],
+                'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now()}
     def register_push_subscription(self, endpoint, subscription):
         """Start a new device at a quiet baseline; preserve existing delivery history."""
         stamp=now()

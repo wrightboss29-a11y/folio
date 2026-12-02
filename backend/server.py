@@ -154,6 +154,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
                 if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
                 store=self.app.store
+                if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network})
                 if path=='/api/research/job':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)!={'id'} or len(query['id'])!=1:raise ValueError('Choose one analysis job')

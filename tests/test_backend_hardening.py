@@ -116,5 +116,27 @@ class ServerCase(unittest.TestCase):
             self.app.failures.clear()
 
 
+    def get(self, path, token=True):
+        auth = f'Authorization: Bearer {self.token}\r\n' if token else ''
+        status, headers, body = raw_request(self.port, f'GET {path} HTTP/1.1\r\nHost: localhost\r\n{auth}\r\n'.encode())
+        return status, json.loads(body)
+
+    def test_health_details_need_sign_in_and_report_only_recorded_facts(self):
+        self.assertIn('401', self.get('/api/health/details', token=False)[0])
+        self.assertNotIn('database_bytes', self.get('/api/health', token=False)[1])
+        status, details = self.get('/api/health/details')
+        self.assertIn('200', status)
+        self.assertGreater(details['database_bytes'], 0)
+        self.assertIn('source_url_identity_v1', details['migrations'])
+        self.assertEqual(details['counts']['bars'], 0)
+        self.assertIsNone(details['newest_daily_bar'])
+        self.assertIsNone(details['newest_live_quote'])
+        self.assertFalse(details['network'])
+        self.app.store.source('test:one', 'Test source', 'ok', 'fine', True)
+        details = self.get('/api/health/details')[1]
+        self.assertGreaterEqual(details['sources_by_status']['ok'], 1)
+        self.assertIsNotNone(details['last_source_success'])
+
+
 if __name__ == '__main__':
     unittest.main()
