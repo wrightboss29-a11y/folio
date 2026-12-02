@@ -13,7 +13,7 @@ from .indicators import calculate, calculate_intraday, position, finite
 from .universe import seed_instruments, RESEARCH_TOPICS
 from .company_alerts import COMPANY_ALERT_LABELS, company_alert_topics
 from .source_url_identity import source_url_identity
-from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, price_feed
+from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, REFERENCE_SYMBOLS, SECTOR_BENCHMARKS, price_feed
 
 UTC=dt.timezone.utc
 def now():return dt.datetime.now(UTC).isoformat()
@@ -262,7 +262,7 @@ class Store:
     def live_quotes(self):return {r['symbol']:r for r in self.rows('SELECT * FROM live_quotes')}
     def put_market_benchmark_quote(self,symbol,quote):
         """Persist a market reference separately from tracked companies and alerts."""
-        if symbol not in MARKET_BENCHMARKS:raise ValueError('Unknown market reference')
+        if symbol not in REFERENCE_SYMBOLS:raise ValueError('Unknown market reference')
         stamp=parse_time(quote['timestamp']).astimezone(UTC)
         if stamp>dt.datetime.now(UTC)+dt.timedelta(minutes=3):raise ValueError('Market timestamp is unexpectedly in the future')
         close=finite(quote['close'],'benchmark price',0)
@@ -284,10 +284,10 @@ class Store:
         raw=(current-stamp).total_seconds();age=max(0,raw);zone=ZoneInfo('America/New_York')
         # A reading stamped in the future is not fresh: the clock or the source is wrong.
         return {'age_seconds':int(age),'fresh':raw>=0 and age<=price_feed(feed)['freshness_minutes']*60 and stamp.astimezone(zone).date()==current.astimezone(zone).date()}
-    def market_benchmark_quotes(self,moment=None):
+    def market_benchmark_quotes(self,moment=None,benchmarks=None):
         saved={row['symbol']:row for row in self.rows('SELECT * FROM market_benchmark_quotes')}
         result=[]
-        for symbol,name in MARKET_BENCHMARKS.items():
+        for symbol,name in (MARKET_BENCHMARKS if benchmarks is None else benchmarks).items():
             row=saved.get(symbol)
             close=row['close'] if row else None;previous=row['previous_close'] if row else None
             change=100*(close/previous-1) if close is not None and previous is not None and previous>0 else None
@@ -708,7 +708,7 @@ class Store:
         for alert in alerts:
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
-        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
+        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
                 'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
                 'alerts':alerts,'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id

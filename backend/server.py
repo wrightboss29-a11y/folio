@@ -278,7 +278,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200,snap)
                 if path.startswith('/api/history/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/history/')).upper()
-                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    from .market_price_feeds import SECTOR_BENCHMARKS
+                    if not store.instrument(symbol) and symbol not in SECTOR_BENCHMARKS:return self.send(404,{'error':'Unknown instrument'})
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid history query')
                     try:limit=int(query['limit'][0]) if 'limit' in query else None
@@ -286,7 +287,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200,{'bars':store.bars(symbol,limit)})
                 if path.startswith('/api/intraday/'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/intraday/')).upper()
-                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    from .market_price_feeds import REFERENCE_SYMBOLS
+                    if not store.instrument(symbol) and symbol not in REFERENCE_SYMBOLS:return self.send(404,{'error':'Unknown instrument'})
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)-{'limit'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid intraday query')
                     try:limit=int(query['limit'][0]) if 'limit' in query else 390
@@ -297,12 +299,12 @@ class Handler(BaseHTTPRequestHandler):
                     from .market_screen_moves import hourly_moves
                     return self.send(200,hourly_moves(store),headers={'Cache-Control':'no-store'})
                 if path=='/api/market-screen/charts':
-                    from .market_price_feeds import MARKET_BENCHMARKS
+                    from .market_price_feeds import REFERENCE_SYMBOLS
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     symbols=list(dict.fromkeys(query.get('symbols',[''])[-1].upper().split(',')))
                     if len(symbols)>25:raise ValueError('Choose at most 25 tickers')
                     active={item['symbol'] for item in store.instruments() if item['verified'] and item['status']=='watching'}
-                    allowed=active|set(MARKET_BENCHMARKS)
+                    allowed=active|set(REFERENCE_SYMBOLS)
                     if any(symbol not in allowed for symbol in symbols):raise ValueError('Unknown or inactive ticker')
                     feed=store.settings().get('alpaca_price_feed','iex')
                     return self.send(200,{'feed':feed,'bars':{symbol:store.intraday_bars(symbol,feed=feed) for symbol in symbols}},headers={'Cache-Control':'no-store'})
