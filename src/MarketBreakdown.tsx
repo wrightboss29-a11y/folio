@@ -5,7 +5,8 @@ import { marketPriceFeedInfo, type MarketPriceFeed } from './marketPriceFeed';
 import { barGeometry, buildSectorRows, describeSectorRow, filterSectorRows, formatChange, sectorBreakdownCsv, sortSectorRows, summarizeSectors, symmetricExtent } from './sectorBreakdown';
 import type { SectorFilter, SectorRow, SectorSort } from './sectorBreakdown';
 import { useSessionBars } from './useSessionCharts';
-import type { Instrument } from './types';
+import { overlaySectorBenchmarks } from './sectorBenchmarkRows';
+import type { Instrument, SectorBenchmarkQuote } from './types';
 import './market-breakdown.css';
 
 const PREFS_KEY = 'folio-market-breakdown-v1';
@@ -23,14 +24,14 @@ function readPrefs(): { sort: SectorSort; filter: SectorFilter; open: boolean } 
  * Sector funds as bars of change from the previous close, on one scale around zero.
  * Only saved quotes and closes are used; a fund without a price gets an explicit row, never a bar.
  */
-export default function MarketBreakdown({instruments,timeZone,feed,onCompany,onAddCompany,collapsible=false}:{instruments:Instrument[];timeZone:string;feed?:MarketPriceFeed;onCompany:(symbol:string)=>void;onAddCompany?:()=>void;collapsible?:boolean}) {
+export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,feed,onCompany,onAddCompany,collapsible=false}:{instruments:Instrument[];sectorBenchmarks?:SectorBenchmarkQuote[];timeZone:string;feed?:MarketPriceFeed;onCompany:(symbol:string)=>void;onAddCompany?:()=>void;collapsible?:boolean}) {
   const [prefs,setPrefs]=useState(readPrefs);
   const update=(next:Partial<typeof prefs>)=>{
     const value={...prefs,...next};
     setPrefs(value);
     try{localStorage.setItem(PREFS_KEY,JSON.stringify(value));}catch{/* Preferences are optional. */}
   };
-  const rows=useMemo(()=>buildSectorRows(instruments,timeZone,Date.now(),feed),[instruments,timeZone,feed]);
+  const rows=useMemo(()=>{const now=Date.now();return overlaySectorBenchmarks(buildSectorRows(instruments,timeZone,now,feed),sectorBenchmarks,timeZone,now,feed);},[instruments,sectorBenchmarks,timeZone,feed]);
   const summary=useMemo(()=>summarizeSectors(rows),[rows]);
   const extent=symmetricExtent(rows);
   const shown=useMemo(()=>sortSectorRows(filterSectorRows(rows,prefs.filter),prefs.sort),[rows,prefs.filter,prefs.sort]);
