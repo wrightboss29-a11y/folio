@@ -1,8 +1,13 @@
-import { useMemo, useState } from 'react';
-import { BarChart3, ExternalLink, LineChart, TrendingUp } from 'lucide-react';
-import type { Bar, EventItem } from './types';
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { BarChart3, Download, ExternalLink, Image as ImageIcon, LineChart, TrendingUp } from 'lucide-react';
+import type { Bar, EventItem, Instrument } from './types';
 import { dateKeyInTimeZone } from './calendar';
+import { barsCsv, computeKeyStats, latestSession, validBars } from './chartStats';
+import type { Stat } from './chartStats';
+import { downloadSvgPng, downloadText } from './chartExport';
+import { marketPriceFeedInfo } from './marketPriceFeed';
 import './price-action-chart.css';
+import './chart-key-stats.css';
 
 type Range = '1D' | 5 | 21 | 63 | 126 | 252 | 9999;
 type ChartType = 'line' | 'candles';
@@ -15,6 +20,11 @@ type Props = {
   pricesConfigured?: boolean;
   timeZone?: string;
   onConnectPrices?: () => void;
+  /** Saved snapshot for this company; supplies previous close, open, high, low and volume when it is from the same session. */
+  marketQuote?: Instrument['market_quote'];
+  /** Whether the price requests are still running or failed, so an empty chart can say why. */
+  loadState?: 'loading' | 'error' | 'ready';
+  onRetry?: () => void;
 };
 
 const PLOT_WIDTH = 680;
@@ -22,10 +32,7 @@ const VIEW_WIDTH = 760;
 const PRICE_BOTTOM = 195;
 const VOLUME_BOTTOM = 260;
 
-function orderedBars(bars: Bar[]) {
-  return bars.filter(item => Number.isFinite(item.close) && item.close > 0 && !!item.date)
-    .slice().sort((a, b) => a.date.localeCompare(b.date));
-}
+const orderedBars = validBars;
 
 function computeSMA(bars: Bar[], period: number): (number | null)[] {
   const result: (number | null)[] = [];
@@ -52,6 +59,8 @@ function formatBarDate(value: string, intraday: boolean, timeZone?: string) {
       : { month: 'short', day: 'numeric', year: 'numeric' });
   }
 }
+
+const lastBarDay = (bars: Bar[]) => bars.at(-1)?.date.slice(0, 10);
 
 function money(value: number | undefined) {
   return value == null || !Number.isFinite(value) ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
@@ -84,7 +93,7 @@ function sourceKind(kind: string) {
   return kind === 'filing' ? 'SEC filing' : kind === 'earnings' ? 'Dated earnings' : kind === 'company' ? 'Issuer update' : 'Ticker-linked news';
 }
 
-export default function InteractiveProChart({ bars, intradayBars = [], events = [], symbol, companyName, pricesConfigured = false, timeZone, onConnectPrices }: Props) {
+export default function InteractiveProChart({ bars, intradayBars = [], events = [], symbol, companyName, pricesConfigured = false, timeZone, onConnectPrices, marketQuote, loadState = 'ready', onRetry }: Props) {
   const [range, setRange] = useState<Range>(63);
   const [chartType, setChartType] = useState<ChartType>('candles');
   const [showSMA20, setShowSMA20] = useState(true);
@@ -92,15 +101,19 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const [showSMA200, setShowSMA200] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
   const [hover, setHover] = useState<number | null>(null);
+  const [exportNote, setExportNote] = useState('');
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const dailyBars = useMemo(() => orderedBars(bars), [bars]);
-  const minuteBars = useMemo(() => orderedBars(intradayBars), [intradayBars]);
+  // 1D shows one session: the newest saved day, never a run of several days.
+  const session = useMemo(() => latestSession(intradayBars, timeZone || 'America/New_York'), [intradayBars, timeZone]);
+  const minuteBars = session.bars;
   const intraday = range === '1D';
   const sourceBars = intraday ? minuteBars : dailyBars;
   const dailySMA20 = useMemo(() => computeSMA(dailyBars, 20), [dailyBars]);
   const dailySMA50 = useMemo(() => computeSMA(dailyBars, 50), [dailyBars]);
   const dailySMA200 = useMemo(() => computeSMA(dailyBars, 200), [dailyBars]);
-  const count = intraday ? 390 : range === 9999 ? sourceBars.length : Math.min(range, sourceBars.length);
+  const count = intraday ? minuteBars.length : range === 9999 ? sourceBars.length : Math.min(range, sourceBars.length);
   const startIndex = Math.max(0, sourceBars.length - count);
   const slice = sourceBars.slice(startIndex);
   const s20 = intraday ? [] : dailySMA20.slice(startIndex);
@@ -112,6 +125,9 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const previousBar = activeIdx > 0 ? slice[activeIdx - 1] : undefined;
   const currentMovePct = currentBar && previousBar && previousBar.close > 0
     ? (currentBar.close / previousBar.close - 1) * 100 : null;
+  const stats = computeKeyStats(intraday ? 'intraday' : 'daily', slice, dailyBars, marketQuote, timeZone || 'America/New_York');
+  const refClose = stats.previousClose.value;
+  const vsRefPct = currentBar && refClose ? (currentBar.close / refClose - 1) * 100 : null;
 
   const hasOHLC = slice.length > 0 && slice.every(item => {
     const open = item.open, high = item.high, low = item.low;
@@ -134,6 +150,7 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
       rawMax = Math.max(rawMax, value);
     }
   }
+  if (refClose != null && slice.length) { rawMin = Math.min(rawMin, refClose); rawMax = Math.max(rawMax, refClose); }
   const padding = (rawMax - rawMin) * .05 || Math.max(rawMax * .01, .01);
   const min = Number.isFinite(rawMin) ? Math.max(0, rawMin - padding) : 0;
   const max = Number.isFinite(rawMax) ? rawMax + padding : 1;
@@ -160,12 +177,43 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
     return !!day && !!firstDay && !!lastDay && day >= firstDay && day <= lastDay;
   }).sort((a, b) => Date.parse(b.occurs_at || b.published_at) - Date.parse(a.occurs_at || a.published_at));
 
+  const tz = timeZone || 'America/New_York';
+  const failed = loadState === 'error' && slice.length < 2;
+  const loadingNow = loadState === 'loading' && slice.length < 2;
+  const rangeLabel = intraday ? '1D' : range === 5 ? '5D' : range === 21 ? '1M' : range === 63 ? '3M' : range === 126 ? '6M' : range === 252 ? '1Y' : 'All';
+  const feedLabel = stats.feed ? marketPriceFeedInfo(stats.feed).shortName : '';
+  const statLabel = (item: Stat, format: (value: number) => string) => item.value == null ? '—' : format(item.value);
+  const statTitle = (item: Stat) => item.source === 'snapshot' ? `Saved ${feedLabel || 'provider'} snapshot` : item.source === 'minute-bars' ? 'Saved minute bars; covers only the saved part of the session' : item.source === 'daily-bar' ? 'Saved daily bar' : 'Not available in saved data';
+  const missingStats = ([['Previous close', stats.previousClose], ['Open', stats.open], ['High', stats.high], ['Low', stats.low], ['Volume', stats.volume]] as [string, Stat][]).filter(([, item]) => item.value == null).map(([name]) => name);
+  const readout = safeHover != null && currentBar ? `${formatBarDate(currentBar.date, intraday, timeZone)}: open ${money(currentBar.open)}, high ${money(currentBar.high)}, low ${money(currentBar.low)}, close ${money(currentBar.close)}, volume ${volumeLabel(currentBar.volume)}${vsRefPct != null ? `, ${vsRefPct >= 0 ? '+' : ''}${vsRefPct.toFixed(2)} percent versus previous close` : ''}` : '';
+  const pointAt = (event: PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const plottedX = Math.max(0, Math.min(PLOT_WIDTH, (event.clientX - rect.left) / rect.width * VIEW_WIDTH));
+    setHover(Math.round(plottedX / PLOT_WIDTH * (slice.length - 1)));
+  };
+  const onChartKey = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (!slice.length) return;
+    const last = slice.length - 1, at = safeHover ?? last;
+    const next = event.key === 'ArrowLeft' ? Math.max(0, at - 1) : event.key === 'ArrowRight' ? Math.min(last, at + 1) : event.key === 'Home' ? 0 : event.key === 'End' ? last : event.key === 'Escape' ? null : undefined;
+    if (next === undefined) return;
+    event.preventDefault();
+    setHover(next);
+  };
+  const fileStem = `folio-${symbol}-${rangeLabel}-${(intraday ? session.day : lastBarDay(slice)) || 'no-data'}`;
+  const exportCsv = () => { setExportNote(''); downloadText(barsCsv(slice, symbol, rangeLabel, tz), `${fileStem}.csv`); };
+  const exportPng = () => {
+    if (!svgRef.current) return;
+    setExportNote('');
+    void downloadSvgPng(svgRef.current, `${fileStem}.png`, [`${symbol}${companyName ? ` · ${companyName}` : ''} · ${rangeLabel}`, `${slice.length} saved ${intraday ? 'minute' : 'daily'} bars · ${firstBar ? formatBarDate(firstBar.date, intraday, timeZone) : ''} to ${lastBar ? formatBarDate(lastBar.date, intraday, timeZone) : ''} · ${source}`, 'Saved prices, not a live quote. Moves do not explain their cause.'])
+      .catch(reason => setExportNote(reason instanceof Error ? reason.message : 'The chart image could not be saved.'));
+  };
+
   return <section className="price-action-chart" aria-label={`${symbol} price action`}>
     <header className="price-action-header">
       <div className="price-action-title">
         <div className="price-action-symbol">{symbol}<span>{companyName || ''}</span></div>
         <div className="price-action-value"><strong>{money(currentBar?.close)}</strong>
-          {currentMovePct != null && <span className={currentMovePct >= 0 ? 'positive' : 'negative'}>{currentMovePct > 0 ? '+' : ''}{currentMovePct.toFixed(2)}% <small>vs prior bar</small></span>}
+          {(() => { const move = intraday && vsRefPct != null ? vsRefPct : currentMovePct; return move != null && <span className={move >= 0 ? 'positive' : 'negative'}>{move > 0 ? '+' : ''}{move.toFixed(2)}% <small>{intraday && vsRefPct != null ? 'vs previous close' : 'vs prior bar'}</small></span>; })()}
           <small>{currentBar ? formatBarDate(currentBar.date, intraday, timeZone) : 'No price point selected'}</small>
         </div>
       </div>
@@ -175,6 +223,19 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
         <span>Vol <b>{volumeLabel(currentBar.volume)}</b></span>
       </div>}
     </header>
+
+    {stats.price.value != null && <div className="chart-key-stats">
+      <dl aria-label={`${symbol} key statistics, ${intraday ? 'latest saved session' : 'latest saved daily bar'}`}>
+        <div><dt>Price</dt><dd title={statTitle(stats.price)}>{statLabel(stats.price, money)}</dd></div>
+        <div><dt>Change</dt><dd className={stats.change == null ? '' : stats.change >= 0 ? 'positive' : 'negative'} title={stats.change == null ? 'Needs a saved previous close' : 'Versus the previous close'}>{stats.change == null ? '—' : `${stats.change > 0 ? '+' : ''}${money(stats.change)} (${stats.changePct! > 0 ? '+' : ''}${stats.changePct!.toFixed(2)}%)`}</dd></div>
+        <div><dt>Previous close</dt><dd title={statTitle(stats.previousClose)}>{statLabel(stats.previousClose, money)}</dd></div>
+        <div><dt>Open</dt><dd title={statTitle(stats.open)}>{statLabel(stats.open, money)}</dd></div>
+        <div><dt>High</dt><dd title={statTitle(stats.high)}>{statLabel(stats.high, money)}</dd></div>
+        <div><dt>Low</dt><dd title={statTitle(stats.low)}>{statLabel(stats.low, money)}</dd></div>
+        <div><dt>Volume</dt><dd title={statTitle(stats.volume)}>{statLabel(stats.volume, volumeLabel)}</dd></div>
+      </dl>
+      <small>{intraday ? `Latest saved session${stats.day ? ` · ${stats.day}` : ''}` : `Latest saved daily bar${stats.day ? ` · ${stats.day}` : ''}`}{feedLabel && stats.asOf && intraday ? ` · ${feedLabel} ${formatBarDate(stats.asOf, true, timeZone)}` : ''}{[stats.price, stats.open, stats.high, stats.low, stats.volume].some(item => item.source === 'minute-bars') ? ' · open, high, low and volume from saved minute bars cover only the saved part of the session' : ''}{missingStats.length ? ` · not available: ${missingStats.join(', ').toLowerCase()}` : ''}</small>
+    </div>}
 
     <div className="price-action-toolbar">
       <div className="price-action-control-row" role="group" aria-label="Chart display">
@@ -190,17 +251,16 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
         <button type="button" aria-pressed={showSMA50} className={showSMA50 ? 'active sma50' : ''} onClick={() => setShowSMA50(value => !value)}>SMA 50</button>
         <button type="button" aria-pressed={showSMA200} className={showSMA200 ? 'active sma200' : ''} onClick={() => setShowSMA200(value => !value)}>SMA 200</button>
       </div>}
+      <div className="chart-export" role="group" aria-label="Export the data shown"><button type="button" disabled={!slice.length} onClick={exportCsv} title="Save the bars shown as a CSV file"><Download size={13}/> CSV</button><button type="button" disabled={slice.length < 2} onClick={exportPng} title="Save the chart as shown as a PNG image"><ImageIcon size={13}/> PNG</button></div>
       <button type="button" className={`price-action-volume ${showVolume ? 'active' : ''}`} aria-pressed={showVolume} onClick={() => setShowVolume(value => !value)}>Volume</button>
     </div>
+    {exportNote && <p className="chart-key-stats-note" role="status">{exportNote}</p>}
 
     {slice.length > 1 ? <div className="price-action-canvas">
-      <svg viewBox={`0 0 ${VIEW_WIDTH} 275`} role="img" aria-label={`${symbol} ${intraday ? 'intraday' : 'daily'} ${drawnType === 'candles' ? 'candlestick' : 'line'} price history`} onMouseLeave={() => setHover(null)} onMouseMove={event => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        const plottedX = Math.max(0, Math.min(PLOT_WIDTH, (event.clientX - rect.left) / rect.width * VIEW_WIDTH));
-        setHover(Math.round(plottedX / PLOT_WIDTH * (slice.length - 1)));
-      }}>
+      <svg ref={svgRef} viewBox={`0 0 ${VIEW_WIDTH} 275`} role="img" tabIndex={0} aria-label={`${symbol} ${intraday ? 'intraday' : 'daily'} ${drawnType === 'candles' ? 'candlestick' : 'line'} price history. Use the left and right arrow keys to read each bar.`} onPointerLeave={event => { if (event.pointerType === 'mouse') setHover(null); }} onPointerMove={pointAt} onPointerDown={pointAt} onKeyDown={onChartKey}>
         <defs><linearGradient id={`price-fill-${symbol}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4f7c58" stopOpacity=".16"/><stop offset="100%" stopColor="#4f7c58" stopOpacity="0"/></linearGradient></defs>
         {[0, 1, 2, 3].map(index => { const value = max - ((max - min) * index / 3), y = priceY(value); return <g key={index}><line x1="0" y1={y} x2={PLOT_WIDTH} y2={y} className="price-action-gridline"/><text x="690" y={y + 3} className="price-action-axis-label">{money(value)}</text></g>; })}
+        {refClose != null && <g className="price-action-prevclose"><line x1="0" y1={priceY(refClose)} x2={PLOT_WIDTH} y2={priceY(refClose)}/><text x="3" y={priceY(refClose) - 3}>Prev close {money(refClose)}</text></g>}
         {showVolume && <line x1="0" y1="210" x2={PLOT_WIDTH} y2="210" className="price-action-divider"/>}
         {showVolume && slice.map((item, index) => { const y = volumeY(item.volume || 0), color = item.open == null ? '#8b968d' : item.close >= item.open ? '#5f9b72' : '#c78073'; return <rect key={`volume-${item.date}-${index}`} x={getX(index) - candleWidth / 2} y={y} width={candleWidth} height={Math.max(0, VOLUME_BOTTOM - y)} fill={color} opacity=".35"/>; })}
         {drawnType === 'line' && <><polygon points={`0,${PRICE_BOTTOM} ${linePoints} ${PLOT_WIDTH},${PRICE_BOTTOM}`} fill={`url(#price-fill-${symbol})`}/><polyline points={linePoints} className="price-action-line"/></>}
@@ -209,7 +269,8 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
         {safeHover != null && <g><line x1={getX(safeHover)} y1="14" x2={getX(safeHover)} y2="260" className="price-action-crosshair"/><line x1="0" y1={priceY(slice[safeHover].close)} x2={PLOT_WIDTH} y2={priceY(slice[safeHover].close)} className="price-action-crosshair horizontal"/><circle cx={getX(safeHover)} cy={priceY(slice[safeHover].close)} r="4" className="price-action-dot"/></g>}
         {firstBar && <text x="0" y="273" className="price-action-date-label">{formatBarDate(firstBar.date, intraday, timeZone)}</text>}{lastBar && <text x={PLOT_WIDTH - 3} y="273" textAnchor="end" className="price-action-date-label">{formatBarDate(lastBar.date, intraday, timeZone)}</text>}
       </svg>
-    </div> : <div className="price-action-empty"><TrendingUp size={24}/><strong>{intraday ? 'Intraday bars are not available' : bars.length ? 'More price history is needed' : pricesConfigured ? 'No saved history for this company yet' : 'Price history is not connected'}</strong><p>{intraday ? 'Connect or check the selected Alpaca price feed for saved intraday minute bars.' : bars.length ? 'The chart needs at least two saved bars to show price movement.' : 'Your news, filings, financials and alerts work without market prices. No prices are estimated or filled in.'}</p>{onConnectPrices && <button type="button" className="button secondary" onClick={onConnectPrices}>{pricesConfigured ? 'Open market data settings' : 'Connect price data'}</button>}</div>}
+      <p className="sr-only" aria-live="polite">{readout}</p>
+    </div> : <div className="price-action-empty"><TrendingUp size={24}/><strong>{loadingNow ? 'Loading price history…' : failed ? 'Price history could not load' : intraday ? 'Intraday bars are not available' : bars.length ? 'More price history is needed' : pricesConfigured ? 'No saved history for this company yet' : 'Price history is not connected'}</strong><p>{loadingNow ? 'Waiting for the monitor to return saved prices.' : failed ? 'The monitor did not answer, so nothing is shown. No prices are estimated or filled in.' : intraday ? 'Connect or check the selected Alpaca price feed for saved intraday minute bars.' : bars.length ? 'The chart needs at least two saved bars to show price movement.' : 'Your news, filings, financials and alerts work without market prices. No prices are estimated or filled in.'}</p>{failed && onRetry && <button type="button" className="button secondary" onClick={onRetry}>Try again</button>}{!failed && !loadingNow && onConnectPrices && <button type="button" className="button secondary" onClick={onConnectPrices}>{pricesConfigured ? 'Open market data settings' : 'Connect price data'}</button>}</div>}
 
     {slice.length > 0 && <details className="price-action-source-context">
       <summary>Saved source context in this chart range <span>{chartSources.length}</span></summary>
@@ -226,7 +287,7 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
 
     <footer className="price-action-footer">
       <div className="price-action-legend">{!intraday && showSMA20 && <span className="sma20"><i/>SMA 20: {money(s20[activeIdx] ?? undefined)}</span>}{!intraday && showSMA50 && <span className="sma50"><i/>SMA 50: {money(s50[activeIdx] ?? undefined)}</span>}{!intraday && showSMA200 && <span className="sma200"><i/>SMA 200: {money(s200[activeIdx] ?? undefined)}</span>}</div>
-      <small>{intraday ? `Up to 390 most recent saved intraday bars, which may span sessions · ${intradayBars[0]?.source || 'selected Alpaca feed'}.` : `${source} · saved daily bars; month and year ranges use approximate trading-session counts. Price moves alone do not establish their cause.`}</small>
+      <small>{intraday ? `${minuteBars.length} saved minute bars from the newest saved session${session.day ? ` (${session.day}${session.day < dateKeyInTimeZone(new Date(), tz) ? ', not today' : ''})` : ''} · ${minuteBars[0]?.source || 'selected Alpaca feed'}. The dashed line marks the previous close.` : `${source} · saved daily bars; the dashed line marks the prior session’s close; month and year ranges use approximate trading-session counts. Price moves alone do not establish their cause.`}</small>
       {drawnType === 'line' && chartType === 'candles' && slice.length > 0 && <small>Line view shown because complete OHLC fields are not available for every selected bar.</small>}
     </footer>
   </section>;

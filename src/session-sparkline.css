@@ -1,0 +1,13 @@
+/* Base styles so intraday sparklines also work outside the Market screen (Overview, tables). Light mode only; the build adds the dark twin. */
+.session-sparkline { display: block; width: 100%; height: 52px; box-sizing: border-box; padding: 4px 6px; border: 1px solid #dce6de; border-radius: 5px; background: #f7faf7; }
+.session-sparkline-grid { fill: none; stroke: currentColor; stroke-width: .7; stroke-dasharray: 2 4; opacity: .2; }
+.session-sparkline-area { fill: currentColor; opacity: .12; }
+.session-sparkline polyline { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; }
+.session-sparkline.up { color: #278057; }
+.session-sparkline.down { color: #b34747; }
+.session-sparkline-empty { display: block; padding: 7px; border-radius: 5px; background: #f7faf7; color: #596a60; font-size: 10px; line-height: 1.35; }
+/* Compact variant for table cells and list rows. */
+.session-sparkline.session-sparkline-compact { width: 76px; height: 28px; padding: 2px 3px; }
+.session-sparkline-empty.session-sparkline-compact { width: auto; max-width: 76px; padding: 3px 5px; font-size: 9px; }
+.market-benchmark-card .session-sparkline, .market-benchmark-card .session-sparkline-empty { grid-column: 1 / -1; }
+.market-screen-tiles .session-sparkline, .market-screen-tiles .session-sparkline-empty { grid-column: 1 / -1; }

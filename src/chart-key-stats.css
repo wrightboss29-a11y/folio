@@ -1,0 +1,19 @@
+/* Key statistics, previous-close line and export buttons for the price chart. Light mode; the build adds the dark twin. */
+.chart-key-stats { padding: 9px 0 10px; border-top: 1px solid #edf0e9; }
+.chart-key-stats dl { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 10px; margin: 0; }
+.chart-key-stats dl > div { display: grid; gap: 2px; min-width: 0; }
+.chart-key-stats dt { color: #647260; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
+.chart-key-stats dd { margin: 0; color: #2f4331; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.chart-key-stats dd.positive { color: #277a50; }
+.chart-key-stats dd.negative { color: #a8433c; }
+.chart-key-stats > small { display: block; margin-top: 7px; color: #6d796a; font-size: 9px; line-height: 1.5; }
+.price-action-prevclose line { stroke: #b8862f; stroke-width: 1; stroke-dasharray: 5 3; }
+.price-action-prevclose text { fill: #8a6420; font-size: 9px; }
+.price-action-canvas svg:focus-visible { outline: 3px solid #4c91dd; outline-offset: 2px; border-radius: 4px; }
+.chart-export { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid #e8ece4; border-radius: 7px; background: #fafbf8; }
+.chart-export button { display: inline-flex; min-height: 27px; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 5px; color: #5f715d; font-size: 9px; font-weight: 550; cursor: pointer; }
+.chart-export button:hover:not(:disabled) { background: #eff3eb; color: #355a3e; }
+.chart-export button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 720px) {
+  .chart-key-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

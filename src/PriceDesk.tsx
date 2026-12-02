@@ -4,6 +4,7 @@ import { marketPriceFeedInfo } from './marketPriceFeed';
 import { quoteSessionKey } from './marketBreadth';
 import type { Bar, Instrument } from './types';
 import './price-desk.css';
+import './session-sparkline.css';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const marketDate = new Intl.DateTimeFormat('en-US', {
@@ -107,12 +108,13 @@ function sessionSamples(bars: Bar[], quote: Quote) {
 
 function Sparkline({ samples }: { samples: ReturnType<typeof sessionSamples> }) {
   const points = samples.slice(-30);
-  if (points.length < 2) return null;
+  const none = <small className="session-sparkline-empty">No intraday data: fewer than two saved minute closes this session</small>;
+  if (points.length < 2) return none;
   const min = Math.min(...points.map(point => point.bar.close));
   const max = Math.max(...points.map(point => point.bar.close));
   const first = points[0].at;
   const span = points[points.length - 1].at - first;
-  if (span <= 0) return null;
+  if (span <= 0) return none;
   return <svg className="price-sparkline" viewBox="0 0 180 40" role="img" aria-label="Recent saved minute closes">
     <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" points={points
       .map(({ bar, at }) => `${2 + (at - first) * 176 / span},${max === min ? 20 : 38 - (bar.close - min) * 36 / (max - min)}`).join(' ')}/>

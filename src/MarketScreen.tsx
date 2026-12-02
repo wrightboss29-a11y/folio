@@ -3,6 +3,10 @@ import { Bell, Download, Keyboard, RefreshCw } from 'lucide-react';
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import MarketBenchmarkStrip from './MarketBenchmarkStrip';
 import SessionSparkline from './SessionSparkline';
+import MarketBreakdown from './MarketBreakdown';
+import MostActivePanel from './MostActivePanel';
+import { useSessionBars } from './useSessionCharts';
+import { dailyBarsCache, intradayBarsCache } from './chartRequests';
 import { login, request } from './api';
 import type { MarketPriceFeed } from './marketPriceFeed';
 import { formatEventDate } from './calendar';
@@ -28,9 +32,9 @@ type HourlyMove = { symbol: string; feed: MarketPriceFeed; moves: Record<string,
 
 type HourlySnapshot = {items:HourlyMove[]; feed:string; checked_at:string; fresh_quote_count?:number};
 type PanelSize = {width:'half'|'full'; height:'auto'|'compact'|'tall'};
-const PANEL_ORDER = ['winners','losers','heatmap','hourly','news','alerts','events'] as const;
+const PANEL_ORDER = ['winners','losers','active','breakdown','heatmap','hourly','news','alerts','events'] as const;
 type PanelId = typeof PANEL_ORDER[number];
-const PANEL_LABEL: Record<PanelId,string> = { winners:'Daily winners', losers:'Daily losers', heatmap:'Watchlist heatmap', hourly:'Hourly moves', news:'Latest news', alerts:'Alerts', events:'Coming up' };
+const PANEL_LABEL: Record<PanelId,string> = { winners:'Daily winners', losers:'Daily losers', active:'Most active', breakdown:'Market breakdown', heatmap:'Watchlist heatmap', hourly:'Hourly moves', news:'Latest news', alerts:'Alerts', events:'Coming up' };
 const LAYOUT_KEY = 'folio-market-screen-layout-v1';
 const SIZE_KEY = 'folio-market-screen-sizes-v1';
 const VISIBILITY_KEY = 'folio-market-screen-visibility-v1';
@@ -39,9 +43,9 @@ type LayoutPresetId = 'default'|'news-first'|'price-first'|'compact'|'custom';
 type NamedLayoutPreset = Exclude<LayoutPresetId, 'custom'>;
 const LAYOUT_PRESETS: Record<NamedLayoutPreset,{label:string;layout:PanelId[];sizes:Partial<Record<PanelId,PanelSize>>}> = {
   default: { label:'Default', layout:[...PANEL_ORDER], sizes:{} },
-  'news-first': { label:'News first', layout:['news','hourly','winners','losers','alerts','events','heatmap'], sizes:{news:{width:'full',height:'tall'},heatmap:{width:'full',height:'auto'}} },
-  'price-first': { label:'Price first', layout:['hourly','winners','losers','heatmap','news','alerts','events'], sizes:{hourly:{width:'full',height:'auto'},heatmap:{width:'full',height:'auto'}} },
-  compact: { label:'Compact', layout:['winners','losers','hourly','news','alerts','events','heatmap'], sizes:Object.fromEntries(PANEL_ORDER.map(id=>[id,{width:id==='heatmap'||id==='events'?'full':'half',height:'compact'}])) as Partial<Record<PanelId,PanelSize>> },
+  'news-first': { label:'News first', layout:['news','hourly','winners','losers','active','breakdown','alerts','events','heatmap'], sizes:{news:{width:'full',height:'tall'},heatmap:{width:'full',height:'auto'}} },
+  'price-first': { label:'Price first', layout:['hourly','winners','losers','active','breakdown','heatmap','news','alerts','events'], sizes:{hourly:{width:'full',height:'auto'},heatmap:{width:'full',height:'auto'}} },
+  compact: { label:'Compact', layout:['winners','losers','active','breakdown','hourly','news','alerts','events','heatmap'], sizes:Object.fromEntries(PANEL_ORDER.map(id=>[id,{width:id==='heatmap'||id==='events'?'full':'half',height:'compact'}])) as Partial<Record<PanelId,PanelSize>> },
 };
 function savedPanelSizes(): Partial<Record<PanelId,PanelSize>> {
   try {
@@ -200,12 +204,11 @@ export default function MarketScreen() {
   const [market, setMarket] = useState<MarketStory[]>([]);
   const [hourly, setHourly] = useState<HourlySnapshot|null>(null);
   const [hourlyError, setHourlyError] = useState('');
-  const [sessionCharts,setSessionCharts]=useState<{feed:string;bars:Record<string,Bar[]>}|null>(null);
-  const [chartRequestSymbols,setChartRequestSymbols]=useState('');
   const [showNotifications,setShowNotifications]=useState(false);
   const [showShortcuts,setShowShortcuts]=useState(false);
   const [chart,setChart]=useState<{symbol:string;bars:Bar[];intraday:Bar[];partial:boolean}|null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const [chartRetry, setChartRetry] = useState(0);
   const [error, setError] = useState('');
   const [newsError, setNewsError] = useState('');
   const [notificationMessage, setNotificationMessage] = useState('');
@@ -223,10 +226,9 @@ export default function MarketScreen() {
   useEffect(()=>{
     if(!selectedSymbol)return;
     let active=true;
-    const symbol=encodeURIComponent(selectedSymbol);
-    const load=()=>void Promise.allSettled([
-      request<{bars:Bar[]}>('/api/history/'+symbol),
-      request<{bars:Bar[]}>('/api/intraday/'+symbol),
+    const load=(force=false)=>void Promise.allSettled([
+      dailyBarsCache.get(selectedSymbol,force),
+      intradayBarsCache.get(selectedSymbol,force),
     ]).then(([daily,intraday])=>{
       if(active)setChart(previous=>({
         symbol:selectedSymbol,
@@ -235,10 +237,10 @@ export default function MarketScreen() {
         partial:daily.status==='rejected'||intraday.status==='rejected',
       }));
     });
-    load();
-    const timer=window.setInterval(()=>{if(!document.hidden)load();},60000);
+    load(chartRetry>0);
+    const timer=window.setInterval(()=>{if(!document.hidden)load(true);},60000);
     return ()=>{active=false;window.clearInterval(timer);};
-  },[selectedSymbol,chartFeed]);
+  },[selectedSymbol,chartFeed,chartRetry]);
 
   useEffect(() => {
     let active = true;
@@ -306,21 +308,8 @@ export default function MarketScreen() {
     if(!snapshot)return '';
     return [...new Set([...winners,...losers].map(item=>item.symbol).concat((snapshot.market_benchmarks||[]).map(item=>item.symbol)))].sort().join(',');
   },[winners,losers,snapshot?.market_benchmarks]);
-  useEffect(()=>{
-    const timer=window.setTimeout(()=>setChartRequestSymbols(chartSymbols),300);
-    return()=>window.clearTimeout(timer);
-  },[chartSymbols]);
-  const activeFeed=selectedFeed;
-  useEffect(()=>{
-    if(!chartRequestSymbols)return;
-    let active=true;
-    const refreshCharts=()=>void request<{feed:string;bars:Record<string,Bar[]>}>('/api/market-screen/charts?'+new URLSearchParams({symbols:chartRequestSymbols}))
-      .then(result=>{if(active&&result.feed===activeFeed)setSessionCharts(result);})
-      .catch(()=>{ /* Keep the last saved session chart visible until the next refresh succeeds. */ });
-    refreshCharts();
-    const timer=window.setInterval(()=>{if(!document.hidden)refreshCharts();},60000);
-    return ()=>{active=false;window.clearInterval(timer);};
-  },[chartRequestSymbols,activeFeed,refreshRevision]);
+  // Shared cache: one request per ticker however many panels show it, refreshed each minute.
+  const sessionBars=useSessionBars(chartSymbols?chartSymbols.split(','):[],{feed:selectedFeed,refreshToken:refreshRevision});
 
   const scopedNews = useMemo(() => {
     const company = (snapshot?.events || []).filter(event => !event.occurs_at && ['company','news'].includes(event.kind))
@@ -394,7 +383,7 @@ export default function MarketScreen() {
     return <QuotePreviewTarget key={item.symbol} instrument={item} className={item.indicators.daily_pct == null ? '' : item.indicators.daily_pct >= 0 ? 'up' : 'down'}
       title={`${item.name} · ${item.groups.join(', ')} · ${quote ? marketPriceFeedInfo(quote.feed).clockLabel : 'Daily close'}${older ? ' · older snapshot' : ''}`}
       onOpen={setSelectedSymbol}>
-      <strong>{item.symbol}</strong><SessionSparkline symbol={item.symbol} bars={sessionCharts?.feed===selectedFeed&&(!quote||quote.feed===selectedFeed)?sessionCharts.bars[item.symbol]||[]:[]} session={quoteSessionKey(quote?.timestamp||item.quote?.date||'')}/><span>{price(item)==null?'—':`$${price(item)!.toFixed(2)}`}</span><b>{percent(item.indicators.daily_pct)}</b>
+      <strong>{item.symbol}</strong><SessionSparkline symbol={item.symbol} bars={!quote||quote.feed===selectedFeed?sessionBars.barsFor(item.symbol):[]} status={sessionBars.statusFor(item.symbol)} session={quoteSessionKey(quote?.timestamp||item.quote?.date||'')}/><span>{price(item)==null?'—':`$${price(item)!.toFixed(2)}`}</span><b>{percent(item.indicators.daily_pct)}</b>
       <small>{quote ? `${marketPriceFeedInfo(quote.feed).clockLabel} · ${time(quote.timestamp)}${older?' · older snapshot':''}` : `Daily close · ${item.quote?.date}`}</small>
     </QuotePreviewTarget>;
   };
@@ -437,7 +426,7 @@ export default function MarketScreen() {
       <header><h2>Keyboard shortcuts</h2><button type="button" onClick={()=>setShowShortcuts(false)}>Close</button></header>
       <dl><div><dt><kbd>/</kbd></dt><dd>Search daily movers</dd></div><div><dt><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>K</kbd></dt><dd>Search latest news</dd></div><div><dt><kbd>R</kbd></dt><dd>Check news sources</dd></div><div><dt><kbd>?</kbd></dt><dd>Open or close this guide</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Close this guide or company details</dd></div></dl>
     </section>}
-    {!!snapshot.market_benchmarks?.length&&<MarketBenchmarkStrip quotes={snapshot.market_benchmarks} charts={sessionCharts?.feed===selectedFeed?sessionCharts.bars:undefined} timezone={snapshot.settings.timezone} selectedFeed={selectedFeed} onConnect={()=>window.location.assign('/?view=settings')}/>}
+    {!!snapshot.market_benchmarks?.length&&<MarketBenchmarkStrip quotes={snapshot.market_benchmarks} timezone={snapshot.settings.timezone} selectedFeed={selectedFeed} onConnect={()=>window.location.assign('/?view=settings')}/>}
     {(error || newsError || notificationMessage) && <p role="status">{[error,newsError,notificationMessage].filter(Boolean).join(' ')}</p>}
     <section className="market-mover-toolbar" aria-label="Daily mover filters">
       <header><div><h2>Focus daily movers</h2><p>{ranked.length} confirmed names with a comparable session change · {freshMoverCount} fresh quotes · charts follow the visible lists.</p></div><button type="button" onClick={()=>updateMoverFilters({...DEFAULT_MARKET_MOVER_FILTERS})}>Reset filters</button></header>
@@ -473,7 +462,9 @@ export default function MarketScreen() {
           <label>Width<select aria-label={`${PANEL_LABEL[id]} width`} value={panelSize(id).width} onChange={event=>updateSizes({...sizes,[id]:{...panelSize(id),width:event.target.value as PanelSize['width']}})}><option value="half">Half</option><option value="full">Full</option></select></label>
           <label>Height<select aria-label={`${PANEL_LABEL[id]} height`} value={panelSize(id).height} onChange={event=>updateSizes({...sizes,[id]:{...panelSize(id),height:event.target.value as PanelSize['height']}})}><option value="auto">Automatic</option><option value="compact">Compact</option><option value="tall">Tall</option></select></label>
         </div>}
-        {id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small></header>
+        {id==='active' ? <MostActivePanel instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} limit={moverFilters.limit} onOpen={setSelectedSymbol} refreshToken={refreshRevision}/>
+        : id==='breakdown' ? <MarketBreakdown instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
+        : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small></header>
           <div className="market-screen-tiles">{(id==='winners'?winners:losers).map(priceButton)}</div>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
         </section> : id==='heatmap' ? <section className="market-screen-map"><MarketHeatmap instruments={snapshot.instruments} onCompany={setSelectedSymbol} defaultOpen/></section>
         : id==='hourly' ? <section className="market-screen-prices"><header><h2>Hourly moves</h2></header><small>{marketPriceFeedInfo(hourlyFeed).clockLabel} · same-day minute bars{currentHourly?` · checked ${time(currentHourly.checked_at)}`:hourly?` · last check ${time(hourly.checked_at)}; stale or mismatched readings hidden`: ' · waiting for first check'}</small>
@@ -512,7 +503,7 @@ export default function MarketScreen() {
         <div className="market-screen-company-price"><strong>{price(selected)==null?'—':`$${price(selected)!.toFixed(2)}`}</strong><b>{percent(selected.indicators.daily_pct)}</b>
           <small>{selected.market_quote ? `${marketPriceFeedInfo(selected.market_quote.feed).clockLabel} · ${time(selected.market_quote.timestamp)}` : `Daily close · ${selected.quote?.date || 'unavailable'}`}</small></div>
         <p>{selected.groups.join(' · ')}</p>
-        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone}/>{chart.partial&&<p role="status">Some chart data could not refresh.</p>}</>:<p>Loading chart…</p>}</Suspense>
+        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone} marketQuote={selected.market_quote} loadState={chart.partial&&!chart.bars.length&&!chart.intraday.length?'error':'ready'} onRetry={()=>setChartRetry(value=>value+1)}/>{chart.partial&&<p role="status">Some chart data could not refresh. <button type="button" className="text-button" onClick={()=>setChartRetry(value=>value+1)}>Try again</button></p>}</>:<p>Loading chart…</p>}</Suspense>
         <h3>Performance and technicals</h3>
         <dl><div><dt>5-session price return</dt><dd>{percent(selected.indicators.return5_pct)}</dd></div><div><dt>1-month price return</dt><dd>{percent(selected.indicators.return21_pct)}</dd></div><div><dt>3-month price return</dt><dd>{percent(selected.indicators.return63_pct)}</dd></div>
           <div><dt>20-day average</dt><dd>{selected.indicators.sma20?.toFixed(2)||'—'}</dd></div><div><dt>252-day average</dt><dd>{selected.indicators.sma252?.toFixed(2)||'—'}</dd></div>
