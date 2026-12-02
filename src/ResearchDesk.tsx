@@ -1,4 +1,5 @@
 import { canonicalNewsUrl } from './newsComparison.js';
+import { startVisibleInterval } from './visibleInterval';
 import { isNewsRoundup } from './publisherArticle';
 import DiscoveryStatus from './DiscoveryStatus';
 import SavedArticleReader from './SavedArticleReader';
@@ -530,7 +531,7 @@ function SourceReader({documents,enabled,busy,action}:{documents:State['document
  const [documentJobs,setDocumentJobs]=useState<(Job & {document_id:string})[]>([]),[jobsUnavailable,setJobsUnavailable]=useState(false),[sourceQuery,setSourceQuery]=useState(''),[sourceStatus,setSourceStatus]=useState<'all'|'ready'|'active'|'error'>('all');
  const matchesStatus=(job:(Job & {document_id:string}))=>sourceStatus==='all'||(sourceStatus==='active'?job.status==='queued'||job.status==='running':job.status===sourceStatus);
  const matchingDocuments=documents.filter(item=>{const query=sourceQuery.trim().toLocaleLowerCase();const reviews=documentJobs.filter(job=>job.document_id===item.id);return (!query||`${item.title} ${item.symbol}`.toLocaleLowerCase().includes(query))&&(sourceStatus==='all'||reviews.some(matchesStatus));});
- useEffect(()=>{let active=true;const load=()=>void request<{jobs:(Job & {document_id:string})[]}>('/api/research/document-jobs').then(value=>{if(active){setDocumentJobs(value.jobs);setJobsUnavailable(false);}}).catch(()=>{if(active)setJobsUnavailable(true);});load();const timer=window.setInterval(load,15000);return()=>{active=false;window.clearInterval(timer);};},[]);
+ useEffect(()=>{let active=true;const load=()=>void request<{jobs:(Job & {document_id:string})[]}>('/api/research/document-jobs').then(value=>{if(active){setDocumentJobs(value.jobs);setJobsUnavailable(false);}}).catch(()=>{if(active)setJobsUnavailable(true);});load();const stop=startVisibleInterval(load,15000);return()=>{active=false;stop();};},[]);
  async function submit(event:FormEvent){event.preventDefault();const id=await action('document',{title,text,symbol,url:source},'Source saved.');if(typeof id!=='string')return;setTitle('');setText('');if(enabled)await action('document/analyze',{id},'Source sections queued for local AI.');}
  return <div className="source-reader-layout">
   <section className="panel research-pad source-reader-capture">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startVisibleInterval } from './visibleInterval';
 import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, Search, Trash2 } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
 import { request } from './api';
@@ -87,8 +88,8 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
       }
     };
     void refreshAnalyses();
-    const timer = window.setInterval(() => void refreshAnalyses(), 15000);
-    return () => { mounted = false; window.clearInterval(timer); };
+    const stop = startVisibleInterval(() => void refreshAnalyses(), 15000);
+    return () => { mounted = false; stop(); };
   }, []);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { startVisibleInterval } from './visibleInterval';
 import { Clock3, LoaderCircle, RefreshCw, Settings2 } from 'lucide-react';
 import { request } from './api';
 import { sampledTradeChange, uniqueIexTradeSeries, type IEXTradeHistory, type IEXTradePoint } from './iexPriceHistory';
@@ -24,7 +25,7 @@ export default function IEXHistoryChart({symbol,configured,eligible=true,onOpenS
     catch{setError('Saved IEX history could not be loaded.');}
     finally{setLoading(false);}
   },[symbol,eligible]);
-  useEffect(()=>{if(!eligible)return;void refresh();const timer=window.setInterval(()=>void refresh(),10*60*1000);return()=>window.clearInterval(timer);},[refresh,eligible]);
+  useEffect(()=>{if(!eligible)return;void refresh();return startVisibleInterval(()=>void refresh(),10*60*1000);},[refresh,eligible]);
   const samples=history?.samples||[];
   const points=useMemo(()=>uniqueIexTradeSeries(samples,days),[samples,days]);
   const change=sampledTradeChange(points);

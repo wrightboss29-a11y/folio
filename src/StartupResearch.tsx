@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { startVisibleInterval } from './visibleInterval';
 import { ArrowRight, LoaderCircle, Sparkles } from 'lucide-react';
 import { request } from './api';
 import { aiReadiness, type AIWorkerStatus } from './aiReadiness';
@@ -12,7 +13,7 @@ const safeSourceUrl=(value:string)=>{try{return new URL(value).protocol==='https
 export default function StartupResearch({onNews,onReports,active=true}:{onNews:()=>void;onReports:()=>void;active?:boolean}){
  const [state,setState]=useState<ResearchState|null>(null);
  const [startupReason,setStartupReason]=useState('');
- useEffect(()=>{let active=true,retryTimer=0;const refresh=()=>void request<ResearchState>('/api/research').then(x=>{if(active)setState(x)}).catch(()=>{});const requestBriefing=(attempt=0)=>void request<{result?:{reason?:string}}>('/api/research/startup-briefing',{}).then(x=>{if(!active)return;const reason=x.result?.reason||'';setStartupReason(reason);refresh();if(reason==='no-new-source-evidence'&&attempt<12)retryTimer=window.setTimeout(()=>requestBriefing(attempt+1),30000)}).catch(()=>{});refresh();requestBriefing();const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);clearTimeout(retryTimer)}},[]);
+ useEffect(()=>{let active=true,retryTimer=0;const refresh=()=>void request<ResearchState>('/api/research').then(x=>{if(active)setState(x)}).catch(()=>{});const requestBriefing=(attempt=0)=>void request<{result?:{reason?:string}}>('/api/research/startup-briefing',{}).then(x=>{if(!active)return;const reason=x.result?.reason||'';setStartupReason(reason);refresh();if(reason==='no-new-source-evidence'&&attempt<12)retryTimer=window.setTimeout(()=>requestBriefing(attempt+1),30000)}).catch(()=>{});refresh();requestBriefing();const stop=startVisibleInterval(refresh,30000);return()=>{active=false;stop();clearTimeout(retryTimer)}},[]);
  if(!active||!state)return null;
  const jobs=state.jobs;
  const running=jobs.filter(j=>j.status==='queued'||j.status==='running').length;

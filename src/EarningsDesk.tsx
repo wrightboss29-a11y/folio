@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { startVisibleInterval } from './visibleInterval';
 import { CalendarDays, ExternalLink, FileText, Sparkles } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
 import { request } from './api';
@@ -57,7 +58,7 @@ export default function EarningsDesk({initialSymbol = '', events,news,instrument
  const [filingQuery,setFilingQuery]=useState(initialSymbol),[filingLimit,setFilingLimit]=useState(40);
  const [reportedQuery,setReportedQuery]=useState(initialSymbol),[reportedLimit,setReportedLimit]=useState(20),[upcomingQuery,setUpcomingQuery]=useState(initialSymbol);
  const [reportedArchive,setReportedArchive]=useState<Job[]|null>(null),[reportedFallback,setReportedFallback]=useState(false),[reportedLoading,setReportedLoading]=useState(false);
- useEffect(()=>{if(section!=='reported')return;let active=true;setReportedLoading(true);const load=()=>void request<{jobs:Job[]}>('/api/research/earnings-jobs').then(result=>{if(active){setReportedArchive(result.jobs);setReportedFallback(false);}}).catch(()=>{if(active){setReportedArchive(null);setReportedFallback(true);}}).finally(()=>{if(active)setReportedLoading(false);});load();const timer=window.setInterval(load,15000);return()=>{active=false;window.clearInterval(timer);};},[section]);
+ useEffect(()=>{if(section!=='reported')return;let active=true;setReportedLoading(true);const load=()=>void request<{jobs:Job[]}>('/api/research/earnings-jobs').then(result=>{if(active){setReportedArchive(result.jobs);setReportedFallback(false);}}).catch(()=>{if(active){setReportedArchive(null);setReportedFallback(true);}}).finally(()=>{if(active)setReportedLoading(false);});load();const stop=startVisibleInterval(load,15000);return()=>{active=false;stop();};},[section]);
  const start=new Date(),end=new Date(Date.now()+days*24*60*60*1000);
  const verified=new Set(instruments.filter(item=>item.verified&&item.status==='watching').map(item=>item.symbol));
  const upcoming=useMemo(()=>events.filter(item=>(item.kind==='earnings'||item.kind==='company')&&item.occurs_at&&(verified.has(item.symbol)||item.id.startsWith('featured:'))&&isCalendarEventInWindow(item,start,end,timezone)).sort((a,b)=>Date.parse(a.occurs_at!)-Date.parse(b.occurs_at!)),[events,instruments,days,timezone]);

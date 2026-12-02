@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { startVisibleInterval } from './visibleInterval';
 import { ArrowUpRight, CircleHelp, ExternalLink, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { request } from './api';
 import './reflexio-bridge.css';
@@ -13,7 +14,7 @@ const titleOf=(run:Run)=>run.entities.length?run.entities.join(', '):`Research r
 export default function ReflexioBridge({compact=false}:{compact?:boolean}){
  const [connection,setConnection]=useState<Connection|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[report,setReport]=useState<Report|null>(null),[selected,setSelected]=useState('');
  const refresh=useCallback(async()=>{try{setConnection(await request<Connection>('/api/integrations/reflexio'));setError('');}catch(e){setError((e as Error).message);}finally{setLoading(false);}},[]);
- useEffect(()=>{let active=true;const poll=async()=>{if(!active)return;await refresh();};void poll();const timer=window.setInterval(poll,45000);return()=>{active=false;window.clearInterval(timer);};},[refresh]);
+ useEffect(()=>{let active=true;const poll=async()=>{if(!active)return;await refresh();};void poll();const stop=startVisibleInterval(poll,45000);return()=>{active=false;stop();};},[refresh]);
  async function openReport(id:string){setSelected(id);setReport(null);setError('');try{setReport(await request<Report>('/api/integrations/reflexio/report/'+encodeURIComponent(id)));}catch(e){setError((e as Error).message);}}
  const connected=connection?.state==='ready';
  if(compact)return <section className="reflexio-compact"><span className={'reflexio-pulse '+(connected?'online':'')}/><div><strong>Reflexio deep research</strong><small>{loading?'Checking local research…':connected?`${connection?.runs.length||0} recent runs · ${connection?.worker_available?'worker ready':'worker starting'}`:'Connects automatically when Reflexio is running'}</small></div><a className="text-button" href="http://127.0.0.1:8502" target="_blank" rel="noreferrer">Open <ArrowUpRight size={13}/></a></section>;
