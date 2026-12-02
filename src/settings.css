@@ -1,14 +1,14 @@
 .settings-center{display:grid;grid-template-columns:225px minmax(0,1fr);gap:20px;align-items:start}
 .settings-tabs{display:grid;gap:5px;position:sticky;top:84px}
-.settings-tab{display:flex;align-items:center;gap:11px;width:100%;padding:12px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#819173;text-align:left;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
-.settings-tab>svg:first-child{flex-shrink:0;color:#9aab87}
+.settings-tab{display:flex;align-items:center;gap:11px;width:100%;padding:12px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#647357;text-align:left;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.settings-tab>svg:first-child{flex-shrink:0;color:#647352}
 .settings-tab>svg:last-child{margin-left:auto;flex-shrink:0;opacity:.45}
 .settings-tab span{display:grid;gap:4px;min-width:0}
-.settings-tab strong{font-size:11px;font-weight:600;color:#607550}
-.settings-tab small{font-size:9px;line-height:1.45;color:#a0ad91}
+.settings-tab strong{font-size:11px;font-weight:600;color:#607450}
+.settings-tab small{font-size:9px;line-height:1.45;color:#677258}
 .settings-tab:hover,.settings-tab.active{background:#f5f8f0;border-color:#e7eddf}
 .settings-tab.active{color:#536b42;box-shadow:inset 2px 0 #8ea876}
-.settings-tab.active>svg:first-child{color:#728b59}
+.settings-tab.active>svg:first-child{color:#5e7645}
 .settings-tab.active>svg:last-child{opacity:.8}
 .settings-tab-content{display:grid;gap:16px;min-width:0}
 .settings-inline-note{padding:0 20px 18px}

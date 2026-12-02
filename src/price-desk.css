@@ -34,7 +34,7 @@
 .intraday-context dl { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 0; }
 .intraday-context dd { margin: 2px 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .intraday-context meter { width: 100%; max-width: 110px; }
-.price-sparkline { width: 140px; height: 40px; color: #087d70; }
+.price-sparkline { width: 140px; height: 40px; color: #067c70; }
 .intraday-window-moves { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 12px; }
 .intraday-window-moves > span { color: #52634f; }
 .quote-uptick, .quote-downtick { border-radius: 3px; }

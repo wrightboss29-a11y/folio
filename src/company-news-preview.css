@@ -1,22 +1,22 @@
 .company-detail-news{border:1px solid var(--line);border-radius:8px;padding:17px;margin:12px 0;background:#fbfcf9}
 .company-detail-news-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}
 .company-detail-news-heading h3{margin:0;color:#526b45;font-size:13px;font-weight:550}
-.company-detail-news-heading p,.company-detail-news-empty{margin:6px 0 0;color:#929d8c;font-size:10px;line-height:1.7}
+.company-detail-news-heading p,.company-detail-news-empty{margin:6px 0 0;color:#677161;font-size:10px;line-height:1.7}
 .company-detail-news-heading .text-button{flex-shrink:0;font-size:10px}
 .company-detail-story-list{display:grid;gap:8px}
 .company-detail-story-card{min-width:0;border-top:1px solid var(--line);padding:10px 0 2px}
-.company-detail-story-card>small{display:block;color:#99a38f;font-size:9px;line-height:1.6}
+.company-detail-story-card>small{display:block;color:#68715f;font-size:9px;line-height:1.6}
 .company-detail-story-title{margin-top:5px;color:#465d3d;font-size:11px;font-weight:550;line-height:1.6;overflow-wrap:anywhere}
 .company-detail-story-open{display:block;width:100%;border:0;padding:0;background:transparent;text-align:left;cursor:pointer}
 .company-detail-story-open:hover{text-decoration:underline;text-underline-offset:2px}
 .company-detail-story-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
-.company-detail-story-card>p{margin:5px 0 0;color:#808b7b;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.company-detail-story-card>p{margin:5px 0 0;color:#677162;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .company-detail-story-excerpt{margin-top:5px}
-.company-detail-story-excerpt>summary{color:#617e4c;font-size:9px;cursor:pointer}
-.company-detail-story-excerpt>p{margin:4px 0 0;color:#808b7b;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
-.company-detail-story-card>a{display:inline-flex;align-items:center;gap:4px;margin-top:6px;color:#617e4c;font-size:9px}
+.company-detail-story-excerpt>summary{color:#5a7645;font-size:9px;cursor:pointer}
+.company-detail-story-excerpt>p{margin:4px 0 0;color:#677162;font-size:10px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.company-detail-story-card>a{display:inline-flex;align-items:center;gap:4px;margin-top:6px;color:#5a7645;font-size:9px}
 .company-detail-news-empty{padding:8px 0}
 .company-detail-mention-context{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
-.company-detail-mention-context>summary{color:#65775b;font-size:10px;font-weight:600;cursor:pointer}
-.company-detail-mention-context>p{margin:6px 0 2px;color:#7d8877;font-size:10px;line-height:1.6}
+.company-detail-mention-context>summary{color:#627358;font-size:10px;font-weight:600;cursor:pointer}
+.company-detail-mention-context>p{margin:6px 0 2px;color:#677161;font-size:10px;line-height:1.6}
 @media(max-width:540px){.company-detail-news{padding:14px}.company-detail-news-heading{flex-direction:column}.company-detail-news-heading .text-button{padding:2px 0}}
