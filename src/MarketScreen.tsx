@@ -13,7 +13,7 @@ import { formatEventDate } from './calendar';
 import { isUpcomingCalendarEvent } from './calendarFilters';
 import { browserNotificationPermission, deliverDesktopAlerts, desktopNotificationsEnabled, desktopNotificationsSupported, enableDesktopNotifications, enablePreviouslyGrantedNotifications } from './desktopNotifications';
 import { marketPriceFeedInfo } from './marketPriceFeed';
-import { isFreshMarketSnapshot, quoteSessionKey } from './marketBreadth';
+import { isFreshQuote, quoteSessionKey } from './marketBreadth';
 import { groupSavedArticles } from './marketStoryUtils';
 import { marketBenchmarkComparisons } from './marketBenchmarkContext';
 import { marketScreenCsv } from './marketScreenExport';
@@ -324,7 +324,7 @@ export default function MarketScreen() {
 
   const latestSession = moverUniverse.latest;
   const ranked = moverUniverse.ranked;
-  const freshMoverCount=ranked.filter(item=>item.market_quote&&item.market_quote.feed===selectedFeed&&isFreshMarketSnapshot(item.market_quote.timestamp,snapshot.settings.timezone,Date.now(),item.market_quote.feed)).length;
+  const freshMoverCount=ranked.filter(item=>item.market_quote&&item.market_quote.feed===selectedFeed&&isFreshQuote(item.market_quote,snapshot.settings.timezone)).length;
   const alerts = snapshot.alerts.filter(item => !item.read_at && (!item.snoozed_until || Date.parse(item.snoozed_until) <= Date.now()));
   async function markAlertRead(id:string) {
     setAlertAction(id);
@@ -378,8 +378,8 @@ export default function MarketScreen() {
   const percent = (value?:number|null) => value == null || !Number.isFinite(value) ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
   const price = (item:Instrument) => item.market_quote?.close ?? item.quote?.close;
   const priceButton = (item:Instrument) => {
-    const quote=item.market_quote, age=quote ? Date.now()-Date.parse(quote.timestamp) : NaN;
-    const older=quote && (quote.feed!==selectedFeed || !Number.isFinite(age) || age<0 || age>marketPriceFeedInfo(quote.feed).freshnessMinutes*60000);
+    const quote=item.market_quote;
+    const older=quote && (quote.feed!==selectedFeed || !isFreshQuote(quote,snapshot.settings.timezone));
     return <QuotePreviewTarget key={item.symbol} instrument={item} className={item.indicators.daily_pct == null ? '' : item.indicators.daily_pct >= 0 ? 'up' : 'down'}
       title={`${item.name} · ${item.groups.join(', ')} · ${quote ? marketPriceFeedInfo(quote.feed).clockLabel : 'Daily close'}${older ? ' · older snapshot' : ''}`}
       onOpen={setSelectedSymbol}>
@@ -463,7 +463,7 @@ export default function MarketScreen() {
           <label>Height<select aria-label={`${PANEL_LABEL[id]} height`} value={panelSize(id).height} onChange={event=>updateSizes({...sizes,[id]:{...panelSize(id),height:event.target.value as PanelSize['height']}})}><option value="auto">Automatic</option><option value="compact">Compact</option><option value="tall">Tall</option></select></label>
         </div>}
         {id==='active' ? <MostActivePanel instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} limit={moverFilters.limit} onOpen={setSelectedSymbol} refreshToken={refreshRevision}/>
-        : id==='breakdown' ? <MarketBreakdown instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
+        : id==='breakdown' ? <MarketBreakdown instruments={snapshot.instruments} sectorBenchmarks={snapshot.sector_benchmarks} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
         : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small></header>
           <div className="market-screen-tiles">{(id==='winners'?winners:losers).map(priceButton)}</div>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
         </section> : id==='heatmap' ? <section className="market-screen-map"><MarketHeatmap instruments={snapshot.instruments} onCompany={setSelectedSymbol} defaultOpen/></section>
