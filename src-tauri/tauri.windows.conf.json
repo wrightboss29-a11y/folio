@@ -3,8 +3,8 @@
     "beforeBuildCommand": "pnpm build && python scripts/package_folio_mac.py --stage-monitor && python -m pip install --quiet --target src-tauri/folio-monitor/vendor tzdata"
   },
   "bundle": {
-    "resources": {
-      "folio-monitor/**/*": "folio-monitor/"
-    }
+    "resources": [
+      "folio-monitor/**/*"
+    ]
   }
 }
