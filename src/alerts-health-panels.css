@@ -1,0 +1,31 @@
+.ah-range{display:flex;flex-wrap:wrap;gap:6px}
+.ah-range .button[aria-pressed="true"]{background:#40563a;border-color:#40563a;color:#fff}
+.ah-days,.ah-kinds,.ah-cooldowns,.ah-sources{list-style:none;margin:10px 0 0;padding:0}
+.ah-days>li{border-top:1px solid #e6ebe2}
+.ah-days>li:first-child{border-top:0}
+.ah-days summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 0;font-size:13px;color:#26342c;cursor:pointer}
+.ah-days summary span{font-size:12px;color:#5c675a}
+.ah-kinds{margin:0 0 8px;padding-left:12px}
+.ah-kinds li{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#40563a;padding:3px 0;min-width:0}
+.ah-kinds li span{overflow-wrap:anywhere;min-width:0}
+.ah-kinds b{font-variant-numeric:tabular-nums}
+.ah-cooldowns li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:8px 0;border-top:1px solid #e6ebe2;font-size:13px}
+.ah-cooldowns li:first-child{border-top:0}
+.ah-cooldowns label{color:#26342c;overflow-wrap:anywhere;min-width:0}
+.ah-cd-form{display:flex;align-items:center;gap:6px}
+.ah-cd-form input{width:80px;min-width:0}
+.ah-cd-form span{font-size:12px;color:#5c675a}
+.ah-cooldowns small{grid-column:1/-1;font-size:12px}
+.ah-error{color:#9a3a2a}
+.ah-ok{color:#2f6b45}
+.ah-sub{font-size:13px;font-weight:600;color:#40563a;margin:14px 0 0}
+.ah-sources li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 12px;padding:8px 0;border-top:1px solid #e6ebe2;font-size:13px;min-width:0}
+.ah-sources li:first-child{border-top:0}
+.ah-sources strong{color:#26342c;overflow-wrap:anywhere;min-width:0}
+.ah-sources small{grid-column:1/-1;font-size:12px;color:#5c675a;overflow-wrap:anywhere}
+.ah-state{font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:#edf0e9;color:#40563a;white-space:nowrap}
+.ah-healthy,.ah-running{background:#e5f0e7;color:#2f6b45}
+.ah-degraded,.ah-stale,.ah-waiting,.ah-paused{background:#f7efdf;color:#7a5a24}
+.ah-failing{background:#f6e4df;color:#9a3a2a}
+.ah-unknown{background:#eeeeec;color:#5c5c58}
+@media (max-width:420px){.ah-cooldowns li{grid-template-columns:minmax(0,1fr)}.ah-cd-form{flex-wrap:wrap}}
