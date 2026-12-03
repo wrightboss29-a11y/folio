@@ -3,6 +3,8 @@ import { withPanelBoundary } from './PanelBoundary';
 import { Layers3, PieChart, ShieldAlert } from 'lucide-react';
 import type { Instrument } from './types';
 import { calculatePortfolioExposure, type ExposurePosition } from './portfolioExposureData';
+import { concentrationWarnings, MAX_LIMIT, MIN_LIMIT, parseLimit, readLimit, writeLimit, type WeightRow } from './concentrationLogic';
+import './concentration-limit.css';
 import { CopyTableButton, SortableTh } from './TableTools';
 import { sortRows, type SortState } from './tableSort';
 import './portfolio-exposure.css';
@@ -59,6 +61,23 @@ function PositionContext({ instruments }: { instruments: Instrument[] }) {
   })}</tbody></table></div><small className="exposure-note">Average, range, RSI, return and drawdown readings are descriptive; they do not establish why a price moved or imply a trade.</small></div>;
 }
 
+// The limit is the user's own number, kept on this device. Folio compares saved weights with it and gives no advice.
+function ConcentrationLimit({ positions, groups }: { positions: WeightRow[]; groups: WeightRow[] }) {
+  const [text, setText] = useState(() => { const saved = readLimit(globalThis.localStorage); return saved == null ? '' : String(saved); });
+  const limit = parseLimit(text);
+  const warnings = concentrationWarnings(limit, positions, groups);
+  const invalid = text.trim() !== '' && limit == null;
+  const lines = [...warnings.positions, ...warnings.groups];
+  return <div className="exposure-limit">
+    <label>Your concentration limit (%)
+      <input type="number" inputMode="decimal" min={MIN_LIMIT} max={MAX_LIMIT} step="any" placeholder="Off" value={text} aria-invalid={invalid || undefined} onChange={event => { setText(event.target.value); writeLimit(globalThis.localStorage, parseLimit(event.target.value)); }}/>
+    </label>
+    <div role="status">{invalid ? <small>Enter a number from {MIN_LIMIT} to {MAX_LIMIT}, or leave it empty to turn this off.</small>
+      : limit == null ? <small>Optional. Set a percentage and Folio will point out any position or group above it. Saved on this device only.</small>
+        : lines.length ? <ul>{lines.map(line => <li key={line}>{line}</li>)}</ul> : <small>No priced position or group is above {limit}%.</small>}</div>
+  </div>;
+}
+
 function PortfolioExposure({ instruments }: { instruments: Instrument[] }) {
   const exposure = calculatePortfolioExposure(instruments);
   if (!exposure.totalPositions) return <section className="portfolio-exposure panel"><div className="exposure-empty"><PieChart size={18}/><div><strong>Portfolio concentration starts with confirmed holdings.</strong><p>Add your current shares in Portfolio to see position concentration and exposure by saved group.</p></div></div></section>;
@@ -72,6 +91,7 @@ function PortfolioExposure({ instruments }: { instruments: Instrument[] }) {
       <article><span>Top three combined</span><strong>{percent(exposure.topThreeWeight)}</strong><small>Of currently priced positions</small></article>
       <article><span>Effective position count</span><strong>{exposure.effectivePositions?.toFixed(1) ?? '—'}</strong><small>Inverse concentration index; not a risk score</small></article>
     </div>
+    <ConcentrationLimit positions={exposure.positions.map(item => ({ name: item.symbol, weight: item.weight }))} groups={exposure.groups.map(item => ({ name: item.group, weight: item.weight }))}/>
     <Scenario value={exposure.pricedValue} positions={exposure.positions} priced={exposure.pricedPositions} total={exposure.totalPositions}/>
     {!!exposure.groups.length && <div className="exposure-groups"><div className="exposure-groups-title"><h3><Layers3 size={15}/> Exposure by saved group</h3><span>Groups overlap</span></div>{exposure.groups.map(group => <div className="exposure-group" key={group.group}><div className="exposure-group-label"><strong>{group.group}</strong><span>{percent(group.weight)} · {group.positions} position{group.positions === 1 ? '' : 's'}</span></div><div className="exposure-track"><i style={{ width: `${Math.min(100, group.weight)}%` }}/></div></div>)}</div>}
     <PositionContext instruments={instruments}/>
