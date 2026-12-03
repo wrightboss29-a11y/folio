@@ -88,6 +88,12 @@ def _rule_threshold(kind, threshold):
 
 def apply_export(store, export, dry_run=True, overwrite_positions=False):
     """Check then (unless dry_run) write an export-shaped dict. Returns the result object of /api/import/apply."""
+    # The checks read local state that the write then depends on: no other writer may slip in between them.
+    with store.lock:
+        return _apply_export(store, export, dry_run, overwrite_positions)
+
+
+def _apply_export(store, export, dry_run, overwrite_positions):
     report = extras.validate_import(store, export)
     # An unconfirmed holding is skipped below, not a reason to refuse the whole import.
     problems = [e for e in report['errors'] if not e['message'].startswith('A holding needs')]
@@ -167,6 +173,7 @@ def apply_export(store, export, dry_run=True, overwrite_positions=False):
             rule_writes.append((rid, kind, typ, target, int(enabled), threshold))
 
     have_urls = {r['url'] for r in store.rows('SELECT url FROM feeds')}
+    have_feed_ids = {r['id'] for r in store.rows('SELECT id FROM feeds')}
     for f in export.get('feeds', []):
         url, symbol, label = f['url'], str(f.get('symbol') or '').upper(), str(f.get('label') or '').strip()[:160]
         if len(url) > 2000 or not label:
@@ -177,15 +184,24 @@ def apply_export(store, export, dry_run=True, overwrite_positions=False):
             skip('feeds', symbol or None, 'feed ticker not on this monitor')
         elif not _public_https(url):
             skip('feeds', symbol, 'feed address is not a public HTTPS address')
+        elif hashlib.sha256((symbol + url).encode()).hexdigest()[:20] in have_feed_ids:
+            skip('feeds', symbol, 'feed id already present')  # INSERT OR IGNORE would drop it silently and it would still be counted
         else:
             have_urls.add(url)
-            feed_writes.append((hashlib.sha256((symbol + url).encode()).hexdigest()[:20], symbol, url, label, int(f.get('enabled', 1) not in (0, False))))
+            feed_id = hashlib.sha256((symbol + url).encode()).hexdigest()[:20]
+            have_feed_ids.add(feed_id)
+            feed_writes.append((feed_id, symbol, url, label, int(f.get('enabled', 1) not in (0, False))))
 
     incoming_settings = export.get('settings') or {}
     setting_writes = {k: v for k, v in incoming_settings.items() if k in DEFAULTS and not extras.SECRET_KEY.search(k)}
     for k in incoming_settings:
         if k not in setting_writes:
             skip('settings', None, f'"{k}" is not an importable setting')
+    current_settings = store.settings()
+    if 'push_enabled' in setting_writes and setting_writes['push_enabled'] != current_settings.get('push_enabled'):
+        warnings.append('The file switches phone/browser notifications ' + ('on' if setting_writes['push_enabled'] else 'off') + '. This device still needs its own notification subscription.')
+    if 'sec_user_agent' in setting_writes and setting_writes['sec_user_agent'] != current_settings.get('sec_user_agent'):
+        warnings.append('The file replaces the SEC contact identity saved on this monitor. SEC requests will use the imported one.')
     merged = None
     try:
         merged = store.checked_settings(setting_writes) if setting_writes else None
@@ -210,7 +226,7 @@ def apply_export(store, export, dry_run=True, overwrite_positions=False):
                 c.execute('INSERT INTO position_archive(symbol,quantity,avg_cost,removed_at) SELECT symbol,quantity,avg_cost,? FROM positions WHERE symbol=?', (now(), symbol))
                 c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)', (symbol, q, cost, now()))
             c.executemany('INSERT INTO rules VALUES(?,?,?,?,?,?)', rule_writes)
-            c.executemany('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,?)', feed_writes)
+            applied['feeds'] = sum(c.execute('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,?)', row).rowcount for row in feed_writes)
             if merged:
                 store.write_settings(c, merged, setting_writes)
             put_presets(store, presets, c)
@@ -254,9 +270,13 @@ def read_database(path, live_path):
                 if w not in cols:
                     notes.append({'section': table, 'symbol': None, 'reason': f'column {w} missing in the old database'})
             have = [w for w in wanted if w in cols]
-            return [dict(r) for r in c.execute(f'SELECT {",".join(have)} FROM {table}')] if have else []
+            # One more than the 5000 an import accepts, so an oversized table is reported instead of silently cut.
+            return [dict(r) for r in c.execute(f'SELECT {",".join(have)} FROM {table} LIMIT 5001')] if have else []
         instruments = []
         for r in select('instruments', ['symbol', 'name', 'groups_json', 'status', 'verified', 'cik']):
+            if not isinstance(r.get('symbol'), str) or not r['symbol'].strip():
+                notes.append({'section': 'instruments', 'symbol': None, 'reason': 'row without a ticker skipped'})
+                continue
             try:
                 groups = json.loads(r.get('groups_json') or '[]')
             except ValueError:
@@ -271,7 +291,7 @@ def read_database(path, live_path):
                 pass
         presets = {r['key']: r['value'] for r in select('ui_presets', ['key', 'value'])} if 'ui_presets' in tables else {}
         export = {'format': 'folio-export', 'version': 1, 'instruments': instruments,
-                  'positions': [r for r in select('positions', ['symbol', 'quantity', 'avg_cost']) if 'quantity' in r and 'avg_cost' in r],
+                  'positions': [r for r in select('positions', ['symbol', 'quantity', 'avg_cost']) if 'quantity' in r and 'avg_cost' in r and isinstance(r.get('symbol'), str)],
                   'rules': select('rules', ['id', 'kind', 'target_type', 'target', 'enabled', 'threshold']),
                   'feeds': [f for f in select('feeds', ['symbol', 'url', 'label', 'enabled']) if str(f.get('url', '')).startswith(('http://', 'https://'))],
                   'settings': settings,

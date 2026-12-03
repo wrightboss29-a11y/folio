@@ -110,6 +110,7 @@ class Store:
             c.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',('alpaca_price_feed',json.dumps(DEFAULTS['alpaca_price_feed'])))
             c.execute('CREATE TABLE IF NOT EXISTS ui_presets(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS story_flags(story_id TEXT PRIMARY KEY,read_at TEXT,saved_at TEXT,updated_at TEXT NOT NULL)')
+            from . import insights;insights.ensure_tables(c)
             intraday_columns={row['name'] for row in c.execute('PRAGMA table_info(intraday_bars)')}
             if 'feed' not in intraday_columns:
                 c.execute("ALTER TABLE intraday_bars ADD COLUMN feed TEXT NOT NULL DEFAULT 'iex'")
@@ -169,7 +170,14 @@ class Store:
         profiles={r['symbol']:json.loads(r['body']) for r in self.rows('SELECT * FROM instrument_profiles')}
         for x in out:x['groups']=json.loads(x.pop('groups_json'));x['verified']=bool(x['verified']);x['tracking']=profiles.get(x['symbol'])
         return out
-    def instrument(self,symbol):return next((x for x in self.instruments() if x['symbol']==symbol),None)
+    def instrument(self,symbol):
+        # One indexed row instead of loading and decoding every instrument and profile per lookup.
+        if not isinstance(symbol,str):return None
+        rows=self.rows('SELECT * FROM instruments WHERE symbol=?',(symbol,))
+        if not rows:return None
+        x=rows[0];profile=self.rows('SELECT body FROM instrument_profiles WHERE symbol=?',(symbol,))
+        x['groups']=json.loads(x.pop('groups_json'));x['verified']=bool(x['verified']);x['tracking']=json.loads(profile[0]['body']) if profile else None
+        return x
     def save_instrument(self,payload):
         import re
         symbol=str(payload.get('symbol','')).strip().upper()
@@ -207,6 +215,9 @@ class Store:
         """Newest removed holding per ticker that has not been restored or replaced by a current holding."""
         return self.rows('SELECT symbol,quantity,avg_cost,removed_at FROM position_archive WHERE id IN (SELECT MAX(id) FROM position_archive GROUP BY symbol) AND symbol NOT IN (SELECT symbol FROM positions) ORDER BY removed_at DESC')
     def restore_position(self,symbol):
+        # Hold the store lock across the check, the write and the archive cleanup so two restores cannot both pass the check.
+        with self.lock:return self._restore_position(symbol)
+    def _restore_position(self,symbol):
         symbol=str(symbol or '').upper()
         if self.rows('SELECT 1 FROM positions WHERE symbol=?',(symbol,)):raise ValueError('This ticker already has a current holding')
         row=next((r for r in self.removed_positions() if r['symbol']==symbol),None)
@@ -506,7 +517,24 @@ class Store:
         with self.db() as c:c.execute('INSERT OR REPLACE INTO rules VALUES(?,?,?,?,?,?)',(id,kind,typ,target,int(r.get('enabled',True)),threshold))
         return id
     def create_alert(self,id,event_id,symbol,kind,title,body,url):
-        with self.db() as c:c.execute('INSERT OR IGNORE INTO alerts VALUES(?,?,?,?,?,?,?,?,?,?)',(id,event_id,symbol,kind,title,body,url,now(),None,None))
+        with self.db() as c:
+            # Optional per-kind cooldown (alert_cooldowns): skip a repeat for the same ticker and kind inside the window.
+            cooldown=c.execute('SELECT hours FROM alert_cooldowns WHERE kind=?',(kind,)).fetchone()
+            if cooldown and symbol and c.execute('SELECT 1 FROM alerts WHERE symbol=? AND kind=? AND created_at>? LIMIT 1',(symbol,kind,(dt.datetime.now(UTC)-dt.timedelta(hours=cooldown['hours'])).isoformat())).fetchone():return
+            c.execute('INSERT OR IGNORE INTO alerts VALUES(?,?,?,?,?,?,?,?,?,?)',(id,event_id,symbol,kind,title,body,url,now(),None,None))
+    @staticmethod
+    def _since(value):
+        """A `since` cursor as the UTC ISO text rows are stored in, so text comparison matches time order."""
+        try:return parse_time(str(value)).astimezone(UTC).isoformat()
+        except ValueError:raise ValueError('since must be a date and time with a timezone, for example 2026-01-31T15:00:00Z (encode + as %2B)') from None
+    @staticmethod
+    def _older_price(current,stamp):
+        """The earlier of two price times (ISO timestamp or YYYY-MM-DD date), returned as originally written."""
+        def key(value):
+            moment=dt.datetime.fromisoformat(str(value).replace('Z','+00:00'))
+            return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+        try:return stamp if current is None or key(stamp)<key(current) else current
+        except ValueError:return current
     @staticmethod
     def _event_version_body(event):
         return {key:event.get(key) for key in ('id','symbol','kind','title','url','published_at','occurs_at','source','summary')}
@@ -690,7 +718,7 @@ class Store:
                     f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
     def snapshot(self,moment=None):
         instruments=self.instruments();bars_by_symbol=self.bars_for_symbols(i['symbol'] for i in instruments)
-        positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;stale=0;cost=0;unrealized=0;daily=0;day_count=0
+        positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;stale=0;cost=0;unrealized=0;daily=0;day_count=0;oldest_at=None
         for i in instruments:
             bars=bars_by_symbol.get(i['symbol'],[]);latest=bars[-1] if bars else None;prev=bars[-2]['close'] if len(bars)>1 else None
             i['daily_quote']=latest
@@ -718,7 +746,7 @@ class Store:
             if i['position']:
                 p=i['position'];m=position(p['quantity'],p['avg_cost'],quote['close'] if quote else latest['close'] if latest else None,quote['previous_close'] if quote and quote['previous_close'] else (latest['close'] if quote and latest and quote_day>latest['date'] else prev));i['metrics']=m
                 if m['value'] is not None:
-                    total+=m['value'];priced+=1;stale+=1 if quote and quote.get('fresh') is False else 0;cost+=p['quantity']*p['avg_cost'];unrealized+=m['unrealized']
+                    total+=m['value'];priced+=1;oldest_at=self._older_price(oldest_at,quote['timestamp'] if quote else latest['date']);stale+=1 if quote and quote.get('fresh') is False else 0;cost+=p['quantity']*p['avg_cost'];unrealized+=m['unrealized']
                     if m['day_change'] is not None:daily+=m['day_change'];day_count+=1
         for i in instruments:
             if i['metrics']:i['metrics']['weight']=i['metrics']['value']/total*100 if total and i['metrics']['value'] is not None else None
@@ -732,7 +760,7 @@ class Store:
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
         return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
-                'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'stale_priced':stale,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
+                'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'stale_priced':stale,'oldest_price_at':oldest_at,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
                 'alerts':alerts,'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id
                     WHERE e.occurs_at IS NOT NULL OR e.id IN
@@ -754,7 +782,7 @@ class Store:
                 'last_source_attempt':max((r['last_attempt'] for r in sources if r['last_attempt']),default=None),
                 'newest_live_quote':self.rows('SELECT MAX(timestamp) AS t FROM live_quotes')[0]['t'],
                 'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now()}
-    def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False,kind=None):
+    def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False,kind=None,since=None):
         """Newest-first alert history beyond the 500 the dashboard snapshot carries; the cursor is (created_at,id) of the last row seen."""
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
         if (before_created_at is None)!=(before_id is None):raise ValueError('Send both parts of the page cursor')
@@ -767,10 +795,11 @@ class Store:
             if not re.fullmatch(r'[a-z][a-z0-9_]{0,40}',kind):raise ValueError('Invalid alert kind')
             where.append('kind=?');args.append(kind)
         if unread:where.append('read_at IS NULL')
+        if since:where.append('created_at>?');args.append(self._since(since)) # incremental polling: only rows newer than the newest one already held
         rows=self.rows('SELECT * FROM alerts'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY created_at DESC,id DESC LIMIT ?',(*args,limit+1))
         more=len(rows)>limit;rows=rows[:limit]
         return {'alerts':rows,'has_more':more,'next':{'before_created_at':rows[-1]['created_at'],'before_id':rows[-1]['id']} if more else None}
-    def events_page(self,limit=50,before_published_at=None,before_id=None,symbol=None,kind=None):
+    def events_page(self,limit=50,before_published_at=None,before_id=None,symbol=None,kind=None,since=None):
         """Newest-first undated headlines/filings beyond the 1000 the dashboard snapshot carries; the cursor is (published_at,id) of the last row seen."""
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
         if (before_published_at is None)!=(before_id is None):raise ValueError('Send both parts of the page cursor')
@@ -782,6 +811,7 @@ class Store:
         if kind:
             if not re.fullmatch(r'[a-z][a-z0-9_]{0,40}',kind):raise ValueError('Invalid event kind')
             where.append('kind=?');args.append(kind)
+        if since:where.append('published_at>?');args.append(self._since(since))
         rows=self.rows('SELECT * FROM events WHERE '+' AND '.join(where)+' ORDER BY published_at DESC,id DESC LIMIT ?',(*args,limit+1))
         more=len(rows)>limit;rows=rows[:limit]
         return {'events':rows,'has_more':more,'next':{'before_published_at':rows[-1]['published_at'],'before_id':rows[-1]['id']} if more else None}

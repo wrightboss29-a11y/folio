@@ -33,6 +33,7 @@ from . import reflexio_bridge
 import gzip
 import logging
 from . import extras
+from . import insights
 from .market_calendar import session_detail
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -133,6 +134,9 @@ class Handler(BaseHTTPRequestHandler):
     def send(self,status,data=None,headers=None):
         if status>=400 and isinstance(data,dict) and 'error' in data and 'code' not in data:data={**data,'code':extras.error_code(status)} # additive machine-readable code
         body=json.dumps(data,allow_nan=False).encode() if data is not None else b''
+        if status==200 and data is not None and self.command=='GET' and not (headers and 'ETag' in headers) and extras.etag_path(urllib.parse.urlsplit(self.path).path):
+            etag='"'+hashlib.sha256(body).hexdigest()[:32]+'"';headers={**(headers or {}),'ETag':etag}
+            if extras.etag_matches(self.headers.get('If-None-Match'),etag):status=304;body=b''
         gzipped=status==200 and len(body)>2048 and 'gzip' in self.headers.get('Accept-Encoding','')
         if gzipped:body=gzip.compress(body,compresslevel=5)
         try:
@@ -179,18 +183,18 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError:raise ValueError('Choose a limit from 1 to 2000') from None
                     return self.send(200,{'flags':store.story_flags(limit)})
                 if path=='/api/alerts':
-                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=6)
-                    if set(query)-{'limit','before_created_at','before_id','symbol','unread','kind'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid alert history query')
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=7)
+                    if set(query)-{'limit','before_created_at','before_id','symbol','unread','kind','since'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid alert history query')
                     try:limit=int(query.get('limit',['50'])[0])
                     except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
                     if query.get('unread',['0'])[0] not in ('0','1'):raise ValueError('Invalid unread filter')
-                    return self.send(200,store.alerts_page(limit,query.get('before_created_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('unread',['0'])[0]=='1',query.get('kind',[''])[0] or None))
+                    return self.send(200,store.alerts_page(limit,query.get('before_created_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('unread',['0'])[0]=='1',query.get('kind',[''])[0] or None,query.get('since',[''])[0] or None))
                 if path=='/api/events/history':
-                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=5)
-                    if set(query)-{'limit','before_published_at','before_id','symbol','kind'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid event history query')
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=6)
+                    if set(query)-{'limit','before_published_at','before_id','symbol','kind','since'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid event history query')
                     try:limit=int(query.get('limit',['50'])[0])
                     except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
-                    return self.send(200,store.events_page(limit,query.get('before_published_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('kind',[''])[0] or None))
+                    return self.send(200,store.events_page(limit,query.get('before_published_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('kind',[''])[0] or None,query.get('since',[''])[0] or None))
                 if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network,'pragmas':extras.pragmas(store)})
                 if path=='/api/capabilities':return self.send(200,extras.capabilities(self.app))
                 if path=='/api/market/session':return self.send(200,session_detail(dt.datetime.now(dt.timezone.utc)))
@@ -361,6 +365,7 @@ class Handler(BaseHTTPRequestHandler):
                                           'checked_at':samples[-1]['checked_at'] if samples else None,'samples':samples})
                 if path=='/api/export':
                     snap=store.snapshot();return self.send(200,{k:snap[k] for k in ['instruments','events','rules','alerts','topics']},headers={'Content-Disposition':'attachment; filename="folio-records.json"'})
+                if path in insights.GET_ROUTES:return self.send(200,insights.GET_ROUTES[path](store,urllib.parse.urlsplit(self.path).query))
                 return self.send(404,{'error':'Not found'})
             self.static(path)
         except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
@@ -419,6 +424,7 @@ class Handler(BaseHTTPRequestHandler):
                     collector.alpaca_key=key;collector.alpaca_secret=secret
                     collector.reset_live_prices()
                 result=True
+            elif path in insights.POST_ROUTES:result=insights.POST_ROUTES[path](store,data)
             elif path=='/api/positions':store.save_position(data);result=True
             elif path=='/api/positions/restore':result=store.restore_position(data.get('symbol'))
             elif path=='/api/import/validate':result=extras.validate_import(store,data)
@@ -456,6 +462,7 @@ class Handler(BaseHTTPRequestHandler):
                 id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
                 with store.db() as c:
                     c.execute('INSERT INTO feeds VALUES(?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET label=excluded.label,enabled=excluded.enabled',(id,symbol,url,label,1))
+                    id=c.execute('SELECT id FROM feeds WHERE url=?',(url,)).fetchone()['id'] # an existing row keeps its own id when the address was already saved
                     c.execute('UPDATE feed_polling SET failures=0,next_attempt_at=NULL WHERE source_id=?',('feed:'+id,))
                 result=id
             elif path=='/api/feeds/discover':
@@ -507,7 +514,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
             if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
             path=urllib.parse.urlsplit(self.path).path
-            routes={'/api/rules/':('rules','id'),'/api/feeds/':('feeds','id'),'/api/events/':('events','id')}
+            routes={'/api/rules/':('rules','id'),'/api/feeds/':('feeds','id'),'/api/events/':('events','id'),'/api/saved-searches/':('saved_searches','id')}
             for prefix,(table,key) in routes.items():
                 if path.startswith(prefix):
                     id=urllib.parse.unquote(path.removeprefix(prefix))
