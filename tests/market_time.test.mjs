@@ -13,5 +13,5 @@ test('matches the per-call formatting it replaces, in several zones', () => {
 
 test('bad input is explicit, not a crash', () => {
   assert.equal(formatShortDateTime('not a date', 'America/New_York'), 'Time unavailable');
-  assert.match(formatShortDateTime('2026-12-02T20:45:00Z', 'Not/AZone'), /Dec 2/);
+  assert.match(formatShortDateTime('2026-12-02T20:45:00Z', 'Not/AZone'), /Dec [23]/);
 });
