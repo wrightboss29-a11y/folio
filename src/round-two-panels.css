@@ -1,0 +1,26 @@
+.r2-card{min-width:0;margin-bottom:14px}
+.r2-card>header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.r2-seg{display:inline-flex;border:1px solid #dfe5da;border-radius:6px;overflow:hidden}
+.r2-seg button{border:0;background:#fff;color:#40563a;font-size:12px;padding:6px 12px;min-height:32px;cursor:pointer}
+.r2-seg button[aria-checked="true"]{background:#40563a;color:#fff}
+.r2-seg button:focus-visible,.r2-check .text-button:focus-visible{outline:2px solid #40563a;outline-offset:-2px}
+.r2-movers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.r2-mover-col{min-width:0}
+.r2-mover-col h3{font-size:12px;color:#40563a;margin:0 0 4px}
+.r2-mover-col ul{list-style:none;margin:0;padding:0}
+.r2-mover-col li{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;font-size:12px;padding:5px 0;border-bottom:1px solid #edf0e9;min-width:0}
+.r2-mover-name{color:#5c675a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.r2-mover-last{grid-column:2/4;color:#5c675a;font-size:11px;text-align:right}
+.r2-days{list-style:none;margin:12px 0 0;padding:0}
+.r2-days li{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid #edf0e9;min-width:0}
+.r2-day{display:flex;gap:6px;min-width:96px;font-size:12px;color:#40563a}
+.r2-day span{color:#5c675a}
+.r2-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.r2-chip{font-size:11px;color:#53664f;background:#f1f4ee;border-radius:10px;padding:3px 9px;overflow-wrap:anywhere}
+.r2-chip i{font-style:normal;color:#5c675a;margin-left:5px}
+.r2-none{font-size:11px;color:#5c675a}
+.r2-status{font-size:12px;color:#40563a}
+.r2-fallback{display:block;width:100%;box-sizing:border-box;margin-top:10px;font:11px/1.4 monospace}
+.r2-check{display:inline-flex;gap:8px;align-items:baseline;flex-wrap:wrap;min-width:0}
+.r2-check small{font-size:11px;color:#5c675a;overflow-wrap:anywhere}
+@media (max-width:480px){.r2-movers{grid-template-columns:1fr}.r2-day{min-width:84px}}

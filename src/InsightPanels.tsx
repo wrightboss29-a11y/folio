@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { requestBlob } from './api';
 import { useFolioJson } from './useFolioJson';
 import { allocationView, alertStripView, backupRows, breadthLabel, rangeView, type AlertStatsData, type AllocationData, type BackupData, type BreadthData, type RangeData } from './insightsLogic';
+import { BackupCheck } from './RoundTwoPanels';
 import './insight-panels.css';
 
 export function PortfolioAllocation() {
@@ -71,7 +72,7 @@ export function LocalBackups() {
       {loading ? <p className="insight-empty" role="status">Loading backups…</p>
         : !rows ? <p className="insight-empty">Backups are unavailable right now.</p>
           : !rows.length ? <p className="insight-empty">No backups yet.</p>
-            : <ul className="backup-list">{rows.map(r => <li key={r.name}><strong>{r.name}</strong><span>{r.size} · {r.date}</span></li>)}</ul>}
+            : <ul className="backup-list">{rows.map(r => <li key={r.name}><strong>{r.name}</strong><span>{r.size} · {r.date}</span><BackupCheck name={r.name} /></li>)}</ul>}
       <p className="form-note">A snapshot is taken once a day when the service starts, and the newest 7 are kept next to your data.</p>
     </div>
   </section>;
