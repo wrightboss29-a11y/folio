@@ -2,8 +2,10 @@ import type { KeyboardEvent } from 'react';
 import { Download, Keyboard, SearchX } from 'lucide-react';
 import { Timestamp } from './Timestamp';
 import { activeFilters, sourceBreakdown, stepFocus, storiesToCsv, type FilterKey, type ListStory, type ReadFilter } from './storyList';
+import { dayCountBars, publisherDayCounts } from './storyListInsights';
 import type { StoryFlagsState } from './useStoryFlags';
 import './news-list-tools.css';
+import './news-source-days.css';
 
 type Story = ListStory;
 const shortTime = (value: string | number) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -40,9 +42,9 @@ export function StoryListTools({ flags, filter, onFilter, visible, matching, sav
     {lastSeen !== null && newCount > 0 && <small className="story-tools-note" role="status">{newCount} {newCount === 1 ? 'story was' : 'stories were'} published after you last had News open (<Timestamp value={new Date(lastSeen).toISOString()}>{shortTime(lastSeen)}</Timestamp>). That time is kept in this browser only.</small>}
     <small className="story-tools-hint"><Keyboard size={12} />Click the list, then <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>o</kbd> opens{flags.available ? ' and marks read' : ''}, <kbd>s</kbd> saves{flags.available ? <>, <kbd>m</kbd> toggles read</> : ''}.</small>
     {sources.length > 0 && <details className="story-sources"><summary>Publishers in the {visible.length} listed {visible.length === 1 ? 'story' : 'stories'}</summary>
-      <p>Counts only the stories listed now ({visible.length} of {matching} matching), after your filters. A story saved from several feeds counts once for each publisher. Newest is the publisher’s own date.</p>
-      <table><thead><tr><th scope="col">Publisher</th><th scope="col">Stories</th><th scope="col">Newest</th></tr></thead><tbody>
-        {sources.map(row => <tr key={row.source}><th scope="row">{row.source}</th><td>{row.count}</td><td>{row.newest ? <Timestamp value={row.newest}>{shortTime(row.newest)}</Timestamp> : 'Date unavailable'}</td></tr>)}
+      <p>Counts only the stories listed now ({visible.length} of {matching} matching), after your filters. A story saved from several feeds counts once for each publisher. Newest is the publisher’s own date. “Last 7 days” counts only the stories loaded in this list, oldest day first and today last, so it is not the publisher’s full output.</p>
+      <table><thead><tr><th scope="col">Publisher</th><th scope="col">Stories</th><th scope="col">Last 7 days</th><th scope="col">Newest</th></tr></thead><tbody>
+        {sources.map(row => { const days = publisherDayCounts(visible, row.source); return <tr key={row.source}><th scope="row">{row.source}</th><td>{row.count}</td><td><span className="story-day-bars" role="img" aria-label={`Stories per day over the last 7 days, oldest first: ${days.join(', ')}`}>{dayCountBars(days)}</span></td><td>{row.newest ? <Timestamp value={row.newest}>{shortTime(row.newest)}</Timestamp> : 'Date unavailable'}</td></tr>; })}
       </tbody></table></details>}
   </div>;
 }
