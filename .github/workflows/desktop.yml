@@ -67,7 +67,8 @@ jobs:
           mkdir -p installers
           cp src-tauri/target/release/bundle/nsis/*.exe installers/
           # The installer must carry the service, its frontend and the timezone data.
-          7z l -ba installers/*.exe > /tmp/installer-list.txt
+          7z l -ba installers/*.exe | tr '\\' '/' > /tmp/installer-list.txt
+          grep -c . /tmp/installer-list.txt; grep -i "folio-monitor" /tmp/installer-list.txt | head -5
           for f in backend/server.py dist/index.html scripts/open_folio_mac.py; do grep -q "folio-monitor.$f" /tmp/installer-list.txt || { echo "missing $f in installer"; exit 1; }; done
       - uses: actions/upload-artifact@v4
         with:
