@@ -29,8 +29,11 @@ import type { ScreenView } from './marketScreenPrefs';
 import { startVisibleInterval } from './visibleInterval';
 import { DATA_MODE_KEY, DATA_MODE_LABEL, browserSaveData, nextDataMode, readDataMode, reducedDataActive, refreshEvery } from './reducedData';
 import type { DataMode } from './reducedData';
+import { DENSITY_KEY, DENSITY_LABEL, otherDensity, readDensity } from './marketDensity';
+import type { Density } from './marketDensity';
 import './market-screen.css';
 import './market-screen-ui.css';
+import './market-density.css';
 
 const InteractiveProChart = lazy(() => import('./InteractiveProChart'));
 
@@ -291,6 +294,12 @@ export default function MarketScreen() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
   const [dataMode, setDataMode] = useState<DataMode>(readDataMode);
   const reduced = reducedDataActive(dataMode, browserSaveData());
+  const [density, setDensity] = useState<Density>(readDensity);
+  function toggleDensity() {
+    const next = otherDensity(density);
+    setDensity(next);
+    try { localStorage.setItem(DENSITY_KEY, next); } catch { /* The choice still applies for this session. */ }
+  }
   function cycleDataMode() {
     const next = nextDataMode(dataMode);
     setDataMode(next);
@@ -508,7 +517,7 @@ export default function MarketScreen() {
   const alertFilterCount=[alertQuery.trim(),alertSymbol,alertKind,alertStatus!=='active',alertLimit!==25].filter(Boolean).length;
   const eventFilterCount=[eventQuery.trim(),eventSymbol,eventSource,eventKind,eventDays!==30,eventLimit!==20].filter(Boolean).length;
   const wallLabels=pages[wallAt].map(id=>PANEL_LABEL[id]).join(' and ');
-  return <main className={`market-screen${wall?' ms-wall':''}`} data-view={wall?'wall':view}>
+  return <main className={`market-screen${wall?' ms-wall':''}`} data-view={wall?'wall':view} data-density={wall?'comfortable':density}>
     {wall?<header className="market-screen-header ms-wall-header">
       <div><span>FOLIO</span><h1>Market screen</h1></div>
       <div className="ms-wall-controls" role="group" aria-label="Wall display controls">
@@ -529,6 +538,7 @@ export default function MarketScreen() {
           {view==='all'&&<button type="button" aria-pressed={editingLayout} onClick={() => setEditingLayout(!editingLayout)}>{editingLayout ? 'Done arranging' : 'Arrange panels'}</button>}
           {arranging && <button type="button" onClick={() => applyLayoutPreset('default')}>Reset layout</button>}
           <button type="button" onClick={() => { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('folio-theme', next); document.documentElement.dataset.theme = next; setTheme(next); }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
+          <button type="button" aria-pressed={density==='compact'} onClick={toggleDensity} title="Compact fits more rows on screen. Saved on this device.">Spacing: {DENSITY_LABEL[density]}</button>
           <button type="button" onClick={cycleDataMode} title="Reduced mode checks prices, news and charts a third as often. Automatic follows your browser's Save-Data setting when it has one.">Data use: {DATA_MODE_LABEL[dataMode]}{dataMode==='auto'&&reduced?' (reduced)':''}</button>
           {(!notificationsOn || browserNotificationPermission()==='denied' || browserNotificationPermission()==='default') && <button type="button" onClick={() => void enableDesktopNotifications().then(() => { setNotificationsOn(true); setNotificationMessage('Notifications enabled on this device.'); }).catch(reason => setNotificationMessage(reason instanceof Error ? reason.message : 'Notifications unavailable.'))}>Enable notifications</button>}
           {!desktopNotificationsSupported() && <small>System notifications are unavailable in this window.</small>}
