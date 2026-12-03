@@ -1,3 +1,9 @@
+# December 3, 2026 — market session chip, service capabilities, search tab, one alert-label list
+
+The top bar shows the **market session** (open, pre-market, after hours, closed, with ET times) from `/api/market/session`, or "Session hours unavailable" when no exchange calendar is installed. Settings lists **which optional service features are available** (push, article reader, PDF text, market calendar, local AI, auto backup) and why one is missing. Quick search has a real **Everything** tab. Alert-rule labels now come from one map, tested against the backend kinds; "Daily move" reads "(%)" everywhere.
+
+Checked: pytest, node tests, tsc, build, UI audit of 44 screens with no problems. Not checked: the chip with a real exchange calendar; the capabilities panel shows under every Settings tab.
+
 # December 3, 2026 — search everything, Folio notes and tags, removed holdings, event history
 
 More service features get a screen (no backend changes): **Search everything** with saved searches under the quick search; a **Saved in Folio** note and tags on the company page (stored by the service, so backed up and in the notes export, unlike the device-only private note); **Removed holdings** with Restore on Portfolio; and **Saved event history** (headlines and filings, newest first, Load older) on Events.
