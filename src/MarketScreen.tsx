@@ -29,11 +29,13 @@ import type { ScreenView } from './marketScreenPrefs';
 import { startVisibleInterval } from './visibleInterval';
 import { DATA_MODE_KEY, DATA_MODE_LABEL, browserSaveData, nextDataMode, readDataMode, reducedDataActive, refreshEvery } from './reducedData';
 import type { DataMode } from './reducedData';
+import { PINNED_KEY, MAX_PINNED, readPinned, resolvePinned, togglePinned } from './marketPinned';
 import { DENSITY_KEY, DENSITY_LABEL, otherDensity, readDensity } from './marketDensity';
 import type { Density } from './marketDensity';
 import './market-screen.css';
 import './market-screen-ui.css';
 import './market-density.css';
+import './market-pinned.css';
 
 const InteractiveProChart = lazy(() => import('./InteractiveProChart'));
 
@@ -294,6 +296,12 @@ export default function MarketScreen() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
   const [dataMode, setDataMode] = useState<DataMode>(readDataMode);
   const reduced = reducedDataActive(dataMode, browserSaveData());
+  const [pinned, setPinned] = useState<string[]>(readPinned);
+  function togglePin(symbol: string) {
+    const next = togglePinned(pinned, symbol);
+    setPinned(next);
+    try { localStorage.setItem(PINNED_KEY, JSON.stringify(next)); } catch { /* The pins still apply for this session. */ }
+  }
   const [density, setDensity] = useState<Density>(readDensity);
   function toggleDensity() {
     const next = otherDensity(density);
@@ -397,8 +405,9 @@ export default function MarketScreen() {
   const losers=useMemo(()=>filterMarketMovers(moverUniverse.ranked.filter(item=>(item.indicators.daily_pct||0)<0),effectiveMoverFilters,snapshot?.settings.timezone||'America/New_York',Date.now(),selectedFeed),[moverUniverse.ranked,effectiveMoverFilters,snapshot?.settings.timezone,selectedFeed]);
   const chartSymbols=useMemo(()=>{
     if(!snapshot)return '';
-    return [...new Set([...winners,...losers].map(item=>item.symbol).concat((snapshot.market_benchmarks||[]).map(item=>item.symbol)))].sort().join(',');
-  },[winners,losers,snapshot?.market_benchmarks]);
+    const pinnedTracked=resolvePinned(pinned,snapshot.instruments).shown.map(item=>item.symbol);
+    return [...new Set([...winners,...losers].map(item=>item.symbol).concat((snapshot.market_benchmarks||[]).map(item=>item.symbol),pinnedTracked))].sort().join(',');
+  },[winners,losers,snapshot,pinned]);
   // Shared cache: one request per ticker however many panels show it, refreshed each minute.
   const sessionBars=useSessionBars(chartSymbols?chartSymbols.split(','):[],{feed:selectedFeed,refreshToken:refreshRevision});
 
@@ -492,6 +501,8 @@ export default function MarketScreen() {
       {(older||!quote)&&<small>{quote ? `${marketPriceFeedInfo(quote.feed).clockLabel} · ${time(quote.timestamp)} · older snapshot` : `Daily close · ${item.quote?.date}`}</small>}
     </QuotePreviewTarget>;
   };
+  const pinnedItems=resolvePinned(pinned,snapshot.instruments);
+  const pinnable=snapshot.instruments.filter(item=>item.verified&&item.status==='watching'&&!pinned.includes(item.symbol.toUpperCase())).sort((a,b)=>a.symbol.localeCompare(b.symbol));
   const hourlyFeed=selectedFeed;
   // Hourly moves and the main snapshot are fetched separately.
   const hourlyAge=hourly?Date.now()-Date.parse(hourly.checked_at):NaN;
@@ -571,6 +582,16 @@ export default function MarketScreen() {
       </div>
       <button type="button" className="ms-reset" onClick={()=>updateMoverFilters({...DEFAULT_MARKET_MOVER_FILTERS})}>Reset filters</button>
       {moverFilterNotice&&<p role="status">{moverFilterNotice}</p>}
+    </details>}
+    {!wall&&view!=='news'&&<details className="ms-pinned market-screen-prices" open={pinned.length>0||undefined}>
+      <summary>Pinned tickers · {pinned.length} of {MAX_PINNED}</summary>
+      {pinnedItems.shown.length>0&&<div className="market-screen-tiles">{pinnedItems.shown.map(priceButton)}</div>}
+      <div className="ms-pinned-edit">
+        <label>Pin a tracked company<select value="" onChange={event=>{if(event.target.value)togglePin(event.target.value);}} disabled={pinned.length>=MAX_PINNED}><option value="">Choose a ticker…</option>{pinnable.map(item=><option key={item.symbol} value={item.symbol}>{item.symbol} · {item.name}</option>)}</select></label>
+        {pinned.map(symbol=><button type="button" key={symbol} className="ms-pin-chip" onClick={()=>togglePin(symbol)} aria-label={`Unpin ${symbol}`}>{symbol} ×</button>)}
+      </div>
+      {pinnedItems.missing.length>0&&<small>{pinnedItems.missing.join(', ')} {pinnedItems.missing.length===1?'is':'are'} no longer on your tracked list, so nothing is shown for {pinnedItems.missing.length===1?'it':'them'}.</small>}
+      <small>Pins are kept on this device only. Prices are the saved readings shown elsewhere on this screen.</small>
     </details>}
     {arranging && <><p className="market-layout-instructions">Drag or move panels, choose a layout, and show only the panels you use. Your layout is saved on this device.</p>
       <section className="market-layout-manager" aria-label="Market screen layout options">
