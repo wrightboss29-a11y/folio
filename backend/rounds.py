@@ -66,7 +66,7 @@ def alert_stats(store, days):
 
 
 def breadth(store):
-    items = [i for i in store.snapshot()['instruments'] if i['status'] in ('watching', 'holding')]
+    items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
     out = {'up': 0, 'down': 0, 'flat': 0, 'unpriced': 0, 'total': len(items)}
     for i in items:
         pct = (i['indicators'] or {}).get('daily_pct')

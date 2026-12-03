@@ -1,14 +1,11 @@
-"""Round-4 additions: day change by group, notes Markdown export, 52-week range alerts from saved closes."""
+"""Round-4 additions: day change by group and the notes Markdown export."""
 import json
 
 from .rounds import _as_of
 
-RANGE_MIN_BARS = 120
-
-
 def group_performance(store):
     """Average day change per group over priced members; a ticker counts in every group it belongs to."""
-    items = [i for i in store.snapshot()['instruments'] if i['status'] in ('watching', 'holding')]
+    items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
     groups = {}
     for i in items:
         pct = (i['indicators'] or {}).get('daily_pct')

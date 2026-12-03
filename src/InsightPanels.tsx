@@ -1,3 +1,4 @@
+import { downloadBlob } from './chartExport';
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { requestBlob } from './api';
@@ -12,10 +13,7 @@ export function PortfolioAllocation() {
   const view = allocationView(data);
   const exportCsv = async () => {
     try {
-      const url = URL.createObjectURL(await requestBlob('/api/export/holdings.csv'));
-      const a = document.createElement('a');
-      a.href = url; a.download = 'folio-holdings.csv'; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(await requestBlob('/api/export/holdings.csv'), 'folio-holdings.csv');
       setStatus('');
     } catch { setStatus('The holdings export is unavailable right now.'); }
   };

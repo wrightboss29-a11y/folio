@@ -1,3 +1,4 @@
+import { downloadText } from './chartExport';
 import { deviceStorage } from './deviceStorage';
 import { readNotes } from './tickerNotesLogic';
 import { useState } from 'react';
@@ -33,11 +34,9 @@ export function ExportNotes() {
   const run = async () => {
     try {
       // Private notes live only in this browser; they are added here, in the browser, and never sent to the service.
-      const saved = await (await requestBlob('/api/notes/export.md')).text();
-      const url = URL.createObjectURL(new Blob([saved.trimEnd() + '\n\n' + privateNotesMarkdown(readNotes(deviceStorage()))], { type: 'text/markdown' }));
-      const a = document.createElement('a');
-      a.href = url; a.download = 'folio-notes.md'; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      // The device's notes are still exported when the service cannot be reached.
+      const saved = await requestBlob('/api/notes/export.md').then(b => b.text(), () => '# Folio notes\n\nThe service was not reachable; only this device\'s notes are included.\n');
+      downloadText(saved.trimEnd() + '\n\n' + privateNotesMarkdown(readNotes(deviceStorage())), 'folio-notes.md', 'text/markdown;charset=utf-8');
       setStatus('');
     } catch { setStatus('The notes export is unavailable right now.'); }
   };
