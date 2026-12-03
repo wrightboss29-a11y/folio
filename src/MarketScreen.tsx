@@ -30,6 +30,7 @@ import type { ScreenView } from './marketScreenPrefs';
 import { startVisibleInterval } from './visibleInterval';
 import { DATA_MODE_KEY, DATA_MODE_LABEL, browserSaveData, nextDataMode, readDataMode, reducedDataActive, refreshEvery } from './reducedData';
 import type { DataMode } from './reducedData';
+import { MUTED_KEY, applyMute, readMuted, toggleMuted } from './publisherMute';
 import { PINNED_KEY, MAX_PINNED, readPinned, resolvePinned, togglePinned } from './marketPinned';
 import { DENSITY_KEY, DENSITY_LABEL, otherDensity, readDensity } from './marketDensity';
 import type { Density } from './marketDensity';
@@ -297,6 +298,12 @@ export default function MarketScreen() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
   const [dataMode, setDataMode] = useState<DataMode>(readDataMode);
   const reduced = reducedDataActive(dataMode, browserSaveData());
+  const [mutedPublishers, setMutedPublishers] = useState<string[]>(readMuted);
+  function toggleMute(name: string) {
+    const next = toggleMuted(mutedPublishers, name);
+    setMutedPublishers(next);
+    try { localStorage.setItem(MUTED_KEY, JSON.stringify(next)); } catch { /* The mute still applies for this session. */ }
+  }
   const [copyNote, setCopyNote] = useState<{id:string;text:string}|null>(null);
   const [pinned, setPinned] = useState<string[]>(readPinned);
   function togglePin(symbol: string) {
@@ -481,7 +488,9 @@ export default function MarketScreen() {
   };
   const showArticle = (item: typeof news[number]) => <SavedArticleReader id={item.id} origin={item.origin} source={item.source || ''} excerpt={item.text} title={item.title} url={item.url}
     feedTextAvailable={!!item.article_text} jobs={[]} aiReady={snapshot.article_ai_ready ?? snapshot.local_ai_runtime?.status === 'ready'} onRefresh={() => {}}/>;
-  const newsPool = newsScope==='all'?news:scopedNews[newsScope];
+  const allNewsPool = newsScope==='all'?news:scopedNews[newsScope];
+  const {kept:newsPool,hidden:mutedHidden} = applyMute(allNewsPool,mutedPublishers);
+  const mutablePublishers=[...new Set(allNewsPool.map(item=>item.source).filter(name=>name&&!mutedPublishers.some(muted=>muted.toLocaleLowerCase()===name.toLocaleLowerCase())))].sort((a,b)=>a.localeCompare(b));
   const newsSources=[...new Set(newsPool.map(item=>item.source).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const newsSymbols=[...new Set(newsPool.flatMap(item=>item.linkedSymbols.split(',').map(symbol=>symbol.trim()).filter(Boolean)))].sort();
   const newsCutoff=newsDays?Date.now()-newsDays*24*60*60*1000:0;
@@ -530,7 +539,7 @@ export default function MarketScreen() {
   const arranging=editingLayout&&view==='all'&&!wall;
   const activeFilterCount=(Object.keys(DEFAULT_MARKET_MOVER_FILTERS) as (keyof MarketMoverFilters)[]).filter(key=>moverFilters[key]!==DEFAULT_MARKET_MOVER_FILTERS[key]).length;
   const filterNote=(count:number)=>count?` · ${count} on`:'';
-  const newsFilterCount=[newsQuery.trim(),newsScope!=='all',newsSource,newsSymbol,newsDays,newsOrder!=='latest'].filter(Boolean).length;
+  const newsFilterCount=[newsQuery.trim(),newsScope!=='all',newsSource,newsSymbol,newsDays,newsOrder!=='latest',mutedPublishers.length].filter(Boolean).length;
   const alertFilterCount=[alertQuery.trim(),alertSymbol,alertKind,alertStatus!=='active',alertLimit!==25].filter(Boolean).length;
   const eventFilterCount=[eventQuery.trim(),eventSymbol,eventSource,eventKind,eventDays!==30,eventLimit!==20].filter(Boolean).length;
   const wallLabels=pages[wallAt].map(id=>PANEL_LABEL[id]).join(' and ');
@@ -641,8 +650,11 @@ export default function MarketScreen() {
             <label>Publisher<select value={newsSource} onChange={event=>setNewsSource(event.target.value)}><option value="">All publishers</option>{newsSources.map(source=><option key={source}>{source}</option>)}</select></label>
             <label>Published<select value={newsDays} onChange={event=>setNewsDays(Number(event.target.value) as 0|1|3|7)}><option value="0">Any saved date</option><option value="1">Past 24 hours</option><option value="3">Past 3 days</option><option value="7">Past 7 days</option></select></label>
             <label>Order<select value={newsOrder} onChange={event=>setNewsOrder(event.target.value as typeof newsOrder)}><option value="latest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-            <button type="button" onClick={()=>{setNewsQuery('');setNewsScope('all');setNewsSource('');setNewsSymbol('');setNewsDays(0);setNewsOrder('latest');}}>Reset news filters</button></div></details>
-          <small>{Math.min(filteredNews.length,30)} of {filteredNews.length} matching articles · {newsPool.length} saved groups · all linked tickers remain attached to each story</small>
+            <button type="button" onClick={()=>{setNewsQuery('');setNewsScope('all');setNewsSource('');setNewsSymbol('');setNewsDays(0);setNewsOrder('latest');}}>Reset news filters</button></div>
+            <div className="ms-muted-publishers"><label>Hide a publisher<select value="" onChange={event=>{if(event.target.value)toggleMute(event.target.value);}}><option value="">Choose a publisher…</option>{mutablePublishers.map(name=><option key={name}>{name}</option>)}</select></label>
+              {mutedPublishers.map(name=><button type="button" key={name} className="ms-pin-chip" onClick={()=>toggleMute(name)} aria-label={`Show ${name} again`}>{name} ×</button>)}
+              <small>Muted publishers are hidden from this list only, on this device only. Their stories stay saved and still appear on the News screen.</small></div></details>
+          <small>{Math.min(filteredNews.length,30)} of {filteredNews.length} matching articles · {newsPool.length} saved groups{mutedHidden?` · ${mutedHidden} hidden from publishers you muted`:''} · all linked tickers remain attached to each story</small>
           {filteredNews.slice(0,wall?8:30).map(item => <article key={item.origin+':'+item.id}><small>{item.linkedSymbols || 'Market'} · {item.source} · {time(item.published_at)}</small><h3>{item.title}</h3>{!wall&&showArticle(item)}</article>)}
           {!filteredNews.length && <p>No saved news matches these filters.</p>}
         </section> : id==='alerts' ? <section className="market-screen-alerts market-screen-box"><header><h2>Alerts <span>{filteredAlerts.length} / {alertRows.length}</span></h2><a href="/?view=alerts">Alert inbox</a></header>
