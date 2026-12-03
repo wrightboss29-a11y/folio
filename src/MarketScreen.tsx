@@ -16,7 +16,8 @@ import { marketPriceFeedInfo } from './marketPriceFeed';
 import { isFreshQuote, quoteSessionKey } from './marketBreadth';
 import { groupSavedArticles } from './marketStoryUtils';
 import { marketBenchmarkComparisons } from './marketBenchmarkContext';
-import { marketScreenCsv } from './marketScreenExport';
+import { marketScreenCsv, moversCsv } from './marketScreenExport';
+import { copyText } from './clipboard';
 import { DEFAULT_MARKET_MOVER_FILTERS, filterMarketMovers, readMarketMoverFilters, saveMarketMoverFilters } from './marketMoverFilters';
 import type { MarketMoverFilters } from './marketMoverFilters';
 import MarketHeatmap from './LazyMarketHeatmap';
@@ -296,6 +297,7 @@ export default function MarketScreen() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
   const [dataMode, setDataMode] = useState<DataMode>(readDataMode);
   const reduced = reducedDataActive(dataMode, browserSaveData());
+  const [copyNote, setCopyNote] = useState<{id:string;text:string}|null>(null);
   const [pinned, setPinned] = useState<string[]>(readPinned);
   function togglePin(symbol: string) {
     const next = togglePinned(pinned, symbol);
@@ -511,6 +513,10 @@ export default function MarketScreen() {
   const counts=(hours:string)=>hourlyRows.filter(row=>row.moves[hours]).length;
   const hourlyList = (hours:string) => hourlyRows.flatMap(row => row.moves[hours] ? [{...row, move:row.moves[hours]}] : [])
     .sort((a,b) => Math.abs(b.move.percent)-Math.abs(a.move.percent)).slice(0,8);
+  async function copyMovers(id:'winners'|'losers',list:Instrument[]) {
+    const ok=await copyText(moversCsv(list,PANEL_LABEL[id],latestSession,snapshot!.server_time||new Date().toISOString()));
+    setCopyNote({id,text:ok?`${list.length} rows copied as CSV.`:'The browser blocked copying. Use Export CSV under More instead.'});
+  }
   const exportCsv = () => {
     const url=URL.createObjectURL(new Blob([marketScreenCsv(snapshot,hourlyRows)],{type:'text/csv;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download=`folio-market-${(snapshot.server_time||new Date().toISOString()).slice(0,10)}.csv`;link.click();
@@ -617,7 +623,8 @@ export default function MarketScreen() {
         </div>}
         {id==='active' ? <MostActivePanel instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} limit={moverFilters.limit} onOpen={setSelectedSymbol} refreshToken={refreshRevision}/>
         : id==='breakdown' ? <MarketBreakdown quietSource instruments={snapshot.instruments} sectorBenchmarks={snapshot.sector_benchmarks} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
-        : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small></header>
+        : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small>{!wall&&<button type="button" className="text-button" disabled={!(id==='winners'?winners:losers).length} onClick={()=>void copyMovers(id,id==='winners'?winners:losers)} title="Copy this list as CSV text for a spreadsheet">Copy CSV</button>}</header>
+          {copyNote?.id===id&&<small role="status">{copyNote.text}</small>}
           <div className="market-screen-tiles">{(id==='winners'?winners:losers).map(priceButton)}</div>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
         </section> : id==='heatmap' ? <section className="market-screen-map"><MarketHeatmap instruments={snapshot.instruments} onCompany={setSelectedSymbol} defaultOpen/></section>
         : id==='hourly' ? <section className="market-screen-prices"><header><h2>Hourly moves</h2></header><small>{marketPriceFeedInfo(hourlyFeed).clockLabel} · same-day minute bars{currentHourly?` · checked ${time(currentHourly.checked_at)}`:hourly?` · last check ${time(hourly.checked_at)}; stale or mismatched readings hidden`: ' · waiting for first check'}</small>
