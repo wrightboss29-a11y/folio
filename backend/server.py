@@ -36,6 +36,7 @@ from . import extras
 from . import insights
 from .market_calendar import session_detail
 from . import rounds
+from . import rounds2
 
 ROOT=Path(__file__).resolve().parents[1]
 def problem(e):
@@ -368,6 +369,15 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/portfolio/allocation':return self.send(200,rounds.allocation(store))
                 if path=='/api/market/breadth':return self.send(200,rounds.breadth(store))
                 if path=='/api/backups':return self.send(200,rounds.list_backups(self.app.directory))
+                if path=='/api/watchlist/movers':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'window'} or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid movers window')
+                    return self.send(200,rounds2.movers(store,query.get('window',['1d'])[0]),headers={'Cache-Control':'no-store'})
+                if path=='/api/calendar/week':return self.send(200,rounds2.calendar_week(store),headers={'Cache-Control':'no-store'})
+                if path=='/api/diagnostics':return self.send(200,rounds2.diagnostics(self.app),headers={'Cache-Control':'no-store'})
+                if path.startswith('/api/backups/') and path.endswith('/check'):
+                    result=rounds2.check_backup(self.app.directory,urllib.parse.unquote(path.removeprefix('/api/backups/').removesuffix('/check')))
+                    return self.send(200,result,headers={'Cache-Control':'no-store'}) if result else self.send(404,{'error':'Unknown backup'})
                 if path=='/api/alerts/stats':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)-{'days'} or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid alert statistics window')
