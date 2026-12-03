@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Circle, X } from 'lucide-react';
 import type { Snapshot } from './types';
+import { deviceStorage } from './deviceStorage';
 import { CHECKLIST_DISMISSED_KEY, checklistComplete, checklistSteps, readChecklistDismissed, readNotificationTested, type ChecklistStep } from './firstRunChecklistLogic';
 import './first-run-checklist.css';
 
@@ -9,16 +10,16 @@ export default function FirstRunChecklist({ data, onKeys, onCompany, onHolding, 
   data: Pick<Snapshot, 'connections' | 'instruments' | 'portfolio'>;
   onKeys: () => void; onCompany: () => void; onHolding: () => void; onNotifications: () => void;
 }) {
-  const [dismissed, setDismissed] = useState(() => readChecklistDismissed(globalThis.localStorage));
+  const [dismissed, setDismissed] = useState(() => readChecklistDismissed(deviceStorage()));
   const steps = checklistSteps({
     priceKeySaved: !!(data.connections?.alpaca_key_configured || data.connections?.market_key_configured),
     confirmedCompanies: data.instruments.filter(item => item.verified && item.status === 'watching').length,
     holdings: data.portfolio.positions,
-    notificationTested: readNotificationTested(globalThis.localStorage),
+    notificationTested: readNotificationTested(deviceStorage()),
   });
   if (dismissed || checklistComplete(steps)) return null;
   const actions: Record<ChecklistStep['id'], () => void> = { keys: onKeys, company: onCompany, holding: onHolding, notifications: onNotifications };
-  const dismiss = () => { setDismissed(true); try { globalThis.localStorage.setItem(CHECKLIST_DISMISSED_KEY, '1'); } catch { /* it returns next visit */ } };
+  const dismiss = () => { setDismissed(true); try { deviceStorage()?.setItem(CHECKLIST_DISMISSED_KEY, '1'); } catch { /* it returns next visit */ } };
   return <section className="panel first-run-checklist" aria-label="Setup checklist">
     <div className="first-run-heading"><div><h2>Finish setting up <span>{steps.filter(step => step.done).length} of {steps.length}</span></h2><p>Each step ticks itself when Folio sees it done.</p></div>
       <button type="button" className="icon-button" aria-label="Hide the setup checklist" onClick={dismiss}><X size={15}/></button></div>

@@ -5,6 +5,7 @@ import type { Instrument } from './types';
 import { calculatePortfolioExposure, type ExposurePosition } from './portfolioExposureData';
 import { concentrationWarnings, MAX_LIMIT, MIN_LIMIT, parseLimit, readLimit, writeLimit, type WeightRow } from './concentrationLogic';
 import './concentration-limit.css';
+import { deviceStorage } from './deviceStorage';
 import { CopyTableButton, SortableTh } from './TableTools';
 import { sortRows, type SortState } from './tableSort';
 import './portfolio-exposure.css';
@@ -63,18 +64,18 @@ function PositionContext({ instruments }: { instruments: Instrument[] }) {
 
 // The limit is the user's own number, kept on this device. Folio compares saved weights with it and gives no advice.
 function ConcentrationLimit({ positions, groups }: { positions: WeightRow[]; groups: WeightRow[] }) {
-  const [text, setText] = useState(() => { const saved = readLimit(globalThis.localStorage); return saved == null ? '' : String(saved); });
+  const [text, setText] = useState(() => { const saved = readLimit(deviceStorage()); return saved == null ? '' : String(saved); });
   const limit = parseLimit(text);
   const warnings = concentrationWarnings(limit, positions, groups);
   const invalid = text.trim() !== '' && limit == null;
   const lines = [...warnings.positions, ...warnings.groups];
   return <div className="exposure-limit">
     <label>Your concentration limit (%)
-      <input type="number" inputMode="decimal" min={MIN_LIMIT} max={MAX_LIMIT} step="any" placeholder="Off" value={text} aria-invalid={invalid || undefined} onChange={event => { setText(event.target.value); writeLimit(globalThis.localStorage, parseLimit(event.target.value)); }}/>
+      <input type="number" inputMode="decimal" min={MIN_LIMIT} max={MAX_LIMIT} step="any" placeholder="Off" value={text} aria-invalid={invalid || undefined} onChange={event => { setText(event.target.value); writeLimit(deviceStorage(), parseLimit(event.target.value)); }}/>
     </label>
     <div role="status">{invalid ? <small>Enter a number from {MIN_LIMIT} to {MAX_LIMIT}, or leave it empty to turn this off.</small>
       : limit == null ? <small>Optional. Set a percentage and Folio will point out any position or group above it. Saved on this device only.</small>
-        : lines.length ? <ul>{lines.map(line => <li key={line}>{line}</li>)}</ul> : <small>No priced position or group is above {limit}%.</small>}</div>
+        : lines.length ? <ul>{lines.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ul> : <small>No priced position or group is above {limit}%.</small>}</div>
   </div>;
 }
 

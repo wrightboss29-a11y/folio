@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import type { Alert, EventItem } from './types';
+import { deviceStorage } from './deviceStorage';
 import { gapLabel, readLastVisit, summarizeSinceVisit, writeLastVisit } from './sinceLastVisitLogic';
 import './since-last-visit.css';
 
 // Read once when the app loads, so the summary stays the same while the user moves between pages.
-const previousVisit = readLastVisit(globalThis.localStorage);
+const previousVisit = readLastVisit(deviceStorage());
 let hiddenThisSession = false;
 
 /** Keeps the "last seen" time fresh while the app is open. Call once from the app shell. */
 export function useLastVisitClock() {
   useEffect(() => {
-    const stamp = () => writeLastVisit(globalThis.localStorage);
+    const stamp = () => writeLastVisit(deviceStorage());
     stamp();
     const timer = window.setInterval(stamp, 5 * 60 * 1000);
     window.addEventListener('pagehide', stamp);
