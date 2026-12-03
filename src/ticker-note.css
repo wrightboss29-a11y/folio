@@ -1,0 +1,6 @@
+.ticker-note{margin:12px 0;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#fff}
+.ticker-note>summary{display:flex;gap:10px;align-items:baseline;cursor:pointer;font-size:12px;font-weight:600;color:#40563a}
+.ticker-note>summary small{font-weight:400;color:#5d655e}
+.ticker-note textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0 4px;padding:8px;font:inherit;font-size:13px;line-height:1.5;border:1px solid var(--line);border-radius:6px;resize:vertical;background:#fff;color:#2c3a2b}
+.ticker-note-hint{display:block;font-size:11px;color:#5d655e}
+.copy-summary-status{align-self:center;font-size:11px;color:#5d655e}
