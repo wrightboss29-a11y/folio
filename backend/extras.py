@@ -63,8 +63,9 @@ def capabilities(app):
             'market_calendar': feature(_module('exchange_calendars'), 'exchange_calendars is not installed; holiday-aware session state is unavailable.'),
             'local_ai': feature(ai_ready, ai_reason),
         },
-        'auto_backup': {'enabled': keep > 0, 'keep': keep,
-                        'reason': None if keep else 'Off. Set FOLIO_AUTO_BACKUP_KEEP=7 (1-60) to keep that many daily backups.'},
+        # rounds.daily_backup always keeps 7 start-up snapshots; FOLIO_AUTO_BACKUP_KEEP adds an hourly-checked daily copy.
+        'auto_backup': {'enabled': True, 'keep': keep or 7,
+                        'reason': None if keep else 'A backup is taken each time the service starts (last 7 kept). Set FOLIO_AUTO_BACKUP_KEEP=7 (1-60) to also back up once a day while it keeps running.'},
     }
 
 
@@ -73,7 +74,7 @@ def startup_lines(caps):
     lines = [f"  {'ok ' if f['available'] else 'off'} {name}: " + ('available' if f['available'] else f['reason'])
              for name, f in caps['features'].items()]
     lines.append('  ' + ('ok ' if caps['auto_backup']['enabled'] else 'off') + ' auto_backup: ' +
-                 (f"keeping {caps['auto_backup']['keep']} daily backups" if caps['auto_backup']['enabled'] else caps['auto_backup']['reason']))
+                 (caps['auto_backup']['reason'] or f"keeping {caps['auto_backup']['keep']} daily backups"))
     return lines
 
 

@@ -1,3 +1,9 @@
+# December 3, 2026 — honest day moves, safer restore, backups shown correctly, screen-reader fixes
+
+A data review of rounds 1–8 found and fixed: Movers 1D, breadth and Groups today no longer count a ticker whose last price is older than the newest session as moving today, and portfolio allocation's "as of" is now its oldest price; year-to-date needs a late-December close from last year; restoring a removed holding keeps older archived rows; Settings now says backups are taken at each start (it said Off), and the Local backups panel lists and checks the dated daily copies too; history dates show your local day. Status messages such as Saved, Copied and Backup check passed are now announced by screen readers.
+
+Checked: 579 Python tests, node tests, tsc, build, UI audit of 44 screens with no problems. Not checked: a real screen reader; stale-move handling against a live feed.
+
 # December 3, 2026 — faster first load, return and backup fixes
 
 Panels that are not on the Overview now load when their view opens: the main script is 528 KB instead of 586 KB (160 KB gzip instead of 177 KB). Service features moved to Settings > Data & privacy. Fixes: a crashed backup no longer blocks the next day's backup; year-to-date returns only use a close from last year; 1-week to 1-year returns and movers show no value when saved history has a long gap, instead of measuring across it.

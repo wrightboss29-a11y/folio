@@ -251,7 +251,8 @@ class HttpExtras(unittest.TestCase):
         for name in ('push', 'article_extraction', 'pdf_text', 'market_calendar', 'local_ai'):
             feature = caps['features'][name]
             self.assertEqual(feature['available'], feature['reason'] is None, name)
-        self.assertFalse(caps['auto_backup']['enabled'])
+        self.assertTrue(caps['auto_backup']['enabled'])  # start-up snapshots always run
+        self.assertIn('each time the service starts', caps['auto_backup']['reason'])
         self.assertEqual(len(extras.startup_lines(caps)), len(caps['features']) + 1)
 
     def test_holding_removal_undo_and_import_check_over_http(self):

@@ -223,7 +223,7 @@ class Store:
         row=next((r for r in self.removed_positions() if r['symbol']==symbol),None)
         if not row:raise ValueError('There is no removed holding to restore for this ticker')
         self.save_position({'symbol':symbol,'quantity':row['quantity'],'avg_cost':row['avg_cost']}) # same checks as a new holding
-        with self.db() as c:c.execute('DELETE FROM position_archive WHERE symbol=?',(symbol,))
+        with self.db() as c:c.execute('DELETE FROM position_archive WHERE id=(SELECT MAX(id) FROM position_archive WHERE symbol=?)',(symbol,)) # only the restored row; older archive rows stay
         return {'symbol':symbol,'quantity':row['quantity'],'avg_cost':row['avg_cost']}
     def bars(self,symbol,limit=None):
         if limit is None:return self.rows('SELECT * FROM bars WHERE symbol=? ORDER BY date',(symbol,))

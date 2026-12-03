@@ -2,7 +2,6 @@
 import datetime as dt
 import os
 import platform
-import re
 import sqlite3
 import sys
 import urllib.parse
@@ -10,7 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .event_dates import date_only_event_day, is_date_only_event
-from .rounds import _as_of, list_backups
+from .rounds import LISTED_RE, _as_of, _latest_day, day_pct, list_backups
 from .rounds3 import base_close
 from .store import parse_time
 
@@ -22,10 +21,11 @@ def movers(store, window='1d'):
     if window not in ('1d', *BARS_BACK):raise ValueError('Choose a window of 1d, 5d or 1m')
     items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
     rows, unpriced, as_of = [], 0, ''
+    day = _latest_day(items)
     for i in items:
         pct = last = None
         if window == '1d':
-            pct = (i['indicators'] or {}).get('daily_pct')
+            pct = day_pct(i, day)
             last = i['quote']['close'] if i.get('quote') else None
         else:
             closes = [b for b in store.bars(i['symbol']) if b['close'] is not None]
@@ -74,8 +74,8 @@ def diagnostics(app):
 
 
 def check_backup(directory, name):
-    """None for a name that is not exactly folio-YYYYMMDD.sqlite3 or has no file; never writes to the snapshot."""
-    if not re.fullmatch(r'folio-[0-9]{8}\.sqlite3', name):return None
+    """None for a name that is not a listed backup name or has no file; never writes to the snapshot."""
+    if not LISTED_RE.fullmatch(name):return None
     path = os.path.join(directory, 'backups', name)
     if not os.path.isfile(path):return None
     out = {'name': name, 'ok': False, 'message': '', 'instruments': None}

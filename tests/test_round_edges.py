@@ -37,6 +37,39 @@ class RoundEdges(unittest.TestCase):
         week = [{'date': d, 'close': 10.0} for d in ('2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-27', '2026-11-30')]
         self.assertEqual(rounds3.base_close(week, 5), 10.0)
 
+    def test_ytd_ignores_a_mid_year_base(self):
+        out = rounds3.returns(Bars([{'date': '2025-03-07', 'close': 50.0}, {'date': '2026-03-02', 'close': 80.0}, {'date': '2026-11-30', 'close': 100.0}]), 'X')
+        self.assertIsNone(out['returns']['ytd'])
+        out = rounds3.returns(Bars([{'date': '2025-12-31', 'close': 50.0}, {'date': '2026-11-30', 'close': 100.0}]), 'X')
+        self.assertAlmostEqual(out['returns']['ytd'], 100.0)
+
+    def test_stale_quote_is_not_a_move_today(self):
+        """Test data: XYZ's last bar is two weeks old, so its +6% is not today's move."""
+        items = [{'symbol': 'XYZ', 'quote': {'date': '2026-11-20T21:00:00Z'}, 'indicators': {'daily_pct': 6.0}},
+                 {'symbol': 'ABC', 'quote': {'date': '2026-12-03T21:00:00Z'}, 'indicators': {'daily_pct': 1.0}}]
+        day = rounds._latest_day(items)
+        self.assertEqual([rounds.day_pct(i, day) for i in items], [None, 1.0])
+        self.assertEqual(rounds._as_of(items, oldest=True), '2026-11-20T21:00:00Z')
+
+    def test_restore_keeps_older_archive_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = App(tmp, network=False)
+            try:
+                s = app.store
+                s.save_instrument({'symbol': 'ZZARC', 'name': 'Archive test', 'groups': [], 'status': 'watching', 'verified': True})
+                with s.db() as c:c.execute("INSERT INTO position_archive(symbol,quantity,avg_cost,removed_at) VALUES('ZZARC',10,150,'2026-01-01T00:00:00Z')")
+                s.save_position({'symbol': 'ZZARC', 'quantity': 5, 'avg_cost': 100})
+                s.save_position({'symbol': 'ZZARC', 'quantity': 0, 'avg_cost': 0})
+                s.restore_position('ZZARC')
+                self.assertEqual([(r['quantity'], r['avg_cost']) for r in s.rows("SELECT quantity,avg_cost FROM position_archive WHERE symbol='ZZARC'")], [(10, 150)])
+            finally:app.close()
+
+    def test_dated_auto_backups_are_listed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, 'backups').mkdir()
+            for name in ('folio-20261201.sqlite3', 'folio-2026-12-02.sqlite3', 'notes.txt'):Path(tmp, 'backups', name).write_bytes(b'x')
+            self.assertEqual([b['name'] for b in rounds.list_backups(tmp)], ['folio-2026-12-02.sqlite3', 'folio-20261201.sqlite3'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,14 +1,14 @@
 """Round-4 additions: day change by group and the notes Markdown export."""
 import json
 
-from .rounds import _as_of
+from .rounds import _as_of, _latest_day, day_pct
 
 def group_performance(store):
     """Average day change per group over priced members; a ticker counts in every group it belongs to."""
     items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
-    groups = {}
+    groups, day = {}, _latest_day(items)
     for i in items:
-        pct = (i['indicators'] or {}).get('daily_pct')
+        pct = day_pct(i, day)
         for name in i['groups'] or ['Ungrouped']:
             g = groups.setdefault(name, {'count': 0, 'moves': []})
             g['count'] += 1

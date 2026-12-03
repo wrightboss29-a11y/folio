@@ -32,6 +32,8 @@ test('removed holdings read and format without inventing values', () => {
   assert.equal(fmtQuantity(null), '—');
   assert.equal(fmtCost(12.5), '$12.50');
   assert.equal(fmtCost(undefined), '—');
-  assert.equal(fmtDay('2026-11-30T10:00:00Z'), '2026-11-30');
+  assert.equal(fmtDay('2026-11-30T10:00:00Z', 'America/New_York'), '2026-11-30');
+  assert.equal(fmtDay('2026-12-03T02:00:00Z', 'America/New_York'), '2026-12-02');
+  assert.equal(fmtDay('2026-12-03', 'America/New_York'), '2026-12-03');
   assert.equal(fmtDay(''), '—');
 });

@@ -42,4 +42,9 @@ export function readRemoved(data: unknown): RemovedHolding[] | null {
 const num = (v: unknown, digits: number) => typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: digits }) : '—';
 export const fmtQuantity = (v: unknown) => num(v, 6);
 export const fmtCost = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : '—';
-export const fmtDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '—';
+// A full timestamp is shown as the local calendar day (02:00Z on Dec 3 is Dec 2 in New York); a bare date stays as given.
+export const fmtDay = (v: unknown, timeZone?: string) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(v)) return '—';
+  const t = Date.parse(v);
+  return v.length <= 10 || Number.isNaN(t) ? v.slice(0, 10) : new Date(t).toLocaleDateString('en-CA', { timeZone });
+};

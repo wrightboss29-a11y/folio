@@ -36,7 +36,8 @@ def returns(store, symbol):
     for key, n in BARS_BACK.items():
         out['returns'][key] = _pct(last['close'], base_close(closes, n))
     prior = [b for b in closes if b['date'][:4] < last['date'][:4]]
-    if prior and int(prior[-1]['date'][:4]) == int(last['date'][:4]) - 1:out['returns']['ytd'] = _pct(last['close'], prior[-1]['close'])
+    if prior and prior[-1]['date'] >= f"{int(last['date'][:4]) - 1}-12-15":  # base must be a late-December close
+        out['returns']['ytd'] = _pct(last['close'], prior[-1]['close'])
     return out
 
 

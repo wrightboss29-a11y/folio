@@ -12,12 +12,25 @@ from .store import parse_time
 
 log = logging.getLogger('folio.rounds')
 UTC = dt.timezone.utc
-BACKUP_RE = re.compile(r'folio-\d{8}\.sqlite3')
+BACKUP_RE = re.compile(r'folio-\d{8}\.sqlite3')  # startup snapshots; the only names daily_backup rotates
+LISTED_RE = re.compile(r'folio-(\d{8}|\d{4}-\d{2}-\d{2})\.sqlite3')  # plus extras.AutoBackup's dated files
 
 
-def _as_of(items):
+def _as_of(items, oldest=False):
     stamps = [i['quote']['date'] for i in items if i.get('quote')]
-    return max(stamps) if stamps else None
+    return (min if oldest else max)(stamps) if stamps else None
+
+
+def _latest_day(items):
+    days = [str(i['quote'].get('date') or '')[:10] for i in items if i.get('quote')]
+    return max(days, default=None) or None
+
+
+def day_pct(item, day):
+    """daily_pct only when this ticker's quote is from the newest session day; an old bar's move is not today's."""
+    quote = item.get('quote')
+    if not day or not quote or str(quote.get('date') or '')[:10] != day:return None
+    return (item['indicators'] or {}).get('daily_pct')
 
 
 def allocation(store):
@@ -33,7 +46,7 @@ def allocation(store):
     total = sum(g['value'] for g in groups.values())
     out = [{'name': n, 'value': g['value'], 'weight': g['value'] / total if total else 0.0, 'count': g['count']} for n, g in groups.items()]
     out.sort(key=lambda g: -g['value'])
-    return {'total_value': total, 'groups': out, 'unpriced': unpriced, 'as_of': _as_of(priced)}
+    return {'total_value': total, 'groups': out, 'unpriced': unpriced, 'as_of': _as_of(priced, oldest=True)}
 
 
 def price_range(store, symbol):
@@ -68,8 +81,9 @@ def alert_stats(store, days):
 def breadth(store):
     items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
     out = {'up': 0, 'down': 0, 'flat': 0, 'unpriced': 0, 'total': len(items)}
+    day = _latest_day(items)
     for i in items:
-        pct = (i['indicators'] or {}).get('daily_pct')
+        pct = day_pct(i, day)
         if pct is None:out['unpriced'] += 1
         else:out['up' if pct > 0 else 'down' if pct < 0 else 'flat'] += 1
     out['as_of'] = _as_of(items)
@@ -120,7 +134,7 @@ def list_backups(directory):
     folder = os.path.join(directory, 'backups')
     if not os.path.isdir(folder):return []
     out = []
-    for name in sorted((n for n in os.listdir(folder) if BACKUP_RE.fullmatch(n)), reverse=True):
+    for name in sorted((n for n in os.listdir(folder) if LISTED_RE.fullmatch(n)), key=lambda n: n.replace('-', ''), reverse=True):
         st = os.stat(os.path.join(folder, name))
         out.append({'name': name, 'bytes': st.st_size, 'created': dt.datetime.fromtimestamp(st.st_mtime, UTC).isoformat()})
     return out

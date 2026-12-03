@@ -63,6 +63,6 @@ export function capabilityRows(c: Capabilities | null): CapabilityRow[] {
       available: !!f?.available, detail: f?.available ? null : f?.reason || 'No reason given.' });
   }
   if (c.auto_backup) rows.push({ id: 'auto_backup', name: 'Automatic daily backups', available: !!c.auto_backup.enabled,
-    detail: c.auto_backup.enabled ? `Keeping ${c.auto_backup.keep} daily backups.` : c.auto_backup.reason || 'Off.' });
+    detail: c.auto_backup.reason || (c.auto_backup.enabled ? `Keeping ${c.auto_backup.keep} daily backups.` : 'Off.') });
   return rows;
 }
