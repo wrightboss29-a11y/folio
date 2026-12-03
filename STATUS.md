@@ -1,3 +1,11 @@
+# December 3, 2026 — returns, compare and upcoming for holdings
+
+**Service (additive):** `/api/instruments/<SYMBOL>/returns` (1W, 1M, 3M, YTD and 1Y from saved daily closes; null when there are not enough bars), `/api/compare` (2 to 5 tickers indexed to 100 at each one's first saved close in the window; only dates with a saved bar, gaps stay gaps) and `/api/portfolio/upcoming` (saved events in the next N days for tickers with a holding).
+
+**UI:** a Returns row under the 52-week range on the company page, a Compare chart on Portfolio (pick 2 to 5 tickers, 30 to 365 days; a gap over 5 days breaks the line), and an Upcoming for your holdings list.
+
+Checked: 569 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems. Not verified: the compare chart and returns with real saved bars, and the chart lines in dark mode.
+
 # December 3, 2026 — movers, week ahead, diagnostics, backup check
 
 **Service (additive):** `/api/watchlist/movers?window=1d|5d|1m` (watching tickers only; 5d and 1m compare saved daily closes, too few bars counts as unpriced), `/api/calendar/week` (next seven days, every day listed), `/api/diagnostics` (counts and versions only; a planted key never appears in it) and `/api/backups/<name>/check` (opens a snapshot read-only and runs a quick integrity check; only exact `folio-YYYYMMDD.sqlite3` names).
