@@ -1,0 +1,5 @@
+/* Compare-with line on the price chart. Light-mode colours; the dark twin is generated. */
+.price-action-compare { fill: none; stroke: #5a68b8; stroke-width: 1.5; stroke-dasharray: 5 3; stroke-linejoin: round; }
+.chart-compare { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.chart-compare select { min-height: 28px; max-width: 120px; }
+.chart-compare-note { display: block; }

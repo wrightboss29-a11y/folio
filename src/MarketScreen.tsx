@@ -510,6 +510,10 @@ export default function MarketScreen() {
       {(older||!quote)&&<small>{quote ? `${marketPriceFeedInfo(quote.feed).clockLabel} · ${time(quote.timestamp)} · older snapshot` : `Daily close · ${item.quote?.date}`}</small>}
     </QuotePreviewTarget>;
   };
+  // Compare lines draw only saved daily bars: the sector funds, and market references that are also on the tracked list.
+  const trackedSymbols=new Set(snapshot.instruments.map(item=>item.symbol));
+  const compareChoices=[...new Set([...(snapshot.sector_benchmarks||[]).map(item=>item.symbol),...(snapshot.market_benchmarks||[]).map(item=>item.symbol).filter(symbol=>trackedSymbols.has(symbol))])].sort();
+  const loadCompareBars=(symbol:string)=>dailyBarsCache.get(symbol).then(result=>result.bars);
   const pinnedItems=resolvePinned(pinned,snapshot.instruments);
   const pinnable=snapshot.instruments.filter(item=>item.verified&&item.status==='watching'&&!pinned.includes(item.symbol.toUpperCase())).sort((a,b)=>a.symbol.localeCompare(b.symbol));
   const hourlyFeed=selectedFeed;
@@ -673,7 +677,7 @@ export default function MarketScreen() {
         <div className="market-screen-company-price"><strong>{price(selected)==null?'—':`$${price(selected)!.toFixed(2)}`}</strong><b>{percent(selected.indicators.daily_pct)}</b>
           <small>{selected.market_quote ? `${marketPriceFeedInfo(selected.market_quote.feed).clockLabel} · ${time(selected.market_quote.timestamp)}` : `Daily close · ${selected.quote?.date || 'unavailable'}`}</small></div>
         <p>{selected.groups.join(' · ')}</p>
-        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone} marketQuote={selected.market_quote} loadState={chart.partial&&!chart.bars.length&&!chart.intraday.length?'error':'ready'} onRetry={()=>setChartRetry(value=>value+1)}/>{chart.partial&&<p role="status">Some chart data could not refresh. <button type="button" className="text-button" onClick={()=>setChartRetry(value=>value+1)}>Try again</button></p>}</>:<p>Loading chart…</p>}</Suspense>
+        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone} marketQuote={selected.market_quote} compareChoices={compareChoices} loadCompareBars={loadCompareBars} loadState={chart.partial&&!chart.bars.length&&!chart.intraday.length?'error':'ready'} onRetry={()=>setChartRetry(value=>value+1)}/>{chart.partial&&<p role="status">Some chart data could not refresh. <button type="button" className="text-button" onClick={()=>setChartRetry(value=>value+1)}>Try again</button></p>}</>:<p>Loading chart…</p>}</Suspense>
         <h3>Performance and technicals</h3>
         <dl><div><dt>5-session price return</dt><dd>{percent(selected.indicators.return5_pct)}</dd></div><div><dt>1-month price return</dt><dd>{percent(selected.indicators.return21_pct)}</dd></div><div><dt>3-month price return</dt><dd>{percent(selected.indicators.return63_pct)}</dd></div>
           <div><dt>20-day average</dt><dd>{selected.indicators.sma20?.toFixed(2)||'—'}</dd></div><div><dt>252-day average</dt><dd>{selected.indicators.sma252?.toFixed(2)||'—'}</dd></div>
