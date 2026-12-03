@@ -168,13 +168,22 @@ function updateTrayUnread(alerts: Alert[]) {
   void invoke('set_tray_unread', { count }).catch(() => { lastTrayCount = -1; });
 }
 
+const claudeRetry = new Map<string, Alert>();
 export function deliverDesktopAlerts(alerts: Alert[], settings: Settings) {
   updateTrayUnread(alerts);
   if (!desktopNotificationsEnabled() || !desktopNotificationsSupported()) return;
   const claude = claudeNotify();
   if (claude && !isNativeNotificationRuntime()) {
-    // shortcut: the OS command runs asynchronously, so a failure after this point is not retried; upgrade if misses show up.
-    deliverEligible(alerts, settings, (alert) => { void claude(`${alert.symbol} · ${alert.title}`, (alert.body || 'A new Folio alert is ready to review.').slice(0, 240)).catch(() => {}); });
+    // The OS command runs after the alert is marked delivered, so a failed one is retried once on the next refresh, if still unread.
+    const send = (alert: Alert, retried: boolean) => {
+      const failed = () => { if (!retried) claudeRetry.set(alert.id, alert); };
+      void claude(`${alert.symbol} · ${alert.title}`, (alert.body || 'A new Folio alert is ready to review.').slice(0, 240)).then(r => { if (!r.ok) failed(); }, failed);
+    };
+    for (const [id, saved] of [...claudeRetry]) {
+      claudeRetry.delete(id);
+      if (alerts.some(a => a.id === id && !a.read_at)) send(saved, true);
+    }
+    deliverEligible(alerts, settings, (alert) => send(alert, false));
     return;
   }
   if (isNativeNotificationRuntime()) {
