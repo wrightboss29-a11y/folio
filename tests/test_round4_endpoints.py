@@ -87,57 +87,5 @@ class Round4Endpoints(unittest.TestCase):
         self.assertNotIn('No notes saved.', body)
 
 
-class RangeAlerts(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='folio-r4a-')
-        self.app = App(self.tmp.name, network=False)
-        self.store = self.app.store
-
-    def tearDown(self):
-        self.app.close()
-        self.tmp.cleanup()
-
-    def setup_symbol(self, symbol, closes):
-        """Test data only."""
-        self.store.save_instrument(dict(symbol=symbol, name=symbol, groups=[], status='watching', verified=True))
-        self.store.put_bars(symbol, [dict(date=d, close=c, high=c + 1, low=c - 1, volume=1) for d, c in zip(days(len(closes)), closes)])
-        for kind in ('range_high_52w', 'range_low_52w'):
-            self.store.save_rule({'kind': kind, 'target_type': 'symbol', 'target': symbol, 'threshold': 5})
-
-    def alerts(self, symbol, kind):
-        return self.store.rows('SELECT * FROM alerts WHERE symbol=? AND kind=?', (symbol, kind))
-
-    def test_rule_saves_without_threshold(self):
-        self.setup_symbol('RGT', [10])
-        rules = self.store.rows("SELECT * FROM rules WHERE target='RGT'")
-        self.assertEqual({r['kind'] for r in rules}, {'range_high_52w', 'range_low_52w'})
-        self.assertTrue(all(r['threshold'] is None for r in rules))
-
-    def test_new_high_fires_once(self):
-        self.setup_symbol('RGH', [100] * 129 + [101])  # 101 >= highest high 101
-        self.store.technical_alerts('RGH')
-        self.store.technical_alerts('RGH')
-        got = self.alerts('RGH', 'range_high_52w')
-        self.assertEqual(len(got), 1)
-        self.assertIn('closed at a new 52-week high', got[0]['title'])
-        self.assertEqual(self.alerts('RGH', 'range_low_52w'), [])
-
-    def test_too_few_bars(self):
-        self.setup_symbol('RGF', [100] * 118 + [200])
-        self.store.technical_alerts('RGF')
-        self.assertEqual(self.alerts('RGF', 'range_high_52w'), [])
-
-    def test_new_low(self):
-        self.setup_symbol('RGL', [100] * 299 + [99])
-        self.store.technical_alerts('RGL')
-        self.assertEqual(len(self.alerts('RGL', 'range_low_52w')), 1)
-        self.assertEqual(self.alerts('RGL', 'range_high_52w'), [])
-
-    def test_inside_range_does_not_fire(self):
-        self.setup_symbol('RGI', [100] * 129 + [100.5])
-        self.store.technical_alerts('RGI')
-        self.assertEqual(self.store.rows("SELECT * FROM alerts WHERE symbol='RGI' AND kind LIKE 'range_%'"), [])
-
-
 if __name__ == '__main__':
     unittest.main()

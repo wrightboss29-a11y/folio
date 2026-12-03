@@ -35,18 +35,3 @@ def notes_markdown(store):
         if tags:parts.append('Tags: ' + ', '.join(tags) + '\n')
         if r['note']:parts.append(r['note'] + '\n')
     return '\n'.join(parts)
-
-
-def range_alerts(store, symbol, bars):
-    """Latest saved close at/above the highest high (or at/below the lowest low) of up to 251 prior saved bars."""
-    if len(bars) < RANGE_MIN_BARS or bars[-1]['close'] is None:return
-    last, previous = bars[-1], bars[-252:-1]
-    highs = [v for v in (b['high'] if b['high'] is not None else b['close'] for b in previous) if v is not None]
-    lows = [v for v in (b['low'] if b['low'] is not None else b['close'] for b in previous) if v is not None]
-    close, stamp = last['close'], last['date']
-    for kind, hit, word in (('range_high_52w', highs and close >= max(highs), 'high'), ('range_low_52w', lows and close <= min(lows), 'low')):
-        if hit and store.rule_matches(symbol, kind):
-            # Id per symbol, kind and bar date: INSERT OR IGNORE (and any alert_cooldowns row) keeps it to one alert.
-            store.create_alert(f'technical:{symbol}:{kind}:{stamp}', None, symbol, kind, f'{symbol} closed at a new 52-week {word}',
-                               f'Daily close {close:.2f} on {stamp}, compared with the {len(previous)} saved sessions before it.',
-                               f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')

@@ -31,7 +31,7 @@ DEFAULTS={'timezone':'America/New_York','quiet_enabled':True,'quiet_start':'22:0
           'sec_user_agent':'','reminder_hours':[24,1],'push_enabled':False,'source_interval_minutes':5,
           'alpaca_price_feed':'iex'}
 
-RULE_KINDS=['filing','company','earnings','macro','rsi_below','rsi_above','daily_move','intraday_high','high52','low52','price_above','price_below','volume','drawdown','sma20_cross','sma50_cross','sma252_cross','macd_bullish_cross','macd_bearish_cross','bb_upper_cross','bb_lower_cross','range_high_52w','range_low_52w',*COMPANY_ALERT_LABELS]
+RULE_KINDS=['filing','company','earnings','macro','rsi_below','rsi_above','daily_move','intraday_high','high52','low52','price_above','price_below','volume','drawdown','sma20_cross','sma50_cross','sma252_cross','macd_bullish_cross','macd_bearish_cross','bb_upper_cross','bb_lower_cross',*COMPANY_ALERT_LABELS]
 
 class Store:
     def __init__(self,path):
@@ -716,8 +716,6 @@ class Store:
                     f'{symbol} daily close moved {direction} the 20-session Bollinger band',
                     f'Daily close {close:.2f} crossed {direction} the 20-session band at {new_band:.2f}{pct_text} on {stamp}. Bands use a 20-session average and two population standard deviations; this describes volatility context, not a forecast.',
                     f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
-        from .rounds4 import range_alerts
-        range_alerts(self,symbol,bars)
     def snapshot(self,moment=None):
         instruments=self.instruments();bars_by_symbol=self.bars_for_symbols(i['symbol'] for i in instruments)
         positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;stale=0;cost=0;unrealized=0;daily=0;day_count=0;oldest_at=None
