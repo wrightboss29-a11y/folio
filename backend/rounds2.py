@@ -1,0 +1,93 @@
+"""Read-only round-2 summaries: watchlist movers, week calendar, diagnostics, backup check."""
+import datetime as dt
+import os
+import platform
+import re
+import sqlite3
+import sys
+import urllib.parse
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .event_dates import date_only_event_day, is_date_only_event
+from .rounds import _as_of, list_backups
+from .store import parse_time
+
+APP_VERSION = '0.3.0'  # same literal as /api/health
+BARS_BACK = {'5d': 5, '1m': 21}
+
+
+def movers(store, window='1d'):
+    if window not in ('1d', *BARS_BACK):raise ValueError('Choose a window of 1d, 5d or 1m')
+    items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
+    rows, unpriced, as_of = [], 0, ''
+    for i in items:
+        pct = last = None
+        if window == '1d':
+            pct = (i['indicators'] or {}).get('daily_pct')
+            last = i['quote']['close'] if i.get('quote') else None
+        else:
+            closes = [b for b in store.bars(i['symbol']) if b['close'] is not None]
+            n = BARS_BACK[window]
+            if len(closes) > n and closes[-1 - n]['close']:
+                last = closes[-1]['close'];pct = (last / closes[-1 - n]['close'] - 1) * 100
+                as_of = max(as_of, closes[-1]['date'])
+        if pct is None or last is None:unpriced += 1;continue
+        rows.append({'symbol': i['symbol'], 'name': i['name'], 'change_pct': pct, 'last': last})
+    if window == '1d':as_of = _as_of(items)
+    rows.sort(key=lambda r: -abs(r['change_pct']))
+    return {'window': window, 'as_of': as_of or None,
+            'gainers': [r for r in rows if r['change_pct'] > 0][:5],
+            'losers': [r for r in rows if r['change_pct'] < 0][:5], 'unpriced': unpriced}
+
+
+def calendar_week(store, today=None):
+    zone = ZoneInfo(store.settings()['timezone'])
+    start = today or dt.datetime.now(zone).date()
+    days = {(start + dt.timedelta(n)).isoformat(): [] for n in range(7)}
+    for e in store.rows('SELECT * FROM events WHERE occurs_at IS NOT NULL ORDER BY occurs_at,id'):
+        try:
+            day = date_only_event_day(e, zone.key) if is_date_only_event(e) else parse_time(e['occurs_at']).astimezone(zone).date()
+        except (ValueError, TypeError, KeyError):continue
+        if day.isoformat() in days:days[day.isoformat()].append({'symbol': e['symbol'], 'title': e['title'], 'kind': e['kind']})
+    out = [{'date': d, 'weekday': dt.date.fromisoformat(d).strftime('%A'), 'events': ev} for d, ev in days.items()]
+    return {'from': out[0]['date'], 'to': out[-1]['date'], 'days': out, 'total': sum(len(d['events']) for d in out)}
+
+
+def diagnostics(app):
+    """Counts and facts only: no settings values, keys, URLs, notes or full paths."""
+    store = app.store
+    count = lambda table: store.rows(f'SELECT COUNT(*) AS n FROM {table}')[0]['n']
+    try:db_bytes = Path(store.path).stat().st_size
+    except OSError:db_bytes = None
+    collector = app.collector
+    provider = 'alpaca' if collector.alpaca_key and collector.alpaca_secret else 'massive' if collector.key else None
+    status = {r['status']: r['n'] for r in store.rows('SELECT status,COUNT(*) AS n FROM sources GROUP BY status')}
+    return {'app_version': APP_VERSION, 'python': platform.python_version(), 'platform': sys.platform,
+            'data_dir_name': app.directory.name, 'db_bytes': db_bytes,
+            'counts': {'instruments': count('instruments'), 'holdings': count('positions'), 'alerts': count('alerts'),
+                       'events': count('events'), 'feeds': count('feeds')},
+            'price_feed': {'configured': provider is not None, 'provider': provider},
+            'sources': {'ok': status.get('ok', 0), 'problem': status.get('error', 0) + status.get('partial', 0)},
+            'backups': len(list_backups(app.directory)), 'generated_at': dt.datetime.now(dt.timezone.utc).isoformat()}
+
+
+def check_backup(directory, name):
+    """None for a name that is not exactly folio-YYYYMMDD.sqlite3 or has no file; never writes to the snapshot."""
+    if not re.fullmatch(r'folio-[0-9]{8}\.sqlite3', name):return None
+    path = os.path.join(directory, 'backups', name)
+    if not os.path.isfile(path):return None
+    out = {'name': name, 'ok': False, 'message': '', 'instruments': None}
+    try:
+        c = sqlite3.connect('file:' + urllib.parse.quote(path) + '?mode=ro&immutable=1', uri=True, timeout=2)
+        try:
+            c.execute('PRAGMA query_only=ON')
+            result = c.execute('PRAGMA quick_check').fetchone()[0]
+            out['instruments'] = c.execute('SELECT COUNT(*) FROM instruments').fetchone()[0]
+        finally:c.close()
+        out['ok'] = result == 'ok'
+        out['message'] = 'Snapshot passed the integrity check.' if out['ok'] else 'Integrity check reported a problem.'
+    except sqlite3.Error as e:
+        out['message'] = 'Snapshot could not be checked: ' + type(e).__name__
+        out['instruments'] = None
+    return out
