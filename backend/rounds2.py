@@ -11,10 +11,11 @@ from zoneinfo import ZoneInfo
 
 from .event_dates import date_only_event_day, is_date_only_event
 from .rounds import _as_of, list_backups
+from .rounds3 import base_close
 from .store import parse_time
 
 APP_VERSION = '0.3.0'  # same literal as /api/health
-BARS_BACK = {'5d': 5, '1m': 21}
+BARS_BACK = {'5d': 5, '1m': 21}  # bar counts must have a MAX_SPAN entry in rounds3
 
 
 def movers(store, window='1d'):
@@ -28,9 +29,9 @@ def movers(store, window='1d'):
             last = i['quote']['close'] if i.get('quote') else None
         else:
             closes = [b for b in store.bars(i['symbol']) if b['close'] is not None]
-            n = BARS_BACK[window]
-            if len(closes) > n and closes[-1 - n]['close']:
-                last = closes[-1]['close'];pct = (last / closes[-1 - n]['close'] - 1) * 100
+            base = base_close(closes, BARS_BACK[window])
+            if base:
+                last = closes[-1]['close'];pct = (last / base - 1) * 100
                 as_of = max(as_of, closes[-1]['date'])
         if pct is None or last is None:unpriced += 1;continue
         rows.append({'symbol': i['symbol'], 'name': i['name'], 'change_pct': pct, 'last': last})

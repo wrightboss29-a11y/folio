@@ -102,6 +102,7 @@ def daily_backup(directory, store, today=None, keep=7):
         final = os.path.join(folder, f"folio-{(today or dt.date.today()).strftime('%Y%m%d')}.sqlite3")
         if not os.path.exists(final):
             tmp = final + '.tmp'
+            if os.path.exists(tmp):os.remove(tmp)  # leftover from a crash; a corrupt one would block today's snapshot
             with store.db() as c:
                 dest = sqlite3.connect(tmp)
                 try:c.backup(dest)
