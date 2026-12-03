@@ -27,6 +27,8 @@ import { computeMarketStatus } from './marketStatus';
 import { SCREEN_VIEWS, VIEW_FULL, VIEW_KEY, VIEW_LABEL, VIEW_PANELS, WALL_ROTATE_MS, nextWallPage, readView, viewForKey, wallPages, wallRequested } from './marketScreenPrefs';
 import type { ScreenView } from './marketScreenPrefs';
 import { startVisibleInterval } from './visibleInterval';
+import { DATA_MODE_KEY, DATA_MODE_LABEL, browserSaveData, nextDataMode, readDataMode, reducedDataActive, refreshEvery } from './reducedData';
+import type { DataMode } from './reducedData';
 import './market-screen.css';
 import './market-screen-ui.css';
 
@@ -287,6 +289,13 @@ export default function MarketScreen() {
   const [notificationMessage, setNotificationMessage] = useState('');
   const [notificationsOn, setNotificationsOn] = useState(desktopNotificationsEnabled);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
+  const [dataMode, setDataMode] = useState<DataMode>(readDataMode);
+  const reduced = reducedDataActive(dataMode, browserSaveData());
+  function cycleDataMode() {
+    const next = nextDataMode(dataMode);
+    setDataMode(next);
+    try { localStorage.setItem(DATA_MODE_KEY, next); } catch { /* The choice still applies for this session. */ }
+  }
 
   useEffect(() => {
     if (!selectedSymbol) return;
@@ -311,9 +320,9 @@ export default function MarketScreen() {
       }));
     });
     load(chartRetry>0);
-    const timer=window.setInterval(()=>{if(!document.hidden)load(true);},60000);
+    const timer=window.setInterval(()=>{if(!document.hidden)load(true);},refreshEvery(60000,reduced));
     return ()=>{active=false;window.clearInterval(timer);};
-  },[selectedSymbol,chartFeed,chartRetry]);
+  },[selectedSymbol,chartFeed,chartRetry,reduced]);
 
   useEffect(() => {
     let active = true;
@@ -354,9 +363,9 @@ export default function MarketScreen() {
     };
     const refreshVisible=()=>void refresh().then(()=>{if(active&&!document.hidden){void refreshNews();void refreshMoves();}});
     refreshVisible();
-    const timer = window.setInterval(() => { if(!document.hidden||desktopNotificationsEnabled()) void refresh(); }, 10000);
-    const newsTimer = window.setInterval(() => { if(!document.hidden)void refreshNews(); }, 45000);
-    const movesTimer = window.setInterval(() => { if(!document.hidden)void refreshMoves(); }, 45000);
+    const timer = window.setInterval(() => { if(!document.hidden||desktopNotificationsEnabled()) void refresh(); }, refreshEvery(10000,reduced));
+    const newsTimer = window.setInterval(() => { if(!document.hidden)void refreshNews(); }, refreshEvery(45000,reduced));
+    const movesTimer = window.setInterval(() => { if(!document.hidden)void refreshMoves(); }, refreshEvery(45000,reduced));
     const followup = refreshRevision?window.setTimeout(refreshVisible,4000):0;
     const onVisible=()=>{if(!document.hidden)refreshVisible();};
     document.addEventListener('visibilitychange',onVisible);
@@ -364,7 +373,7 @@ export default function MarketScreen() {
       active = false; clearInterval(timer); clearInterval(newsTimer); clearInterval(movesTimer); clearTimeout(followup);
       document.removeEventListener('visibilitychange',onVisible);
     };
-  }, [refreshRevision]);
+  }, [refreshRevision, reduced]);
 
   const moverUniverse=useMemo(()=>{
     const prices=(snapshot?.instruments||[]).filter(item=>item.verified&&item.status==='watching'&&(item.quote||item.market_quote));
@@ -520,6 +529,7 @@ export default function MarketScreen() {
           {view==='all'&&<button type="button" aria-pressed={editingLayout} onClick={() => setEditingLayout(!editingLayout)}>{editingLayout ? 'Done arranging' : 'Arrange panels'}</button>}
           {arranging && <button type="button" onClick={() => applyLayoutPreset('default')}>Reset layout</button>}
           <button type="button" onClick={() => { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('folio-theme', next); document.documentElement.dataset.theme = next; setTheme(next); }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
+          <button type="button" onClick={cycleDataMode} title="Reduced mode checks prices, news and charts a third as often. Automatic follows your browser's Save-Data setting when it has one.">Data use: {DATA_MODE_LABEL[dataMode]}{dataMode==='auto'&&reduced?' (reduced)':''}</button>
           {(!notificationsOn || browserNotificationPermission()==='denied' || browserNotificationPermission()==='default') && <button type="button" onClick={() => void enableDesktopNotifications().then(() => { setNotificationsOn(true); setNotificationMessage('Notifications enabled on this device.'); }).catch(reason => setNotificationMessage(reason instanceof Error ? reason.message : 'Notifications unavailable.'))}>Enable notifications</button>}
           {!desktopNotificationsSupported() && <small>System notifications are unavailable in this window.</small>}
         </div></details>
