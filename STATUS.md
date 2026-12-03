@@ -1,3 +1,11 @@
+# December 3, 2026 — allocation, 52-week range, alert strip, breadth, backups
+
+**Service (additive):** `GET /api/portfolio/allocation` (weight by group over priced holdings only; unpriced ones are listed, never valued), `/api/instruments/<SYMBOL>/range` (52-week high and low from saved daily bars, empty under 20 bars), `/api/alerts/stats`, `/api/market/breadth` (watching tickers only), `/api/export/holdings.csv` (blank, never zero, when a price is missing; formula-safe cells) and `/api/backups`. The service now takes one SQLite snapshot per day at start into `<data dir>/backups/` and keeps the newest 7. A failed snapshot never stops startup. Cost basis in the CSV is the total, not per share.
+
+**UI:** Portfolio allocation bars and Export holdings CSV, a 52-week range bar on the company page, a 30-day alert strip with kind chips, an Up/Down/Flat chip on the Market screen, and a Local backups list in Settings > Data & privacy. Any failed request shows an empty state. A failed Claude-window notification is now retried once on the next refresh.
+
+Checked: 555 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems; one low-contrast hint on the new empty-state text was fixed afterwards. Not verified: the new panels with real holdings and prices, and the backup on a real Windows or Mac install.
+
 # December 3, 2026 — Windows installer now carries the service
 
 The Windows installer bundles the Folio service (same staged `folio-monitor` folder as the Mac app, plus the `tzdata` package Windows lacks) and starts it on launch with the PC's own Python 3.11 or newer, data in `%APPDATA%\com.wright.folio\data`. If a monitor of the same version already answers on port 8766 (your own launcher), the app uses that and its data and starts nothing. Without Python the app shows a plain message asking for it. The Tauri command is renamed `start_local_monitor`; the launcher script gained Windows flags (no console window, detached). The workflow lists the built installer with 7z and fails if the service files are missing; the latest run passed with `folio-monitor/backend/...` present (the first two runs caught a flattened folder layout, now fixed). Not verified: a real Windows install and first launch (the Rust code type-checks for the Windows target only).
