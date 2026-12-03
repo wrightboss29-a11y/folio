@@ -1,0 +1,5 @@
+@media print {
+  html body .month-calendar .calendar-toolbar, html body .month-calendar .calendar-view-toolbar,
+  html body .events-calendar-layout > .panel ~ .panel, html body .technical-group-guide { display: none !important; }
+  html body .calendar-agenda-day { break-inside: avoid; }
+}
