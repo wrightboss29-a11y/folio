@@ -18,6 +18,7 @@ import { groupSavedArticles } from './marketStoryUtils';
 import { marketBenchmarkComparisons } from './marketBenchmarkContext';
 import { marketScreenCsv, moversCsv } from './marketScreenExport';
 import { copyText } from './clipboard';
+import { formatShortDateTime } from './marketTime';
 import { DEFAULT_MARKET_MOVER_FILTERS, filterMarketMovers, readMarketMoverFilters, saveMarketMoverFilters } from './marketMoverFilters';
 import type { MarketMoverFilters } from './marketMoverFilters';
 import MarketHeatmap from './LazyMarketHeatmap';
@@ -482,10 +483,7 @@ export default function MarketScreen() {
       &&(!eventQuery||`${event.symbol} ${event.title} ${event.summary}`.toLocaleLowerCase().includes(eventQuery.trim().toLocaleLowerCase())))
     .sort((a,b) => Date.parse(a.occurs_at!) - Date.parse(b.occurs_at!));
   const events=matchingEvents.slice(0,eventLimit);
-  const time = (stamp: string) => {
-    const date = new Date(stamp);
-    return Number.isFinite(date.getTime()) ? date.toLocaleString('en-US',{timeZone:snapshot.settings.timezone,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : 'Time unavailable';
-  };
+  const time = (stamp: string) => formatShortDateTime(stamp, snapshot.settings.timezone);
   const showArticle = (item: typeof news[number]) => <SavedArticleReader id={item.id} origin={item.origin} source={item.source || ''} excerpt={item.text} title={item.title} url={item.url}
     feedTextAvailable={!!item.article_text} jobs={[]} aiReady={snapshot.article_ai_ready ?? snapshot.local_ai_runtime?.status === 'ready'} onRefresh={() => {}}/>;
   const allNewsPool = newsScope==='all'?news:scopedNews[newsScope];
