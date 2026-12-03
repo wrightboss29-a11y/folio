@@ -8,7 +8,7 @@ import './round-three-panels.css';
 export function ReturnsRow({ symbol }: { symbol: string }) {
   const { data, loading } = useFolioJson<ReturnsData>(`/api/instruments/${encodeURIComponent(symbol)}/returns`);
   const view = returnsView(data);
-  return <div className="r3-returns" aria-label="Returns">
+  return <div className="r3-returns" role="group" aria-label="Returns">
     <strong>Returns</strong>
     {loading ? <span className="insight-empty">Loading…</span>
       : !view ? <span className="insight-empty">Returns are unavailable right now.</span>

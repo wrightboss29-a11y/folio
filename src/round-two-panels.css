@@ -22,5 +22,6 @@
 .r2-status{font-size:12px;color:#40563a}
 .r2-fallback{display:block;width:100%;box-sizing:border-box;margin-top:10px;font:11px/1.4 monospace}
 .r2-check{display:inline-flex;gap:8px;align-items:baseline;flex-wrap:wrap;min-width:0}
+.r2-check small:empty{position:absolute}
 .r2-check small{font-size:11px;color:#5c675a;overflow-wrap:anywhere}
 @media (max-width:480px){.r2-movers{grid-template-columns:1fr}.r2-day{min-width:84px}}
