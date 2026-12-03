@@ -8,7 +8,7 @@ test('matches the per-call formatting it replaces, in several zones', () => {
   for (const zone of ['America/New_York', 'Europe/London', 'Asia/Tokyo']) {
     assert.equal(formatShortDateTime('2026-12-02T20:45:00Z', zone), old('2026-12-02T20:45:00Z', zone));
   }
-  assert.equal(formatShortDateTime('2026-12-02T20:45:00Z', 'America/New_York'), 'Dec 2, 3:45 PM');
+  assert.match(formatShortDateTime('2026-12-02T20:45:00Z', 'America/New_York'), /^Dec 2, 3:45\sPM$/); // newer ICU uses a narrow no-break space
 });
 
 test('bad input is explicit, not a crash', () => {
