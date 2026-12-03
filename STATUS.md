@@ -1,3 +1,11 @@
+# December 3, 2026 — groups today, notes export
+
+**Service (additive):** `/api/groups/performance` (average day change per group over priced watching tickers, best and worst; null when none priced) and `/api/notes/export.md`.
+
+**UI:** a Groups today card on Overview, and Export notes (Markdown) in Settings > Data & privacy. The export also includes the private per-company notes kept in this browser; they are added in the browser and never sent to the service. Two new 52-week alert kinds were built and then removed, since the existing 52-week high and low rules already cover them.
+
+Checked: the Python suite, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems. Not verified: the Groups card with real prices, and the notes download in the desktop apps.
+
 # December 3, 2026 — returns, compare and upcoming for holdings
 
 **Service (additive):** `/api/instruments/<SYMBOL>/returns` (1W, 1M, 3M, YTD and 1Y from saved daily closes; null when there are not enough bars), `/api/compare` (2 to 5 tickers indexed to 100 at each one's first saved close in the window; only dates with a saved bar, gaps stay gaps) and `/api/portfolio/upcoming` (saved events in the next N days for tickers with a holding).
