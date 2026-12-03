@@ -1,4 +1,15 @@
-import type { Snapshot } from './types';
+import type { Instrument, Snapshot } from './types';
+
+/** One mover panel (winners or losers) exactly as listed, for pasting into a spreadsheet. Missing values stay empty. */
+export function moversCsv(items: Instrument[], panel: string, session: string | null | undefined, exportedAt: string) {
+  const records: (string | number | null | undefined)[][] = [['Panel', 'Session', 'Symbol', 'Company', 'Price', 'Daily change %', 'Price source', 'Price observed at', 'Exported at']];
+  for (const item of items) {
+    const quote = item.market_quote;
+    records.push([panel, session, item.symbol, item.name, quote?.close ?? item.quote?.close, item.indicators.daily_pct,
+      quote?.feed || item.quote?.source || 'No saved quote', quote?.timestamp || item.quote?.date, exportedAt]);
+  }
+  return records.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
 
 type Move = { percent: number };
 type HourlyMove = { symbol: string; moves: Record<string, Move | undefined> };

@@ -21,7 +21,7 @@ function backdrop(element: Element) {
  * Save the chart exactly as drawn (the shown bars only) as a PNG, with caption lines above it.
  * Stylesheet colours are copied onto the clone so the picture matches the current theme.
  */
-export async function downloadSvgPng(svg: SVGSVGElement, filename: string, caption: string[]) {
+async function renderSvgPng(svg: SVGSVGElement, caption: string[]): Promise<Blob> {
   const box = svg.viewBox.baseVal;
   const width = box.width || svg.clientWidth, height = box.height || svg.clientHeight;
   const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -55,5 +55,20 @@ export async function downloadSvgPng(svg: SVGSVGElement, filename: string, capti
   } finally { URL.revokeObjectURL(url); }
   const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!png) throw new Error('The chart image could not be saved.');
-  downloadBlob(png, filename);
+  return png;
+}
+
+export async function downloadSvgPng(svg: SVGSVGElement, filename: string, caption: string[]) {
+  downloadBlob(await renderSvgPng(svg, caption), filename);
+}
+
+/** True when this browser can put an image on the clipboard (needs a secure page; absent in some browsers). */
+export const canCopyImage = (): boolean => typeof ClipboardItem !== 'undefined' && !!globalThis.navigator?.clipboard?.write;
+
+/** Same picture as the PNG download, placed on the clipboard so it can be pasted into a note or message. */
+export async function copySvgPng(svg: SVGSVGElement, caption: string[]) {
+  if (!canCopyImage()) throw new Error('This browser cannot copy images. Use the PNG button to save the chart instead.');
+  const png = await renderSvgPng(svg, caption);
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); }
+  catch { throw new Error('The browser blocked copying the chart image. Use the PNG button to save it instead.'); }
 }

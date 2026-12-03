@@ -16,7 +16,9 @@ import { marketPriceFeedInfo } from './marketPriceFeed';
 import { isFreshQuote, quoteSessionKey } from './marketBreadth';
 import { groupSavedArticles } from './marketStoryUtils';
 import { marketBenchmarkComparisons } from './marketBenchmarkContext';
-import { marketScreenCsv } from './marketScreenExport';
+import { marketScreenCsv, moversCsv } from './marketScreenExport';
+import { copyText } from './clipboard';
+import { formatShortDateTime } from './marketTime';
 import { DEFAULT_MARKET_MOVER_FILTERS, filterMarketMovers, readMarketMoverFilters, saveMarketMoverFilters } from './marketMoverFilters';
 import type { MarketMoverFilters } from './marketMoverFilters';
 import MarketHeatmap from './LazyMarketHeatmap';
@@ -27,8 +29,16 @@ import { computeMarketStatus } from './marketStatus';
 import { SCREEN_VIEWS, VIEW_FULL, VIEW_KEY, VIEW_LABEL, VIEW_PANELS, WALL_ROTATE_MS, nextWallPage, readView, viewForKey, wallPages, wallRequested } from './marketScreenPrefs';
 import type { ScreenView } from './marketScreenPrefs';
 import { startVisibleInterval } from './visibleInterval';
+import { DATA_MODE_KEY, DATA_MODE_LABEL, browserSaveData, nextDataMode, readDataMode, reducedDataActive, refreshEvery } from './reducedData';
+import type { DataMode } from './reducedData';
+import { MUTED_KEY, applyMute, readMuted, toggleMuted } from './publisherMute';
+import { PINNED_KEY, MAX_PINNED, readPinned, resolvePinned, togglePinned } from './marketPinned';
+import { DENSITY_KEY, DENSITY_LABEL, otherDensity, readDensity } from './marketDensity';
+import type { Density } from './marketDensity';
 import './market-screen.css';
 import './market-screen-ui.css';
+import './market-density.css';
+import './market-pinned.css';
 
 const InteractiveProChart = lazy(() => import('./InteractiveProChart'));
 
@@ -287,6 +297,32 @@ export default function MarketScreen() {
   const [notificationMessage, setNotificationMessage] = useState('');
   const [notificationsOn, setNotificationsOn] = useState(desktopNotificationsEnabled);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'dark');
+  const [dataMode, setDataMode] = useState<DataMode>(readDataMode);
+  const reduced = reducedDataActive(dataMode, browserSaveData());
+  const [mutedPublishers, setMutedPublishers] = useState<string[]>(readMuted);
+  function toggleMute(name: string) {
+    const next = toggleMuted(mutedPublishers, name);
+    setMutedPublishers(next);
+    try { localStorage.setItem(MUTED_KEY, JSON.stringify(next)); } catch { /* The mute still applies for this session. */ }
+  }
+  const [copyNote, setCopyNote] = useState<{id:string;text:string}|null>(null);
+  const [pinned, setPinned] = useState<string[]>(readPinned);
+  function togglePin(symbol: string) {
+    const next = togglePinned(pinned, symbol);
+    setPinned(next);
+    try { localStorage.setItem(PINNED_KEY, JSON.stringify(next)); } catch { /* The pins still apply for this session. */ }
+  }
+  const [density, setDensity] = useState<Density>(readDensity);
+  function toggleDensity() {
+    const next = otherDensity(density);
+    setDensity(next);
+    try { localStorage.setItem(DENSITY_KEY, next); } catch { /* The choice still applies for this session. */ }
+  }
+  function cycleDataMode() {
+    const next = nextDataMode(dataMode);
+    setDataMode(next);
+    try { localStorage.setItem(DATA_MODE_KEY, next); } catch { /* The choice still applies for this session. */ }
+  }
 
   useEffect(() => {
     if (!selectedSymbol) return;
@@ -311,9 +347,9 @@ export default function MarketScreen() {
       }));
     });
     load(chartRetry>0);
-    const timer=window.setInterval(()=>{if(!document.hidden)load(true);},60000);
+    const timer=window.setInterval(()=>{if(!document.hidden)load(true);},refreshEvery(60000,reduced));
     return ()=>{active=false;window.clearInterval(timer);};
-  },[selectedSymbol,chartFeed,chartRetry]);
+  },[selectedSymbol,chartFeed,chartRetry,reduced]);
 
   useEffect(() => {
     let active = true;
@@ -354,9 +390,9 @@ export default function MarketScreen() {
     };
     const refreshVisible=()=>void refresh().then(()=>{if(active&&!document.hidden){void refreshNews();void refreshMoves();}});
     refreshVisible();
-    const timer = window.setInterval(() => { if(!document.hidden||desktopNotificationsEnabled()) void refresh(); }, 10000);
-    const newsTimer = window.setInterval(() => { if(!document.hidden)void refreshNews(); }, 45000);
-    const movesTimer = window.setInterval(() => { if(!document.hidden)void refreshMoves(); }, 45000);
+    const timer = window.setInterval(() => { if(!document.hidden||desktopNotificationsEnabled()) void refresh(); }, refreshEvery(10000,reduced));
+    const newsTimer = window.setInterval(() => { if(!document.hidden)void refreshNews(); }, refreshEvery(45000,reduced));
+    const movesTimer = window.setInterval(() => { if(!document.hidden)void refreshMoves(); }, refreshEvery(45000,reduced));
     const followup = refreshRevision?window.setTimeout(refreshVisible,4000):0;
     const onVisible=()=>{if(!document.hidden)refreshVisible();};
     document.addEventListener('visibilitychange',onVisible);
@@ -364,7 +400,7 @@ export default function MarketScreen() {
       active = false; clearInterval(timer); clearInterval(newsTimer); clearInterval(movesTimer); clearTimeout(followup);
       document.removeEventListener('visibilitychange',onVisible);
     };
-  }, [refreshRevision]);
+  }, [refreshRevision, reduced]);
 
   const moverUniverse=useMemo(()=>{
     const prices=(snapshot?.instruments||[]).filter(item=>item.verified&&item.status==='watching'&&(item.quote||item.market_quote));
@@ -379,8 +415,9 @@ export default function MarketScreen() {
   const losers=useMemo(()=>filterMarketMovers(moverUniverse.ranked.filter(item=>(item.indicators.daily_pct||0)<0),effectiveMoverFilters,snapshot?.settings.timezone||'America/New_York',Date.now(),selectedFeed),[moverUniverse.ranked,effectiveMoverFilters,snapshot?.settings.timezone,selectedFeed]);
   const chartSymbols=useMemo(()=>{
     if(!snapshot)return '';
-    return [...new Set([...winners,...losers].map(item=>item.symbol).concat((snapshot.market_benchmarks||[]).map(item=>item.symbol)))].sort().join(',');
-  },[winners,losers,snapshot?.market_benchmarks]);
+    const pinnedTracked=resolvePinned(pinned,snapshot.instruments).shown.map(item=>item.symbol);
+    return [...new Set([...winners,...losers].map(item=>item.symbol).concat((snapshot.market_benchmarks||[]).map(item=>item.symbol),pinnedTracked))].sort().join(',');
+  },[winners,losers,snapshot,pinned]);
   // Shared cache: one request per ticker however many panels show it, refreshed each minute.
   const sessionBars=useSessionBars(chartSymbols?chartSymbols.split(','):[],{feed:selectedFeed,refreshToken:refreshRevision});
 
@@ -446,13 +483,12 @@ export default function MarketScreen() {
       &&(!eventQuery||`${event.symbol} ${event.title} ${event.summary}`.toLocaleLowerCase().includes(eventQuery.trim().toLocaleLowerCase())))
     .sort((a,b) => Date.parse(a.occurs_at!) - Date.parse(b.occurs_at!));
   const events=matchingEvents.slice(0,eventLimit);
-  const time = (stamp: string) => {
-    const date = new Date(stamp);
-    return Number.isFinite(date.getTime()) ? date.toLocaleString('en-US',{timeZone:snapshot.settings.timezone,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : 'Time unavailable';
-  };
+  const time = (stamp: string) => formatShortDateTime(stamp, snapshot.settings.timezone);
   const showArticle = (item: typeof news[number]) => <SavedArticleReader id={item.id} origin={item.origin} source={item.source || ''} excerpt={item.text} title={item.title} url={item.url}
     feedTextAvailable={!!item.article_text} jobs={[]} aiReady={snapshot.article_ai_ready ?? snapshot.local_ai_runtime?.status === 'ready'} onRefresh={() => {}}/>;
-  const newsPool = newsScope==='all'?news:scopedNews[newsScope];
+  const allNewsPool = newsScope==='all'?news:scopedNews[newsScope];
+  const {kept:newsPool,hidden:mutedHidden} = applyMute(allNewsPool,mutedPublishers);
+  const mutablePublishers=[...new Set(allNewsPool.map(item=>item.source).filter(name=>name&&!mutedPublishers.some(muted=>muted.toLocaleLowerCase()===name.toLocaleLowerCase())))].sort((a,b)=>a.localeCompare(b));
   const newsSources=[...new Set(newsPool.map(item=>item.source).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const newsSymbols=[...new Set(newsPool.flatMap(item=>item.linkedSymbols.split(',').map(symbol=>symbol.trim()).filter(Boolean)))].sort();
   const newsCutoff=newsDays?Date.now()-newsDays*24*60*60*1000:0;
@@ -474,6 +510,12 @@ export default function MarketScreen() {
       {(older||!quote)&&<small>{quote ? `${marketPriceFeedInfo(quote.feed).clockLabel} · ${time(quote.timestamp)} · older snapshot` : `Daily close · ${item.quote?.date}`}</small>}
     </QuotePreviewTarget>;
   };
+  // Compare lines draw only saved daily bars: the sector funds, and market references that are also on the tracked list.
+  const trackedSymbols=new Set(snapshot.instruments.map(item=>item.symbol));
+  const compareChoices=[...new Set([...(snapshot.sector_benchmarks||[]).map(item=>item.symbol),...(snapshot.market_benchmarks||[]).map(item=>item.symbol).filter(symbol=>trackedSymbols.has(symbol))])].sort();
+  const loadCompareBars=(symbol:string)=>dailyBarsCache.get(symbol).then(result=>result.bars);
+  const pinnedItems=resolvePinned(pinned,snapshot.instruments);
+  const pinnable=snapshot.instruments.filter(item=>item.verified&&item.status==='watching'&&!pinned.includes(item.symbol.toUpperCase())).sort((a,b)=>a.symbol.localeCompare(b.symbol));
   const hourlyFeed=selectedFeed;
   // Hourly moves and the main snapshot are fetched separately.
   const hourlyAge=hourly?Date.now()-Date.parse(hourly.checked_at):NaN;
@@ -482,6 +524,10 @@ export default function MarketScreen() {
   const counts=(hours:string)=>hourlyRows.filter(row=>row.moves[hours]).length;
   const hourlyList = (hours:string) => hourlyRows.flatMap(row => row.moves[hours] ? [{...row, move:row.moves[hours]}] : [])
     .sort((a,b) => Math.abs(b.move.percent)-Math.abs(a.move.percent)).slice(0,8);
+  async function copyMovers(id:'winners'|'losers',list:Instrument[]) {
+    const ok=await copyText(moversCsv(list,PANEL_LABEL[id],latestSession,snapshot!.server_time||new Date().toISOString()));
+    setCopyNote({id,text:ok?`${list.length} rows copied as CSV.`:'The browser blocked copying. Use Export CSV under More instead.'});
+  }
   const exportCsv = () => {
     const url=URL.createObjectURL(new Blob([marketScreenCsv(snapshot,hourlyRows)],{type:'text/csv;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download=`folio-market-${(snapshot.server_time||new Date().toISOString()).slice(0,10)}.csv`;link.click();
@@ -495,11 +541,11 @@ export default function MarketScreen() {
   const arranging=editingLayout&&view==='all'&&!wall;
   const activeFilterCount=(Object.keys(DEFAULT_MARKET_MOVER_FILTERS) as (keyof MarketMoverFilters)[]).filter(key=>moverFilters[key]!==DEFAULT_MARKET_MOVER_FILTERS[key]).length;
   const filterNote=(count:number)=>count?` · ${count} on`:'';
-  const newsFilterCount=[newsQuery.trim(),newsScope!=='all',newsSource,newsSymbol,newsDays,newsOrder!=='latest'].filter(Boolean).length;
+  const newsFilterCount=[newsQuery.trim(),newsScope!=='all',newsSource,newsSymbol,newsDays,newsOrder!=='latest',mutedPublishers.length].filter(Boolean).length;
   const alertFilterCount=[alertQuery.trim(),alertSymbol,alertKind,alertStatus!=='active',alertLimit!==25].filter(Boolean).length;
   const eventFilterCount=[eventQuery.trim(),eventSymbol,eventSource,eventKind,eventDays!==30,eventLimit!==20].filter(Boolean).length;
   const wallLabels=pages[wallAt].map(id=>PANEL_LABEL[id]).join(' and ');
-  return <main className={`market-screen${wall?' ms-wall':''}`} data-view={wall?'wall':view}>
+  return <main className={`market-screen${wall?' ms-wall':''}`} data-view={wall?'wall':view} data-density={wall?'comfortable':density}>
     {wall?<header className="market-screen-header ms-wall-header">
       <div><span>FOLIO</span><h1>Market screen</h1></div>
       <div className="ms-wall-controls" role="group" aria-label="Wall display controls">
@@ -520,6 +566,8 @@ export default function MarketScreen() {
           {view==='all'&&<button type="button" aria-pressed={editingLayout} onClick={() => setEditingLayout(!editingLayout)}>{editingLayout ? 'Done arranging' : 'Arrange panels'}</button>}
           {arranging && <button type="button" onClick={() => applyLayoutPreset('default')}>Reset layout</button>}
           <button type="button" onClick={() => { const next = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('folio-theme', next); document.documentElement.dataset.theme = next; setTheme(next); }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
+          <button type="button" aria-pressed={density==='compact'} onClick={toggleDensity} title="Compact fits more rows on screen. Saved on this device.">Spacing: {DENSITY_LABEL[density]}</button>
+          <button type="button" onClick={cycleDataMode} title="Reduced mode checks prices, news and charts a third as often. Automatic follows your browser's Save-Data setting when it has one.">Data use: {DATA_MODE_LABEL[dataMode]}{dataMode==='auto'&&reduced?' (reduced)':''}</button>
           {(!notificationsOn || browserNotificationPermission()==='denied' || browserNotificationPermission()==='default') && <button type="button" onClick={() => void enableDesktopNotifications().then(() => { setNotificationsOn(true); setNotificationMessage('Notifications enabled on this device.'); }).catch(reason => setNotificationMessage(reason instanceof Error ? reason.message : 'Notifications unavailable.'))}>Enable notifications</button>}
           {!desktopNotificationsSupported() && <small>System notifications are unavailable in this window.</small>}
         </div></details>
@@ -552,6 +600,16 @@ export default function MarketScreen() {
       <button type="button" className="ms-reset" onClick={()=>updateMoverFilters({...DEFAULT_MARKET_MOVER_FILTERS})}>Reset filters</button>
       {moverFilterNotice&&<p role="status">{moverFilterNotice}</p>}
     </details>}
+    {!wall&&view!=='news'&&<details className="ms-pinned market-screen-prices" open={pinned.length>0||undefined}>
+      <summary>Pinned tickers · {pinned.length} of {MAX_PINNED}</summary>
+      {pinnedItems.shown.length>0&&<div className="market-screen-tiles">{pinnedItems.shown.map(priceButton)}</div>}
+      <div className="ms-pinned-edit">
+        <label>Pin a tracked company<select value="" onChange={event=>{if(event.target.value)togglePin(event.target.value);}} disabled={pinned.length>=MAX_PINNED}><option value="">Choose a ticker…</option>{pinnable.map(item=><option key={item.symbol} value={item.symbol}>{item.symbol} · {item.name}</option>)}</select></label>
+        {pinned.map(symbol=><button type="button" key={symbol} className="ms-pin-chip" onClick={()=>togglePin(symbol)} aria-label={`Unpin ${symbol}`}>{symbol} ×</button>)}
+      </div>
+      {pinnedItems.missing.length>0&&<small>{pinnedItems.missing.join(', ')} {pinnedItems.missing.length===1?'is':'are'} no longer on your tracked list, so nothing is shown for {pinnedItems.missing.length===1?'it':'them'}.</small>}
+      <small>Pins are kept on this device only. Prices are the saved readings shown elsewhere on this screen.</small>
+    </details>}
     {arranging && <><p className="market-layout-instructions">Drag or move panels, choose a layout, and show only the panels you use. Your layout is saved on this device.</p>
       <section className="market-layout-manager" aria-label="Market screen layout options">
         <label className="market-layout-preset">Layout preset<select aria-label="Market screen layout preset" value={layoutPreset} onChange={event=>{const value=event.target.value as LayoutPresetId;if(value!=='custom')applyLayoutPreset(value);}}>
@@ -576,7 +634,8 @@ export default function MarketScreen() {
         </div>}
         {id==='active' ? <MostActivePanel instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} limit={moverFilters.limit} onOpen={setSelectedSymbol} refreshToken={refreshRevision}/>
         : id==='breakdown' ? <MarketBreakdown quietSource instruments={snapshot.instruments} sectorBenchmarks={snapshot.sector_benchmarks} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
-        : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small></header>
+        : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small>{!wall&&<button type="button" className="text-button" disabled={!(id==='winners'?winners:losers).length} onClick={()=>void copyMovers(id,id==='winners'?winners:losers)} title="Copy this list as CSV text for a spreadsheet">Copy CSV</button>}</header>
+          {copyNote?.id===id&&<small role="status">{copyNote.text}</small>}
           <div className="market-screen-tiles">{(id==='winners'?winners:losers).map(priceButton)}</div>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
         </section> : id==='heatmap' ? <section className="market-screen-map"><MarketHeatmap instruments={snapshot.instruments} onCompany={setSelectedSymbol} defaultOpen/></section>
         : id==='hourly' ? <section className="market-screen-prices"><header><h2>Hourly moves</h2></header><small>{marketPriceFeedInfo(hourlyFeed).clockLabel} · same-day minute bars{currentHourly?` · checked ${time(currentHourly.checked_at)}`:hourly?` · last check ${time(hourly.checked_at)}; stale or mismatched readings hidden`: ' · waiting for first check'}</small>
@@ -593,8 +652,11 @@ export default function MarketScreen() {
             <label>Publisher<select value={newsSource} onChange={event=>setNewsSource(event.target.value)}><option value="">All publishers</option>{newsSources.map(source=><option key={source}>{source}</option>)}</select></label>
             <label>Published<select value={newsDays} onChange={event=>setNewsDays(Number(event.target.value) as 0|1|3|7)}><option value="0">Any saved date</option><option value="1">Past 24 hours</option><option value="3">Past 3 days</option><option value="7">Past 7 days</option></select></label>
             <label>Order<select value={newsOrder} onChange={event=>setNewsOrder(event.target.value as typeof newsOrder)}><option value="latest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-            <button type="button" onClick={()=>{setNewsQuery('');setNewsScope('all');setNewsSource('');setNewsSymbol('');setNewsDays(0);setNewsOrder('latest');}}>Reset news filters</button></div></details>
-          <small>{Math.min(filteredNews.length,30)} of {filteredNews.length} matching articles · {newsPool.length} saved groups · all linked tickers remain attached to each story</small>
+            <button type="button" onClick={()=>{setNewsQuery('');setNewsScope('all');setNewsSource('');setNewsSymbol('');setNewsDays(0);setNewsOrder('latest');}}>Reset news filters</button></div>
+            <div className="ms-muted-publishers"><label>Hide a publisher<select value="" onChange={event=>{if(event.target.value)toggleMute(event.target.value);}}><option value="">Choose a publisher…</option>{mutablePublishers.map(name=><option key={name}>{name}</option>)}</select></label>
+              {mutedPublishers.map(name=><button type="button" key={name} className="ms-pin-chip" onClick={()=>toggleMute(name)} aria-label={`Show ${name} again`}>{name} ×</button>)}
+              <small>Muted publishers are hidden from this list only, on this device only. Their stories stay saved and still appear on the News screen.</small></div></details>
+          <small>{Math.min(filteredNews.length,30)} of {filteredNews.length} matching articles · {newsPool.length} saved groups{mutedHidden?` · ${mutedHidden} hidden from publishers you muted`:''} · all linked tickers remain attached to each story</small>
           {filteredNews.slice(0,wall?8:30).map(item => <article key={item.origin+':'+item.id}><small>{item.linkedSymbols || 'Market'} · {item.source} · {time(item.published_at)}</small><h3>{item.title}</h3>{!wall&&showArticle(item)}</article>)}
           {!filteredNews.length && <p>No saved news matches these filters.</p>}
         </section> : id==='alerts' ? <section className="market-screen-alerts market-screen-box"><header><h2>Alerts <span>{filteredAlerts.length} / {alertRows.length}</span></h2><a href="/?view=alerts">Alert inbox</a></header>
@@ -615,7 +677,7 @@ export default function MarketScreen() {
         <div className="market-screen-company-price"><strong>{price(selected)==null?'—':`$${price(selected)!.toFixed(2)}`}</strong><b>{percent(selected.indicators.daily_pct)}</b>
           <small>{selected.market_quote ? `${marketPriceFeedInfo(selected.market_quote.feed).clockLabel} · ${time(selected.market_quote.timestamp)}` : `Daily close · ${selected.quote?.date || 'unavailable'}`}</small></div>
         <p>{selected.groups.join(' · ')}</p>
-        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone} marketQuote={selected.market_quote} loadState={chart.partial&&!chart.bars.length&&!chart.intraday.length?'error':'ready'} onRetry={()=>setChartRetry(value=>value+1)}/>{chart.partial&&<p role="status">Some chart data could not refresh. <button type="button" className="text-button" onClick={()=>setChartRetry(value=>value+1)}>Try again</button></p>}</>:<p>Loading chart…</p>}</Suspense>
+        <Suspense fallback={<p>Loading chart…</p>}>{chart?.symbol===selected.symbol?<><InteractiveProChart key={selected.symbol} bars={chart.bars} intradayBars={chart.intraday} events={snapshot.events.filter(event=>event.symbol===selected.symbol)} symbol={selected.symbol} companyName={selected.name} pricesConfigured={Boolean(selected.market_quote||selected.quote)} timeZone={snapshot.settings.timezone} marketQuote={selected.market_quote} compareChoices={compareChoices} loadCompareBars={loadCompareBars} loadState={chart.partial&&!chart.bars.length&&!chart.intraday.length?'error':'ready'} onRetry={()=>setChartRetry(value=>value+1)}/>{chart.partial&&<p role="status">Some chart data could not refresh. <button type="button" className="text-button" onClick={()=>setChartRetry(value=>value+1)}>Try again</button></p>}</>:<p>Loading chart…</p>}</Suspense>
         <h3>Performance and technicals</h3>
         <dl><div><dt>5-session price return</dt><dd>{percent(selected.indicators.return5_pct)}</dd></div><div><dt>1-month price return</dt><dd>{percent(selected.indicators.return21_pct)}</dd></div><div><dt>3-month price return</dt><dd>{percent(selected.indicators.return63_pct)}</dd></div>
           <div><dt>20-day average</dt><dd>{selected.indicators.sma20?.toFixed(2)||'—'}</dd></div><div><dt>252-day average</dt><dd>{selected.indicators.sma252?.toFixed(2)||'—'}</dd></div>
