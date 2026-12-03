@@ -80,3 +80,32 @@ export function pushTestMessage(report: Partial<PushTestReport> | null | undefin
   const base = 'Test alert created in your inbox.';
   return report.blockers?.length ? `${base} Push will not be sent yet: ${report.blockers.join(' ')}` : `${base} A push is queued for your registered devices; delivery is not confirmed, so check this device.`;
 }
+
+/** Open or close one day's alerts in the inbox. Returns a new set. */
+export function toggleDay(collapsed: ReadonlySet<string>, day: string): Set<string> {
+  const next = new Set(collapsed);
+  if (!next.delete(day)) next.add(day);
+  return next;
+}
+
+/** Alert ids on screen, in order: alerts under a collapsed day are skipped so j/k never land on a hidden one. */
+export function visibleAlertIds(groups: { day: string; alerts: Alert[] }[], collapsed: ReadonlySet<string>): string[] {
+  return groups.filter(group => !collapsed.has(group.day)).flatMap(group => group.alerts.map(alert => alert.id));
+}
+
+/** Hours until 9:00 a.m. device time on a YYYY-MM-DD date, for "snooze until". Null for a bad, past or over-30-day date (the service accepts at most 720 hours). */
+export function snoozeHoursUntilDate(dateText: string, now = Date.now()): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText);
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const target = new Date(year, month - 1, day, 9, 0, 0, 0);
+  if (target.getFullYear() !== year || target.getMonth() !== month - 1 || target.getDate() !== day) return null;
+  const hours = (target.getTime() - now) / 3_600_000;
+  return hours >= 0.01 && hours <= 720 ? hours : null;
+}
+
+/** YYYY-MM-DD in device time, the format a date input uses. */
+export function dateInputValue(ms: number): string {
+  const date = new Date(ms);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}

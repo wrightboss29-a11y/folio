@@ -9,3 +9,11 @@
 .alert-day small{font-weight:400;font-size:10px;color:#5d655e}
 .alert-card.selected{outline:2px solid #59764b;outline-offset:-2px}
 @media (max-width:640px){.alert-tools,.alert-undo,.alert-day{padding-left:17px;padding-right:17px}.alert-tools-hint{display:none}}
+button.alert-day-toggle{width:100%;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer;font:inherit;font-size:11px;font-weight:600;align-items:center;min-height:36px}
+.alert-day-toggle svg{flex:none;transition:transform .15s}
+.alert-day-toggle[aria-expanded="true"] svg{transform:rotate(90deg)}
+.alert-day-toggle:focus-visible{outline:2px solid #59764b;outline-offset:-2px}
+.alert-snooze-date{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.alert-snooze-date label{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:#26342c}
+.alert-snooze-date input{font:inherit;font-size:10px;color:#26342c;background:#ffffff;border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+@media (max-width:640px){.alert-snooze-date{width:100%}}
