@@ -1,3 +1,11 @@
+# December 3, 2026 — movers, week ahead, diagnostics, backup check
+
+**Service (additive):** `/api/watchlist/movers?window=1d|5d|1m` (watching tickers only; 5d and 1m compare saved daily closes, too few bars counts as unpriced), `/api/calendar/week` (next seven days, every day listed), `/api/diagnostics` (counts and versions only; a planted key never appears in it) and `/api/backups/<name>/check` (opens a snapshot read-only and runs a quick integrity check; only exact `folio-YYYYMMDD.sqlite3` names).
+
+**UI:** a Movers card on the Market screen with 1D, 5D and 1M, a Week ahead card on Overview, Copy diagnostics in Settings > Data & privacy, and a Check button on each local backup.
+
+Checked: 565 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems; light mode still shows one low-contrast paragraph hint per main screen (not traced to this round). Not verified: the new cards with real prices and events, and Arrange-panels does not cover the Movers card.
+
 # December 3, 2026 — allocation, 52-week range, alert strip, breadth, backups
 
 **Service (additive):** `GET /api/portfolio/allocation` (weight by group over priced holdings only; unpriced ones are listed, never valued), `/api/instruments/<SYMBOL>/range` (52-week high and low from saved daily bars, empty under 20 bars), `/api/alerts/stats`, `/api/market/breadth` (watching tickers only), `/api/export/holdings.csv` (blank, never zero, when a price is missing; formula-safe cells) and `/api/backups`. The service now takes one SQLite snapshot per day at start into `<data dir>/backups/` and keeps the newest 7. A failed snapshot never stops startup. Cost basis in the CSV is the total, not per share.
