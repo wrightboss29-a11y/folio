@@ -34,6 +34,34 @@ export function regularHours(now = Date.now()): 'regular' | 'outside' {
   return !['Sat', 'Sun'].includes(parts.weekday) && minutes >= 570 && minutes < 960 ? 'regular' : 'outside';
 }
 
+const WEEKDAY: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+/**
+ * Minutes until the regular cash session ends (when inside it) or next begins (when outside), by the New York wall clock.
+ * Exchange holidays and early closes are NOT checked. shortcut: wall-clock minutes, so the count is an hour off across a clock change; fine for a countdown label.
+ */
+export function sessionCountdown(now = Date.now()): { state: 'regular' | 'outside'; minutes: number } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date(now)).map(part => [part.type, part.value]));
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  let weekday = WEEKDAY[parts.weekday] ?? 1;
+  const tradingDay = weekday >= 1 && weekday <= 5;
+  if (tradingDay && minutes >= 570 && minutes < 960) return { state: 'regular', minutes: 960 - minutes };
+  let days = 0;
+  if (!(tradingDay && minutes < 570)) {
+    do { days++; weekday = (weekday + 1) % 7; } while (weekday === 0 || weekday === 6);
+  }
+  return { state: 'outside', minutes: days * 1440 + 570 - minutes };
+}
+
+/** "45 min", "2 h 14 min", "3 h", "2 days". */
+export function formatCountdown(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  if (total < 60) return `${total} min`;
+  if (total < 2880) { const h = Math.floor(total / 60), m = total % 60; return m ? `${h} h ${m} min` : `${h} h`; }
+  return `${Math.floor(total / 1440)} days`;
+}
+
 /** "4 min", "3 h", "2 days"; null for a missing or future time. */
 export function compactAge(from: number | null, now = Date.now()): string | null {
   if (from == null || !Number.isFinite(from)) return null;
