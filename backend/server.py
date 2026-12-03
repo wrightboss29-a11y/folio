@@ -37,6 +37,7 @@ from . import insights
 from .market_calendar import session_detail
 from . import rounds
 from . import rounds2
+from . import rounds3
 
 ROOT=Path(__file__).resolve().parents[1]
 def problem(e):
@@ -382,6 +383,19 @@ class Handler(BaseHTTPRequestHandler):
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)-{'days'} or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid alert statistics window')
                     return self.send(200,rounds.alert_stats(store,int(query.get('days',['30'])[0])))
+                if path.startswith('/api/instruments/') and path.endswith('/returns'):
+                    symbol=urllib.parse.unquote(path.removeprefix('/api/instruments/').removesuffix('/returns')).upper()
+                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    return self.send(200,rounds3.returns(store,symbol),headers={'Cache-Control':'no-store'})
+                if path in ('/api/compare','/api/portfolio/upcoming'):
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                    if set(query)-({'symbols','days'} if path=='/api/compare' else {'days'}) or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid query')
+                    try:days=int(query.get('days',['90' if path=='/api/compare' else '30'])[0])
+                    except ValueError:raise ValueError('Choose a whole number of days') from None
+                    if path=='/api/portfolio/upcoming':return self.send(200,rounds3.upcoming(store,min(max(days,1),90)),headers={'Cache-Control':'no-store'})
+                    symbols=query.get('symbols',[''])[0].split(',')
+                    if not 2<=len(symbols)<=5 or len(set(symbols))!=len(symbols) or any(s!=s.upper() or not store.instrument(s) for s in symbols):raise ValueError('Choose 2 to 5 known symbols')
+                    return self.send(200,rounds3.compare(store,symbols,min(max(days,20),365)),headers={'Cache-Control':'no-store'})
                 if path.startswith('/api/instruments/') and path.endswith('/range'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/instruments/').removesuffix('/range')).upper()
                     if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
