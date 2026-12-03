@@ -12,6 +12,6 @@ export default function TickerNote({ symbol }: { symbol: string }) {
   return <details className="ticker-note" open={startOpen}>
     <summary><span>Private note</span><small>{text.trim() ? 'Saved on this device' : 'None yet'}</small></summary>
     <textarea aria-label={`Private note for ${symbol}`} rows={3} maxLength={MAX_NOTE_LENGTH} value={text} placeholder="Why you follow it, what to check next…" onChange={event => change(event.target.value)}/>
-    <small className="ticker-note-hint" role={failed ? 'alert' : undefined}>{failed ? 'This browser would not save the note. It is kept only until you close this window.' : 'Stays on this device only. It is not synced, backed up or exported.'}</small>
+    <small className="ticker-note-hint" role={failed ? 'alert' : undefined}>{failed ? 'This browser would not save the note. It is kept only until you close this window.' : 'Stays on this device only. It is not synced or backed up; Export notes in Settings > Data & privacy includes it.'}</small>
   </details>;
 }

@@ -18,3 +18,11 @@ test('groups today: sorted by average, nulls last, dash for missing', () => {
   assert.equal(groupsView(null), null);
   assert.equal(groupsView({}), null);
 });
+
+test('private notes markdown lists newest first and has an empty state', async () => {
+  const { privateNotesMarkdown } = await import('../src/roundFourLogic.ts');
+  assert.match(privateNotesMarkdown({}), /No private notes on this device/);
+  const md = privateNotesMarkdown({ AAA: { text: 'old', updated: '2026-01-01' }, BBB: { text: ' new ', updated: '2026-02-01' } });
+  assert.ok(md.indexOf('## BBB') < md.indexOf('## AAA'));
+  assert.match(md, /\nnew\n/);
+});

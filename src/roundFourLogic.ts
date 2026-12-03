@@ -24,3 +24,10 @@ export function groupsView(data: GroupPerfData | null | undefined) {
     // Highest average first; groups with no average go last, by name.
     .sort((a, b) => a.avg === null ? (b.avg === null ? a.name.localeCompare(b.name) : 1) : b.avg === null ? -1 : b.avg - a.avg);
 }
+
+/** Markdown for the private notes kept in this browser, newest first. */
+export function privateNotesMarkdown(notes: Record<string, { text: string; updated: string }>): string {
+  const rows = Object.entries(notes).sort((a, b) => b[1].updated.localeCompare(a[1].updated));
+  if (!rows.length) return '# Private notes on this device\n\nNo private notes on this device.\n';
+  return '# Private notes on this device\n\n' + rows.map(([symbol, n]) => `## ${symbol}\n\n_Updated ${n.updated}_\n\n${n.text.trim()}\n`).join('\n');
+}

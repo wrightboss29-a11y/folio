@@ -1,8 +1,10 @@
+import { deviceStorage } from './deviceStorage';
+import { readNotes } from './tickerNotesLogic';
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { requestBlob } from './api';
 import { useFolioJson } from './useFolioJson';
-import { groupsView, type GroupPerfData } from './roundFourLogic';
+import { groupsView, privateNotesMarkdown, type GroupPerfData } from './roundFourLogic';
 import './insight-panels.css';
 import './round-four-panels.css';
 
@@ -30,7 +32,9 @@ export function ExportNotes() {
   const [status, setStatus] = useState('');
   const run = async () => {
     try {
-      const url = URL.createObjectURL(await requestBlob('/api/notes/export.md'));
+      // Private notes live only in this browser; they are added here, in the browser, and never sent to the service.
+      const saved = await (await requestBlob('/api/notes/export.md')).text();
+      const url = URL.createObjectURL(new Blob([saved.trimEnd() + '\n\n' + privateNotesMarkdown(readNotes(deviceStorage()))], { type: 'text/markdown' }));
       const a = document.createElement('a');
       a.href = url; a.download = 'folio-notes.md'; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -38,7 +42,7 @@ export function ExportNotes() {
     } catch { setStatus('The notes export is unavailable right now.'); }
   };
   return <section className="panel insight-panel" aria-label="Notes export">
-    <div className="insight-head"><div><h2>Notes</h2><p>Download saved ticker notes as one Markdown file.</p></div>
+    <div className="insight-head"><div><h2>Notes</h2><p>Download notes saved in Folio, plus the private notes on this device, as one Markdown file.</p></div>
       <button type="button" className="button secondary" onClick={() => void run()}><Download size={15} />Export notes (Markdown)</button></div>
     {status && <p className="insight-empty" role="alert">{status}</p>}
   </section>;
