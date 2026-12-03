@@ -1,0 +1,61 @@
+"""Read-only round-3 summaries: per-symbol returns, normalized comparison, upcoming holding events."""
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+from .event_dates import date_only_event_day, is_date_only_event
+from .store import parse_time
+
+BARS_BACK = {'1w': 5, '1m': 21, '3m': 63, '1y': 252}
+
+
+def _pct(last, base):
+    return (last / base - 1) * 100 if base else None
+
+
+def _closes(store, symbol):
+    return [b for b in store.bars(symbol) if b['close'] is not None]
+
+
+def returns(store, symbol):
+    """Percentage points from saved daily closes; any window without enough saved bars is null."""
+    closes = _closes(store, symbol)
+    out = {'symbol': symbol, 'as_of': None, 'last': None, 'returns': dict.fromkeys(['1w', '1m', '3m', 'ytd', '1y'])}
+    if not closes:return out
+    last = closes[-1]
+    out['as_of'], out['last'] = last['date'], last['close']
+    for key, n in BARS_BACK.items():
+        if len(closes) > n:out['returns'][key] = _pct(last['close'], closes[-1 - n]['close'])
+    prior = [b for b in closes if b['date'][:4] < last['date'][:4]]
+    if prior:out['returns']['ytd'] = _pct(last['close'], prior[-1]['close'])
+    return out
+
+
+def compare(store, symbols, days):
+    """Each symbol indexed to 100 at its own first saved close in the window; gaps stay gaps."""
+    data = {s: _closes(store, s) for s in symbols}
+    ends = [c[-1]['date'] for c in data.values() if c]
+    # Window ends at the newest saved bar among the symbols, so a stale feed still lines up.
+    start = (dt.date.fromisoformat(max(ends)) - dt.timedelta(days=days)).isoformat() if ends else ''
+    series = []
+    for s, closes in data.items():
+        window = [b for b in closes if b['date'] > start]
+        base = window[0]['close'] if window else None
+        series.append({'symbol': s, 'points': [{'date': b['date'], 'value': b['close'] / base * 100} for b in window] if base else []})
+    return {'days': days, 'series': series}
+
+
+def upcoming(store, days, today=None):
+    """Saved events for current holdings from today through today+days-1, in the settings timezone."""
+    zone = ZoneInfo(store.settings()['timezone'])
+    start = today or dt.datetime.now(zone).date()
+    end = start + dt.timedelta(days=days - 1)
+    held = {r['symbol'] for r in store.rows('SELECT symbol FROM positions WHERE quantity>0')}
+    items = []
+    for e in store.rows('SELECT * FROM events WHERE occurs_at IS NOT NULL ORDER BY occurs_at,id'):
+        if e['symbol'] not in held:continue
+        try:
+            day = date_only_event_day(e, zone.key) if is_date_only_event(e) else parse_time(e['occurs_at']).astimezone(zone).date()
+        except (ValueError, TypeError, KeyError):continue
+        if start <= day <= end:items.append({'date': day.isoformat(), 'symbol': e['symbol'], 'title': e['title'], 'kind': e['kind']})
+    items.sort(key=lambda i: i['date'])
+    return {'days': days, 'items': items}
