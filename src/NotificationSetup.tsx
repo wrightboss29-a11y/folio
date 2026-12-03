@@ -4,6 +4,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { isPermissionGranted } from '@tauri-apps/plugin-notification';
 import './notification-setup.css';
 import { request } from './api';
+import { markNotificationTested } from './firstRunChecklistLogic';
+import { deviceStorage } from './deviceStorage';
 import {
   alertSoundEnabled, desktopNotificationsEnabled, disableDesktopNotifications, enableDesktopNotifications,
   notificationRuntime, runNotificationTest, setAlertSoundEnabled,
@@ -54,7 +56,7 @@ export default function NotificationSetup({ quiet }: { quiet?: QuietHours }) {
     setBusy('');
   };
   const turnOff = () => { disableDesktopNotifications(); setEnabled(false); };
-  const test = async () => { setBusy('test'); setResult(null); setResult(await runNotificationTest()); setBusy(''); };
+  const test = async () => { setBusy('test'); setResult(null); const tested = await runNotificationTest(); setResult(tested); if (tested.status === 'shown' || tested.status === 'sent') markNotificationTested(deviceStorage()); setBusy(''); };
   const outcome = result ? testResultView(result) : null;
   const on = enabled && runtime !== 'none';
 

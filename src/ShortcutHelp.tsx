@@ -2,7 +2,7 @@
 // Mirrors the handlers in App.tsx (section keys, search) and the alert inbox (j/k/e/s).
 export const SHORTCUT_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'Go to', rows: [['O', 'Overview'], ['W', 'Watchlists'], ['P', 'Portfolio'], ['E', 'Events'], ['A', 'Alerts'], ['N', 'News'], ['R', 'Reports'], ['I', 'Analysis']] },
-  { title: 'Anywhere', rows: [['Ctrl / ⌘ K', 'Search companies and sections'], ['?', 'Show this list'], ['Esc', 'Close a window']] },
+  { title: 'Anywhere', rows: [['Ctrl / ⌘ K', 'Search companies, sections and actions'], ['?', 'Show this list'], ['Esc', 'Close a window']] },
   { title: 'Alert inbox', rows: [['J / K', 'Next / previous alert'], ['E', 'Mark selected read or unread'], ['S', 'Snooze selected for 1 hour']] },
 ];
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { withPanelBoundary } from './PanelBoundary';
 import { startVisibleInterval } from './visibleInterval';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, Printer, Search, Trash2 } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
 import { request } from './api';
 import { buildCalendarIcs, calendarCategories, calendarCategory, calendarDateKey, calendarEventDateKey, dateKeyInTimeZone, isCalendarEventInWindow, formatEventTime, monthGridDays, type CalendarCategory } from './calendar';
@@ -9,6 +9,7 @@ import { hasEarningsFactRestatement, isLimitedEarningsPeriodAnalysis } from './n
 import { defaultCalendarPreferences, filterCalendarEvents, isUpcomingCalendarEvent, readCalendarPreferences, type CalendarPreferences } from './calendarFilters';
 import { moveCalendarDay } from './calendarNavigation';
 import './calendarViews.css';
+import './calendar-print.css';
 import './ux.css';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -219,7 +220,7 @@ function EventsCalendar({ events, instruments, reminderHours, timezone, onAdd, o
       </div>
     </div>
     </details>
-    <div className="calendar-view-toolbar"><div className="calendar-view-switch" role="group" aria-label="Calendar view"><button type="button" aria-pressed={preferences.view === 'month'} onClick={() => updatePreferences({ view: 'month' })}><CalendarDays size={14}/>Month</button><button type="button" aria-pressed={preferences.view === 'agenda'} onClick={() => updatePreferences({ view: 'agenda' })}><List size={14}/>Agenda</button></div>{preferences.view === 'agenda' && <label className="calendar-market-toggle"><input type="checkbox" checked={preferences.agendaIncludePast} onChange={event => updatePreferences({ agendaIncludePast: event.target.checked })}/>Show past events</label>}<button type="button" className="text-button" disabled={!nextEvent} onClick={() => nextEvent && selectEvent(nextEvent)}>Next matching event <ChevronRight size={14}/></button></div>
+    <div className="calendar-view-toolbar"><div className="calendar-view-switch" role="group" aria-label="Calendar view"><button type="button" aria-pressed={preferences.view === 'month'} onClick={() => updatePreferences({ view: 'month' })}><CalendarDays size={14}/>Month</button><button type="button" aria-pressed={preferences.view === 'agenda'} onClick={() => updatePreferences({ view: 'agenda' })}><List size={14}/>Agenda</button></div>{preferences.view === 'agenda' && <label className="calendar-market-toggle"><input type="checkbox" checked={preferences.agendaIncludePast} onChange={event => updatePreferences({ agendaIncludePast: event.target.checked })}/>Show past events</label>}<button type="button" className="text-button" disabled={!nextEvent} onClick={() => nextEvent && selectEvent(nextEvent)}>Next matching event <ChevronRight size={14}/></button>{preferences.view === 'agenda' && <button type="button" className="text-button" onClick={() => window.print()}><Printer size={14}/>Print agenda</button>}</div>
     <p className="calendar-filter-note">Type counts show saved dates in this month that match the other filters, including types you have hidden. Filters and view are saved on this device and apply to calendar export. Major dates is a transparent title-based shortcut; it does not establish regulatory materiality. Past dates record source schedules, not confirmation that events occurred. Group and company views include leveraged funds’ underlying issuers. Manage notification rules in Alerts.</p>
     {preferences.view === 'month' ? <div className="calendar-grid" role="grid" aria-label={monthLabel}>
       <div role="row" className="calendar-week">{WEEKDAYS.map(day => <div className="calendar-weekday" role="columnheader" key={day}>{day}</div>)}</div>
