@@ -23,6 +23,12 @@ export async function request<T = unknown>(path: string, body?: unknown, method?
         throw new Error(data.error || 'The monitor is unavailable');
     return data;
 }
+export async function requestBlob(path: string): Promise<Blob> {
+    const response = await fetch(base + path, { credentials: 'include', headers: token ? { Authorization: 'Bearer ' + token } : {}, signal: AbortSignal.timeout(25000) });
+    if (!response.ok)
+        throw new Error('The monitor is unavailable');
+    return response.blob();
+}
 export async function login(key?: string) { const d = await request<{
     token: string;
 }>(key ? '/api/login' : '/api/local-session', key ? { key } : {}); token = d.token; sessionStorage.setItem('folio-session', token); }

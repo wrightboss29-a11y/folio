@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Download, Keyboard, Maximize, Monitor, RefreshCw } from 'lucide-react';
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import MarketBenchmarkStrip from './MarketBenchmarkStrip';
+import { BreadthChip } from './InsightPanels';
 import SessionSparkline from './SessionSparkline';
 import MarketBreakdown from './MarketBreakdown';
 import MostActivePanel from './MostActivePanel';
@@ -554,7 +555,7 @@ export default function MarketScreen() {
         <button type="button" onClick={()=>setWallMode(false)}>Exit wall display</button>
       </div>
     </header>:<header className="market-screen-header">
-      <div><span>FOLIO</span><h1>Market screen</h1><p>Times in {snapshot.settings.timezone.replace('_',' ')}</p></div>
+      <div><span>FOLIO</span><h1>Market screen</h1><p>Times in {snapshot.settings.timezone.replace('_',' ')}</p><BreadthChip/></div>
       <div className="ms-views" role="group" aria-label="Screen view">{SCREEN_VIEWS.map(id=><button type="button" key={id} aria-pressed={view===id} onClick={()=>chooseView(id)}>{VIEW_LABEL[id]}</button>)}</div>
       <nav aria-label="Screen actions"><a href="/?view=overview">Open Folio</a>
         <button type="button" onClick={()=>setWallMode(true)} title="Large type, panels rotate, no controls (W)"><Monitor size={16}/>Wall display</button>
