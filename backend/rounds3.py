@@ -6,10 +6,20 @@ from .event_dates import date_only_event_day, is_date_only_event
 from .store import parse_time
 
 BARS_BACK = {'1w': 5, '1m': 21, '3m': 63, '1y': 252}
+# Calendar days the base bar may lie behind the last one; a gap in saved history beyond this means not enough history.
+MAX_SPAN = {5: 10, 21: 35, 63: 100, 252: 380}
 
 
 def _pct(last, base):
     return (last / base - 1) * 100 if base else None
+
+
+def base_close(closes, n):
+    """Close n bars before the last, or None when there are too few bars or a gap makes the window span too long."""
+    if len(closes) <= n:return None
+    base = closes[-1 - n]
+    if dt.date.fromisoformat(closes[-1]['date'][:10]) - dt.date.fromisoformat(base['date'][:10]) > dt.timedelta(days=MAX_SPAN[n]):return None
+    return base['close']
 
 
 def _closes(store, symbol):
@@ -24,9 +34,9 @@ def returns(store, symbol):
     last = closes[-1]
     out['as_of'], out['last'] = last['date'], last['close']
     for key, n in BARS_BACK.items():
-        if len(closes) > n:out['returns'][key] = _pct(last['close'], closes[-1 - n]['close'])
+        out['returns'][key] = _pct(last['close'], base_close(closes, n))
     prior = [b for b in closes if b['date'][:4] < last['date'][:4]]
-    if prior:out['returns']['ytd'] = _pct(last['close'], prior[-1]['close'])
+    if prior and int(prior[-1]['date'][:4]) == int(last['date'][:4]) - 1:out['returns']['ytd'] = _pct(last['close'], prior[-1]['close'])
     return out
 
 
