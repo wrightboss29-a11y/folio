@@ -8,7 +8,7 @@ export type ChecklistStep = { id: 'keys' | 'company' | 'holding' | 'notification
 export function checklistSteps(input: ChecklistInput): ChecklistStep[] {
   return [
     { id: 'keys', label: 'Save a price-data key', hint: 'Alpaca or Massive keys. Without one, prices stay empty.', done: input.priceKeySaved },
-    { id: 'company', label: 'Confirm a company', hint: 'Confirm the identity of one company you follow.', done: input.confirmedCompanies > 0 },
+    { id: 'company', label: 'Confirm a company', hint: 'Add a company, or confirm the identity of one you follow.', done: input.confirmedCompanies > 0 },
     { id: 'holding', label: 'Add a holding', hint: 'Optional: enter shares and cost to see portfolio figures.', done: input.holdings > 0 },
     { id: 'notifications', label: 'Test notifications', hint: 'Send a test and check that it reaches this device.', done: input.notificationTested },
   ];
