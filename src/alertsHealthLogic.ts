@@ -1,14 +1,14 @@
 // Pure helpers for the alert digest, alert cooldowns and source health panels. Nothing here estimates a value:
 // anything the service did not send is shown as "unknown" or "—".
 
-// Mirrors RULE_KINDS in backend/store.py (labels as in the alert rule form). Kinds the service knows but this list
+// The one list of alert kind labels (rule form, alert list, digest). Mirrors RULE_KINDS in backend/store.py. Kinds the service knows but this list
 // does not are still shown, under their raw name.
 export const ALERT_KIND_LABELS: Record<string, string> = {
   filing: 'SEC filing', company: 'All company releases', company_results: 'Earnings and guidance', company_deals: 'Acquisitions and contracts',
   company_leadership: 'Leadership and board changes', company_capital: 'Dividends and capital actions',
   company_risks: 'Regulatory, clinical, financial and operations risks', company_ai_infrastructure: 'AI products and infrastructure',
   sector_nuclear: 'Nuclear sector milestone', earnings: 'Earnings reminder', macro: 'U.S. economic & Fed calendar',
-  rsi_below: 'RSI below', rsi_above: 'RSI above', daily_move: 'Daily move, either direction', intraday_high: 'Price above the observed session high',
+  rsi_below: 'RSI below', rsi_above: 'RSI above', daily_move: 'Daily move, either direction (%)', intraday_high: 'Price above the observed session high',
   high52: 'New 252-session high', low52: 'New 252-session low', price_above: 'Price above', price_below: 'Price below',
   volume: 'Volume ratio above', drawdown: 'Drawdown below', sma20_cross: '20-day average cross', sma50_cross: '50-day average cross',
   sma252_cross: '52-week average cross', macd_bullish_cross: 'MACD bullish crossover', macd_bearish_cross: 'MACD bearish crossover',

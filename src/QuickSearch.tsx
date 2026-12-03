@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowRight, Clock3, Search, Trash2 } from 'lucide-react';
 import type { Instrument } from './types';
 import { matchActions, normalizeSearch as normalize } from './quickActionsLogic';
@@ -29,8 +29,10 @@ function readRecent(): RecentSearch[] {
   }
 }
 
-export default function QuickSearch({ instruments, sections, actions = [], onCompany, onSection }: {
+export default function QuickSearch({ instruments, sections, actions = [], onCompany, onSection, everything }: {
   instruments: Instrument[];
+  /** Optional second tab, "Everything": the service-wide search. Without it no tab row is shown. */
+  everything?: ReactNode;
   sections: readonly string[];
   actions?: readonly QuickAction[];
   onCompany: (symbol: string) => void;
@@ -41,6 +43,7 @@ export default function QuickSearch({ instruments, sections, actions = [], onCom
   const [scope, setScope] = useState<Scope>('all');
   const [recent, setRecent] = useState<RecentSearch[]>(readRecent);
   const [status, setStatus] = useState('');
+  const [panel, setPanel] = useState<'quick' | 'everything'>('quick');
 
   const groups = useMemo(() => {
     const term = normalize(query.trim());
@@ -100,7 +103,20 @@ export default function QuickSearch({ instruments, sections, actions = [], onCom
   // Keep the arrow-key selection visible inside the scrolling list.
   useEffect(() => { document.getElementById(`${listId}-${current}`)?.scrollIntoView({ block: 'nearest' }); }, [current, results.length]);
 
+  const panels = [{ value: 'quick', label: 'Companies and sections' }, { value: 'everything', label: 'Everything' }] as const;
+  function tabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 'quick' : event.key === 'End' ? 'everything' : panel === 'quick' ? 'everything' : 'quick'; // two tabs: left and right both switch
+    setPanel(next);
+    document.getElementById(`quick-search-tab-${next}`)?.focus();
+  }
+
   return <div className="quick-search">
+    {everything && <div className="r6-tabs" role="tablist" aria-label="Search mode">
+      {panels.map(tab => <button key={tab.value} id={`quick-search-tab-${tab.value}`} type="button" role="tab" aria-selected={panel === tab.value} aria-controls={`quick-search-panel-${tab.value}`} tabIndex={panel === tab.value ? 0 : -1} className={panel === tab.value ? 'selected' : ''} onClick={() => setPanel(tab.value)} onKeyDown={tabKey}>{tab.label}</button>)}
+    </div>}
+    <div id="quick-search-panel-quick" role={everything ? 'tabpanel' : undefined} aria-labelledby={everything ? 'quick-search-tab-quick' : undefined} hidden={panel !== 'quick'}>
     <div className="quick-search-field"><Search size={18}/><input data-quick-search autoComplete="off" type="search" role="combobox" aria-label="Search companies, sections and actions" aria-autocomplete="list" aria-expanded={results.length > 0} aria-controls={listId} aria-activedescendant={results.length ? `${listId}-${current}` : undefined} placeholder="Search a ticker, company, section, or action" value={query} onChange={event => { setQuery(event.target.value); setActive(0); setStatus(''); }} onKeyDown={event => {
       if (event.key === 'ArrowDown' && results.length) { event.preventDefault(); setActive((current + 1) % results.length); }
       else if (event.key === 'ArrowUp' && results.length) { event.preventDefault(); setActive((current + results.length - 1) % results.length); }
@@ -122,5 +138,7 @@ export default function QuickSearch({ instruments, sections, actions = [], onCom
       </button>) : <p role="status">{scope === 'recent' ? 'No recent searches yet. Choose a company or section to save it here.' : 'No matching tracked company or section.'}</p>}
     </div>
     <p className="quick-search-status" role="status" aria-live="polite">{status}</p>
+    </div>
+    {everything && <div id="quick-search-panel-everything" role="tabpanel" aria-labelledby="quick-search-tab-everything" hidden={panel !== 'everything'}>{everything}</div>}
   </div>;
 }
