@@ -3,6 +3,7 @@ import { Bell, Download, Keyboard, Maximize, Monitor, RefreshCw } from 'lucide-r
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import MarketBenchmarkStrip from './MarketBenchmarkStrip';
 import { BreadthChip } from './InsightPanels';
+import { WatchlistMovers } from './RoundTwoPanels';
 import SessionSparkline from './SessionSparkline';
 import MarketBreakdown from './MarketBreakdown';
 import MostActivePanel from './MostActivePanel';
@@ -575,6 +576,7 @@ export default function MarketScreen() {
       </nav>
     </header>}
     <MarketStatusBar status={marketStatus} feed={selectedFeed} timeZone={snapshot.settings.timezone} monitorAt={lastOkAt} connectionLost={!!error} onConnect={()=>window.location.assign('/?view=settings')}/>
+    {!wall&&<WatchlistMovers/>}
     {showNotifications&&!wall&&<section className="market-screen-box market-notification-panel" aria-label="New notifications">
       <header><h2>Notifications</h2><a href="/?view=alerts">Open inbox</a></header>
       {alertActionMessage&&<p role="status">{alertActionMessage}</p>}
