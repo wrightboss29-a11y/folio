@@ -1,0 +1,45 @@
+import { useState } from 'react';
+import { Download } from 'lucide-react';
+import { requestBlob } from './api';
+import { useFolioJson } from './useFolioJson';
+import { groupsView, type GroupPerfData } from './roundFourLogic';
+import './insight-panels.css';
+import './round-four-panels.css';
+
+export function GroupsToday() {
+  const { data, loading } = useFolioJson<GroupPerfData>('/api/groups/performance');
+  const rows = groupsView(data);
+  return <section className="panel insight-panel r4-groups" aria-label="Groups today">
+    <div className="insight-head"><div><h2>Groups today</h2><p>Average day change of priced companies in each group{data?.as_of ? ` · as of ${data.as_of}` : ''}.</p></div></div>
+    {loading ? <p className="insight-empty" role="status">Loading groups…</p>
+      : !rows ? <p className="insight-empty">Group performance is unavailable right now.</p>
+        : !rows.length ? <p className="insight-empty">No groups yet.</p>
+          : <ul className="r4-rows">{rows.map(r => <li key={r.name}>
+            <strong className="r4-name">{r.name}</strong>
+            <b className={`r4-avg r4-${r.tone}`}>{r.text}</b>
+            <small>{r.priced}</small>
+            <span className="r4-movers">
+              <span>Best <span className={`r4-${r.best?.tone ?? 'none'}`}>{r.best ? `${r.best.symbol} ${r.best.text}` : '—'}</span></span>
+              <span>Worst <span className={`r4-${r.worst?.tone ?? 'none'}`}>{r.worst ? `${r.worst.symbol} ${r.worst.text}` : '—'}</span></span>
+            </span>
+          </li>)}</ul>}
+  </section>;
+}
+
+export function ExportNotes() {
+  const [status, setStatus] = useState('');
+  const run = async () => {
+    try {
+      const url = URL.createObjectURL(await requestBlob('/api/notes/export.md'));
+      const a = document.createElement('a');
+      a.href = url; a.download = 'folio-notes.md'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus('');
+    } catch { setStatus('The notes export is unavailable right now.'); }
+  };
+  return <section className="panel insight-panel" aria-label="Notes export">
+    <div className="insight-head"><div><h2>Notes</h2><p>Download saved ticker notes as one Markdown file.</p></div>
+      <button type="button" className="button secondary" onClick={() => void run()}><Download size={15} />Export notes (Markdown)</button></div>
+    {status && <p className="insight-empty" role="alert">{status}</p>}
+  </section>;
+}
