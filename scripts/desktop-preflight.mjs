@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails fast, before the slow Tauri build, when the installer inputs are wrong.
 //   node scripts/desktop-preflight.mjs            frontend build, icons, matching versions
-//   node scripts/desktop-preflight.mjs --monitor  also the staged service the macOS app bundles
+//   node scripts/desktop-preflight.mjs --monitor  also the staged service the desktop apps bundle
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +28,7 @@ export function preflightProblems(root, { monitor = false } = {}) {
   if (new Set(Object.values(versions)).size !== 1) problems.push(`versions differ: ${JSON.stringify(versions)}`);
 
   if (monitor) {
-    for (const file of ['backend/server.py', 'dist/index.html', 'scripts/Open Folio.command', 'scripts/open_folio_mac.py']) need(`src-tauri/folio-monitor/${file}`, 'the staged service inside the macOS app; run scripts/package_folio_mac.py --stage-monitor');
+    for (const file of ['backend/server.py', 'dist/index.html', 'scripts/Open Folio.command', 'scripts/open_folio_mac.py']) need(`src-tauri/folio-monitor/${file}`, 'the staged service inside the desktop app; run scripts/package_folio_mac.py --stage-monitor');
   }
   return problems;
 }

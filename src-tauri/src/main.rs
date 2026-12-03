@@ -93,7 +93,7 @@ fn install_crash_log() {
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-async fn start_mac_monitor(app: AppHandle) -> Result<(), String> {
+async fn start_local_monitor(app: AppHandle) -> Result<(), String> {
     let launcher = app
         .path()
         .resource_dir()
@@ -119,9 +119,53 @@ async fn start_mac_monitor(app: AppHandle) -> Result<(), String> {
     .map_err(|error| error.to_string())?
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows: start the bundled service with the user's own Python 3.11+, or reuse one already on port 8766.
+#[cfg(windows)]
 #[tauri::command]
-fn start_mac_monitor() {}
+async fn start_local_monitor(app: AppHandle) -> Result<(), String> {
+    let root = app.path().resource_dir().map_err(|error| error.to_string())?.join("folio-monitor");
+    // Development still uses the monitor started by the developer.
+    if !root.join("scripts/open_folio_mac.py").is_file() {
+        return Ok(());
+    }
+    let data = app.path().app_data_dir().map_err(|error| error.to_string())?.join("data");
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::os::windows::process::CommandExt;
+        const NO_WINDOW: u32 = 0x0800_0000;
+        let mut last = String::new();
+        for (program, prefix) in [("py", Some("-3")), ("python", None), ("python3", None)] {
+            let mut command = std::process::Command::new(program);
+            command.args(prefix);
+            command
+                .arg(root.join("scripts/open_folio_mac.py"))
+                .arg("--service-only")
+                .arg("--data-dir")
+                .arg(&data)
+                .current_dir(&root)
+                .env("PYTHONPATH", root.join("vendor"))
+                .creation_flags(NO_WINDOW);
+            match command.output() {
+                Ok(output) if output.status.success() => return Ok(()),
+                // The launcher itself answered (its messages start with "Folio"): another Python would fail the same way.
+                // Anything else is "no usable Python" (py launcher, Microsoft Store stub), so try the next name.
+                Ok(output) => {
+                    let text = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+                    if text.starts_with("Folio") {
+                        return Err(text);
+                    }
+                }
+                Err(error) => last = error.to_string(),
+            }
+        }
+        Err(format!("Folio needs Python 3.11 or newer (python.org). {last}").trim().to_owned())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+#[tauri::command]
+fn start_local_monitor() {}
 
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -203,7 +247,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             set_background_mode,
-            start_mac_monitor,
+            start_local_monitor,
             send_test_notification,
             desktop_info,
             set_tray_unread

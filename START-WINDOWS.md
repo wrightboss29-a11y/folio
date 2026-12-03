@@ -7,10 +7,12 @@ The installer comes from the **Build desktop installers** run on GitHub (Actions
 
 1. Run the `.exe`. Windows SmartScreen says "Windows protected your PC": press **More info**, then **Run anyway**.
    It installs for your user only and needs no administrator rights. It installs Microsoft WebView2 if missing.
-2. The installed app is only the Folio window. It does not contain the monitor, because a second bundled
-   monitor would start a second, empty database on port 8766. Keep using the existing launcher
-   (`scripts/Open-Folio-Windows.cmd`, or the sign-in shortcut) so the monitor with your saved data is running;
-   it needs Python 3.11 or newer on PATH. If the monitor is not running the app shows connection errors.
+2. The installed app now carries the Folio service and starts it for you, using **Python 3.11 or newer**
+   (install it from python.org and tick "Add python.exe to PATH"). Its data lives in
+   `%APPDATA%\com.wright.folio\data` and starts empty: use **Settings > Data & privacy > Move your data**
+   to bring in tickers, holdings, rules and presets from your old Folio, then enter your Alpaca keys under
+   **Settings > Market data**. If your own launcher's monitor is already running on port 8766 (same version),
+   the app uses it and your saved data as before; it never starts a second service on that port.
 3. Notifications: in Folio open **Settings > Desktop notifications**, press **Turn on desktop notifications**,
    then **Send test notification**. Notifications show as "Folio" only for the installed app (a copy run from a
    build folder shows as Windows PowerShell). If nothing appears, open **Settings > System > Notifications**, turn

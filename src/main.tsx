@@ -28,8 +28,8 @@ window.matchMedia?.('print').addEventListener?.('change', e => (e.matches ? prin
 const inClaude = !!(window as unknown as { __FOLIO_CLAUDE__?: boolean }).__FOLIO_CLAUDE__;
 const isMarketScreen = new URLSearchParams(location.search).get('view') === 'screen' || (inClaude && location.hash === '#market-screen');
 if (isMarketScreen) document.documentElement.dataset.screen = 'true';
-const macLocal = native && location.protocol === 'tauri:' && base === 'http://127.0.0.1:8766' && !isMarketScreen;
-const startup = macLocal ? invoke('start_mac_monitor')
+const localMonitor = native && base === 'http://127.0.0.1:8766' && !isMarketScreen;
+const startup = localMonitor ? invoke('start_local_monitor')
     .then(() => '', error => String(error || 'Could not start the local Folio monitor.')) : null;
 
 function FolioRoot() {
@@ -44,7 +44,7 @@ function FolioRoot() {
         window.addEventListener('storage', follow);
         return () => window.removeEventListener('storage', follow);
     }, []);
-    if (startupMessage === null) return <main className="loading-screen" role="status">Starting Folio on this Mac…</main>;
+    if (startupMessage === null) return <main className="loading-screen" role="status">Starting Folio…</main>;
     if (isMarketScreen) return <Suspense fallback={<main role="status">Loading market screen…</main>}><MarketScreen/></Suspense>;
     return <>{startupMessage&&<div className="panel research-pad" role="alert"><strong>Folio could not start its local monitor.</strong> {startupMessage} <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div>}<App/>{restored&&<div className="preset-banner" role="status">Preferences restored from your saved copy — reload to apply <button className="button secondary" onClick={()=>location.reload()}>Reload</button></div>}<button type="button" className="folio-theme-switch" onClick={() => {
         const next = theme === 'dark' ? 'light' : 'dark';
