@@ -25,6 +25,12 @@ CODES = {400: 'bad_request', 401: 'unauthorized', 403: 'forbidden', 404: 'not_fo
 BACKUP_NAME = re.compile(r'folio-\d{4}-\d{2}-\d{2}\.sqlite3')
 
 
+def _ticker(item):
+    """Upper-case ticker text of an import row; a missing or non-text symbol is '' (str(None) would become the ticker "NONE")."""
+    value = item.get('symbol') if isinstance(item, dict) else None
+    return value.strip().upper() if isinstance(value, str) else ''
+
+
 def error_code(status):
     """Stable machine-readable code for an error status, so the UI need not match message text."""
     return CODES.get(status, 'server_error' if status >= 500 else 'error')
@@ -92,6 +98,12 @@ def state_etag(snapshot):
     return '"' + hashlib.sha256(body.encode()).hexdigest()[:32] + '"'
 
 
+def etag_path(path):
+    """Read-only list answers that support If-None-Match (the 304 saves re-sending an unchanged body)."""
+    from . import insights
+    return path in insights.ETAG_PATHS or path.startswith(insights.ETAG_PREFIXES)
+
+
 def etag_matches(header, etag):
     return bool(header) and (header.strip() == '*' or etag in [x.strip().removeprefix('W/') for x in header.split(',')])
 
@@ -133,7 +145,7 @@ def validate_import(store, payload):
     have = {i['symbol']: i for i in store.instruments()}
     incoming = {}
     for n, item in enumerate(sections['instruments']):
-        symbol = str(item.get('symbol', '')).strip().upper() if isinstance(item, dict) else ''
+        symbol = _ticker(item)
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}', symbol):
             bad('instruments', n, 'Invalid ticker.', symbol or None)
             continue
@@ -149,7 +161,7 @@ def validate_import(store, payload):
         else:
             incoming[symbol] = item
     for n, item in enumerate(sections['positions']):
-        symbol = str(item.get('symbol', '')).strip().upper() if isinstance(item, dict) else ''
+        symbol = _ticker(item)
         try:
             q = finite(item.get('quantity'), 'quantity', 0)
             cost = finite(item.get('avg_cost'), 'average cost', 0)
@@ -205,7 +217,9 @@ def rotate_backup(store, folder, keep, moment=None):
     if not target.exists():
         store.backup(target)  # writes a temp file, verifies it, then moves it into place
         created = target
-    for old in sorted(f for f in folder.iterdir() if BACKUP_NAME.fullmatch(f.name))[:-keep]:
+    # A file dated in the future (clock moved back, copied from elsewhere) must not count toward `keep`
+    # or it would push real backups out; it is left alone.
+    for old in sorted(f for f in folder.iterdir() if BACKUP_NAME.fullmatch(f.name) and f.name[6:16] <= day)[:-keep]:
         old.unlink(missing_ok=True)
     return created
 
