@@ -53,7 +53,8 @@ function CooldownItem({ row }: { row: CooldownRow }) {
       <span>hours</span>
       <button type="submit" className="button secondary" disabled={busy || hours === String(saved)}>Save</button>
     </form>
-    {status && <small id={id + '-msg'} className={status.error ? 'ah-error' : 'ah-ok'} role={status.error ? 'alert' : 'status'}>{status.text}</small>}
+    {status?.error ? <small id={id + '-msg'} className="ah-error" role="alert">{status.text}</small>
+      : <small id={id + '-msg'} className="ah-ok" role="status">{status?.text}</small>}
   </li>;
 }
 

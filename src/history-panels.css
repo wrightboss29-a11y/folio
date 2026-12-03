@@ -8,3 +8,4 @@
 .hp-list .hp-meta{flex:1 1 140px}
 .hp-list .hp-title{flex:1 1 100%;color:#26342c}
 .hp-list a{color:#40563a;text-decoration:underline;text-underline-offset:2px}
+.hp-status:empty{position:absolute}

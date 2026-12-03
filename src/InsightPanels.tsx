@@ -26,14 +26,14 @@ export function PortfolioAllocation() {
           <div className="alloc-label"><strong>{row.name}</strong><span>{row.percent} · {row.value}{row.count != null ? ` · ${row.count} holding${row.count === 1 ? '' : 's'}` : ''}</span></div>
           <div className="alloc-track" aria-hidden="true"><i style={{ width: `${row.width}%` }} /></div></li>)}</ul>}
     {view?.unpriced ? <p className="insight-note">{view.unpricedNote}.</p> : null}
-    {status && <p className="insight-note" role="status">{status}</p>}
+    {status && <p className="insight-note" role="alert">{status}</p>}
   </section>;
 }
 
 export function Range52Week({ symbol }: { symbol: string }) {
   const { data, loading } = useFolioJson<RangeData>(`/api/instruments/${encodeURIComponent(symbol)}/range`);
   const view = rangeView(data);
-  return <div className="range-52w" aria-label="52-week range">
+  return <div className="range-52w" role="group" aria-label="52-week range">
     <strong>52-week range</strong>
     {loading ? <span className="insight-empty">Loading…</span>
       : !view ? <span className="insight-empty">—</span>

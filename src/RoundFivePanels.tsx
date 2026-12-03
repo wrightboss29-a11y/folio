@@ -108,11 +108,11 @@ export function ArchivedTickers({ instruments, onChanged }: { instruments: Instr
         : !rows.length ? <p className="insight-empty">Nothing is archived.</p>
           : <ul className="r5-list">{rows.map(r => <li key={r.symbol}><strong>{r.symbol}</strong><span>{r.name}{r.archived_at ? ` · archived ${r.archived_at.slice(0, 10)}` : ''}</span>
             <button type="button" className="button secondary r5-row-action" disabled={busy} aria-label={`Restore ${r.symbol}`} onClick={() => void run('restore', [r.symbol])}><RotateCcw size={14} />Restore</button></li>)}</ul>}
-    {result && <div className="r5-result" role="status">
+    <div role="status">{result && <div className="r5-result">
       <p className="r5-summary">{result.changed.length ? `${verb(result.action)} ${result.changed.join(', ')}.` : `Nothing was ${result.action === 'archive' ? 'archived' : 'restored'}.`}</p>
       {result.skipped.length > 0 && <ul className="r5-list">{result.skipped.map(s => <li key={s.symbol}><strong>{s.symbol}</strong><span>{s.reason}</span></li>)}</ul>}
       {result.undo.symbols.length > 0 && <button type="button" className="button secondary" disabled={busy} onClick={() => void run(result.undo.action, result.undo.symbols)}><RotateCcw size={14} />Undo</button>}
-    </div>}
+    </div>}</div>
     <details className="r5-bulk">
       <summary>Archive several tickers</summary>
       {!candidates.length ? <p className="insight-empty">No tickers to archive. Tickers with a current holding cannot be archived.</p> : <>

@@ -32,7 +32,7 @@ export function RemovedHoldings({ onChanged }: { onChanged?: () => void | Promis
           : <ul className="r5-list">{rows.map(r => <li key={r.symbol}><strong>{r.symbol}</strong>
             <span>{fmtQuantity(r.quantity)} shares · avg cost {fmtCost(r.avg_cost)} · removed {fmtDay(r.removed_at)}</span>
             <button type="button" className="button secondary r5-row-action" disabled={!!busy} aria-label={`Restore ${r.symbol}`} onClick={() => void restore(r.symbol)}><RotateCcw size={14} />{busy === r.symbol ? 'Restoring…' : 'Restore'}</button></li>)}</ul>}
-    {status && <p className="r5-summary" role="status">{status}</p>}
+    <p className="r5-summary hp-status" role="status">{status}</p>
   </section>;
 }
 

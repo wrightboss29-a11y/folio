@@ -66,7 +66,7 @@ export function CopyDiagnostics() {
     <div className="panel-heading"><h2>Diagnostics</h2></div>
     <div className="settings-body">
       <button type="button" className="button secondary" onClick={() => void copy()}>Copy diagnostics</button>
-      {status && <span className="r2-status" role="status"> {status}</span>}
+      <span className="r2-status" role="status">{status && ` ${status}`}</span>
       <p className="form-note">Contains counts and versions only, no keys or notes.</p>
       {fallback && <textarea className="r2-fallback" readOnly rows={8} value={fallback} aria-label="Diagnostics text" onFocus={e => e.currentTarget.select()} />}
     </div>
@@ -82,5 +82,5 @@ export function BackupCheck({ name }: { name: string }) {
     catch { setText(backupCheckText(null)); } finally { setBusy(false); }
   };
   return <span className="r2-check"><button type="button" className="text-button" disabled={busy} aria-label={`Check backup ${name}`} onClick={() => void check()}>{busy ? 'Checking…' : 'Check'}</button>
-    {text && <small role="status">{text}</small>}</span>;
+    <small role="status">{text}</small></span>;
 }
