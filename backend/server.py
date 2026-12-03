@@ -134,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
     def send(self,status,data=None,headers=None):
         if status>=400 and isinstance(data,dict) and 'error' in data and 'code' not in data:data={**data,'code':extras.error_code(status)} # additive machine-readable code
         body=json.dumps(data,allow_nan=False).encode() if data is not None else b''
-        if status==200 and data is not None and self.command=='GET' and not (headers and 'ETag' in headers) and extras.etag_path(urllib.parse.urlsplit(self.path).path):
+        if status==200 and data is not None and getattr(self,'command',None)=='GET' and not (headers and 'ETag' in headers) and extras.etag_path(urllib.parse.urlsplit(self.path).path):
             etag='"'+hashlib.sha256(body).hexdigest()[:32]+'"';headers={**(headers or {}),'ETag':etag}
             if extras.etag_matches(self.headers.get('If-None-Match'),etag):status=304;body=b''
         gzipped=status==200 and len(body)>2048 and 'gzip' in self.headers.get('Accept-Encoding','')
