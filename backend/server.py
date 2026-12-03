@@ -28,6 +28,7 @@ from .local_runtime import LocalRuntime
 from .market_price_feeds import PRICE_FEEDS
 from .publisher_reader import ARTICLE_TEXT_VERSION
 from . import reflexio_bridge
+from . import rounds
 
 ROOT=Path(__file__).resolve().parents[1]
 class App:
@@ -41,6 +42,7 @@ class App:
         if not self.store.rows("SELECT 1 FROM rules WHERE id='nuclear-sector-milestones'"):
             self.store.save_rule(dict(id='nuclear-sector-milestones',kind='sector_nuclear',target_type='all',target='',threshold=None,enabled=True))
         seed_official_feeds(self.store)
+        rounds.daily_backup(self.directory,self.store)
         if network:
             with self.store.db() as connection:
                 add_featured_events(connection)
@@ -288,6 +290,22 @@ class Handler(BaseHTTPRequestHandler):
                     samples=store.iex_trade_history(symbol,days)
                     return self.send(200,{'symbol':symbol,'days':days,'retention_days':35,'sample_interval_seconds':7200,
                                           'checked_at':samples[-1]['checked_at'] if samples else None,'samples':samples})
+                if path=='/api/portfolio/allocation':return self.send(200,rounds.allocation(store))
+                if path=='/api/market/breadth':return self.send(200,rounds.breadth(store))
+                if path=='/api/backups':return self.send(200,rounds.list_backups(self.app.directory))
+                if path=='/api/alerts/stats':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'days'} or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid alert statistics window')
+                    return self.send(200,rounds.alert_stats(store,int(query.get('days',['30'])[0])))
+                if path.startswith('/api/instruments/') and path.endswith('/range'):
+                    symbol=urllib.parse.unquote(path.removeprefix('/api/instruments/').removesuffix('/range')).upper()
+                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    return self.send(200,rounds.price_range(store,symbol))
+                if path=='/api/export/holdings.csv':
+                    body=rounds.holdings_csv(store).encode()
+                    self.send_response(200);self.headers_common();self.send_header('Content-Type','text/csv; charset=utf-8');self.send_header('Cache-Control','no-store')
+                    self.send_header('Content-Disposition',f'attachment; filename="folio-holdings-{dt.date.today().isoformat()}.csv"');self.send_header('Content-Length',str(len(body)))
+                    self.end_headers();self.wfile.write(body);return
                 if path=='/api/export':
                     snap=store.snapshot();return self.send(200,{k:snap[k] for k in ['instruments','events','rules','alerts','topics']},headers={'Content-Disposition':'attachment; filename="folio-records.json"'})
                 return self.send(404,{'error':'Not found'})
