@@ -38,6 +38,7 @@ from .market_calendar import session_detail
 from . import rounds
 from . import rounds2
 from . import rounds3
+from . import rounds4
 
 ROOT=Path(__file__).resolve().parents[1]
 def problem(e):
@@ -369,6 +370,12 @@ class Handler(BaseHTTPRequestHandler):
                                           'checked_at':samples[-1]['checked_at'] if samples else None,'samples':samples})
                 if path=='/api/portfolio/allocation':return self.send(200,rounds.allocation(store))
                 if path=='/api/market/breadth':return self.send(200,rounds.breadth(store))
+                if path=='/api/groups/performance':return self.send(200,rounds4.group_performance(store),headers={'Cache-Control':'no-store'})
+                if path=='/api/notes/export.md':
+                    body=rounds4.notes_markdown(store).encode()
+                    self.send_response(200);self.headers_common();self.send_header('Content-Type','text/markdown; charset=utf-8');self.send_header('Cache-Control','no-store')
+                    self.send_header('Content-Disposition',f'attachment; filename="folio-notes-{dt.date.today().isoformat()}.md"');self.send_header('Content-Length',str(len(body)))
+                    self.end_headers();self.wfile.write(body);return
                 if path=='/api/backups':return self.send(200,rounds.list_backups(self.app.directory))
                 if path=='/api/watchlist/movers':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
