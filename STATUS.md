@@ -1,3 +1,9 @@
+# December 3, 2026 — search everything, Folio notes and tags, removed holdings, event history
+
+More service features get a screen (no backend changes): **Search everything** with saved searches under the quick search; a **Saved in Folio** note and tags on the company page (stored by the service, so backed up and in the notes export, unlike the device-only private note); **Removed holdings** with Restore on Portfolio; and **Saved event history** (headlines and filings, newest first, Load older) on Events.
+
+Checked: the Python suite, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems and no low-contrast hits. Not verified: saving notes and searches, the 50-search limit and restoring a holding against a running service with real data.
+
 # December 3, 2026 — screens for history, CSV import, archive, alert digest, cooldowns, source health
 
 Service features that had no screen now have one (no backend changes): **Portfolio** value over time (gaps in saved history stay breaks in the line); **Settings > Data & privacy** watchlist CSV import (dry run first, Import now applies), archived tickers with Restore and bulk archive with confirm and Undo; **Alerts** digest by day; **Settings > General & alerts** cooldown hours per alert kind; **Settings > News & sources** source health and data age. The notes export now still downloads this device's private notes when the service cannot be reached. Grey helper text on the newer panels was darkened, and the UI audit now reports no low-contrast text on any screen.
