@@ -1,3 +1,9 @@
+# December 3, 2026 — faster first load, return and backup fixes
+
+Panels that are not on the Overview now load when their view opens: the main script is 528 KB instead of 586 KB (160 KB gzip instead of 177 KB). Service features moved to Settings > Data & privacy. Fixes: a crashed backup no longer blocks the next day's backup; year-to-date returns only use a close from last year; 1-week to 1-year returns and movers show no value when saved history has a long gap, instead of measuring across it.
+
+Checked: 575 Python tests, node tests, tsc, build, UI audit of 44 screens with no problems. Not checked: lazy panels appearing a moment late on a slow machine; a market closure longer than about 3 trading days now blanks the 1-week value.
+
 # December 3, 2026 — market session chip, service capabilities, search tab, one alert-label list
 
 The top bar shows the **market session** (open, pre-market, after hours, closed, with ET times) from `/api/market/session`, or "Session hours unavailable" when no exchange calendar is installed. Settings lists **which optional service features are available** (push, article reader, PDF text, market calendar, local AI, auto backup) and why one is missing. Quick search has a real **Everything** tab. Alert-rule labels now come from one map, tested against the backend kinds; "Daily move" reads "(%)" everywhere.
