@@ -1,3 +1,9 @@
+# December 3, 2026 — screens for history, CSV import, archive, alert digest, cooldowns, source health
+
+Service features that had no screen now have one (no backend changes): **Portfolio** value over time (gaps in saved history stay breaks in the line); **Settings > Data & privacy** watchlist CSV import (dry run first, Import now applies), archived tickers with Restore and bulk archive with confirm and Undo; **Alerts** digest by day; **Settings > General & alerts** cooldown hours per alert kind; **Settings > News & sources** source health and data age. The notes export now still downloads this device's private notes when the service cannot be reached. Grey helper text on the newer panels was darkened, and the UI audit now reports no low-contrast text on any screen.
+
+Checked: 572 Python tests, the frontend suite, type check, build, and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems and no low-contrast hits. Not verified: the CSV import, bulk archive and undo, and cooldown saves against a running service with real data.
+
 # December 3, 2026 — groups today, notes export
 
 **Service (additive):** `/api/groups/performance` (average day change per group over priced watching tickers, best and worst; null when none priced) and `/api/notes/export.md`.
