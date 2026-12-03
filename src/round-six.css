@@ -29,3 +29,8 @@
 .r6-note textarea{display:block;width:100%;box-sizing:border-box;margin:0 0 6px;padding:8px;font:inherit;font-size:13px;line-height:1.5;border:1px solid var(--line);border-radius:6px;resize:vertical;background:#fff;color:#2c3a2b}
 .r6-note-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 @media(max-width:760px){.r6-input,.r6-save-form input,.r6-note input,.r6-note textarea{font-size:16px}.r6-save-form{flex-wrap:wrap}.r6-save-form .button{width:100%}}
+.r6-tabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid #dbe5d5}
+.r6-tabs button{min-height:34px;padding:6px 10px;border:0;border-bottom:2px solid transparent;background:transparent;color:#53634f;font:inherit;font-size:13px;cursor:pointer}
+.r6-tabs button.selected{border-bottom-color:#278255;color:#174d35;font-weight:700}
+.r6-tabs button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+#quick-search-panel-everything>.r6-search{margin-top:0;padding-top:0;border-top:0}
