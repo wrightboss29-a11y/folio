@@ -1,0 +1,125 @@
+"""Read-only portfolio/market summaries, holdings CSV and daily database snapshots."""
+import csv
+import datetime as dt
+import io
+import logging
+import os
+import re
+import sqlite3
+from zoneinfo import ZoneInfo
+
+from .store import parse_time
+
+log = logging.getLogger('folio.rounds')
+UTC = dt.timezone.utc
+BACKUP_RE = re.compile(r'folio-\d{8}\.sqlite3')
+
+
+def _as_of(items):
+    stamps = [i['quote']['date'] for i in items if i.get('quote')]
+    return max(stamps) if stamps else None
+
+
+def allocation(store):
+    items = store.snapshot()['instruments']
+    groups, unpriced, priced = {}, [], []
+    for i in items:
+        if not i['position']:continue
+        value = (i['metrics'] or {}).get('value')
+        if value is None:unpriced.append(i['symbol']);continue
+        priced.append(i)
+        g = groups.setdefault((i['groups'] or ['Ungrouped'])[0], {'value': 0.0, 'count': 0})
+        g['value'] += value;g['count'] += 1
+    total = sum(g['value'] for g in groups.values())
+    out = [{'name': n, 'value': g['value'], 'weight': g['value'] / total if total else 0.0, 'count': g['count']} for n, g in groups.items()]
+    out.sort(key=lambda g: -g['value'])
+    return {'total_value': total, 'groups': out, 'unpriced': unpriced, 'as_of': _as_of(priced)}
+
+
+def price_range(store, symbol):
+    cutoff = (dt.date.today() - dt.timedelta(days=365)).isoformat()
+    bars = [b for b in store.bars(symbol) if b['date'] >= cutoff and b['close'] is not None]
+    result = {'symbol': symbol, 'high_52w': None, 'low_52w': None, 'last': None, 'from_high_pct': None, 'from_low_pct': None, 'bars': len(bars), 'as_of': None}
+    if len(bars) < 20:return result
+    high = max(b['high'] if b['high'] is not None else b['close'] for b in bars)
+    low = min(b['low'] if b['low'] is not None else b['close'] for b in bars)
+    last = bars[-1]['close']
+    result.update(high_52w=high, low_52w=low, last=last, as_of=bars[-1]['date'],
+                  from_high_pct=(last / high - 1) * 100 if high else None, from_low_pct=(last / low - 1) * 100 if low else None)
+    return result
+
+
+def alert_stats(store, days):
+    days = max(1, min(90, days))
+    zone = ZoneInfo(store.settings()['timezone'])
+    today = dt.datetime.now(zone).date()
+    start = today - dt.timedelta(days=days - 1)
+    by_day = {(start + dt.timedelta(n)).isoformat(): 0 for n in range(days)}
+    by_kind = {}
+    floor = (dt.datetime.combine(start, dt.time(), zone) - dt.timedelta(days=1)).astimezone(UTC).isoformat()
+    for row in store.rows('SELECT kind,created_at FROM alerts WHERE created_at>=?', (floor,)):
+        try:day = parse_time(row['created_at']).astimezone(zone).date().isoformat()
+        except (ValueError, TypeError):continue
+        if day in by_day:
+            by_day[day] += 1;by_kind[row['kind']] = by_kind.get(row['kind'], 0) + 1
+    return {'days': days, 'total': sum(by_day.values()), 'by_kind': by_kind, 'by_day': [{'date': d, 'count': c} for d, c in by_day.items()]}
+
+
+def breadth(store):
+    items = [i for i in store.snapshot()['instruments'] if i['status'] in ('watching', 'holding')]
+    out = {'up': 0, 'down': 0, 'flat': 0, 'unpriced': 0, 'total': len(items)}
+    for i in items:
+        pct = (i['indicators'] or {}).get('daily_pct')
+        if pct is None:out['unpriced'] += 1
+        else:out['up' if pct > 0 else 'down' if pct < 0 else 'flat'] += 1
+    out['as_of'] = _as_of(items)
+    return out
+
+
+def _text_cell(value):
+    value = str(value)
+    return "'" + value if value[:1] in ('=', '+', '-', '@') else value
+
+
+def holdings_csv(store):
+    buf = io.StringIO();w = csv.writer(buf, lineterminator='\r\n')
+    w.writerow(['symbol', 'shares', 'cost_basis', 'price', 'value'])
+    for i in store.snapshot()['instruments']:
+        p = i['position']
+        if not p:continue
+        value = (i['metrics'] or {}).get('value')
+        price = i['quote']['close'] if value is not None and i.get('quote') else None
+        w.writerow([_text_cell(i['symbol']), p['quantity'], p['quantity'] * p['avg_cost'], '' if price is None else price, '' if value is None else value])
+    return buf.getvalue()
+
+
+def daily_backup(directory, store, today=None, keep=7):
+    """One online-backup snapshot per calendar day; prunes only our own files. Never raises."""
+    try:
+        folder = os.path.join(directory, 'backups');os.makedirs(folder, exist_ok=True)
+        try:os.chmod(folder, 0o700)
+        except OSError:pass
+        final = os.path.join(folder, f"folio-{(today or dt.date.today()).strftime('%Y%m%d')}.sqlite3")
+        if not os.path.exists(final):
+            tmp = final + '.tmp'
+            with store.db() as c:
+                dest = sqlite3.connect(tmp)
+                try:c.backup(dest)
+                finally:dest.close()
+            try:os.chmod(tmp, 0o600)
+            except OSError:pass
+            os.replace(tmp, final)
+        for name in sorted(n for n in os.listdir(folder) if BACKUP_RE.fullmatch(n))[:-keep]:
+            os.remove(os.path.join(folder, name))
+    except Exception as e:
+        log.warning('Daily backup skipped: %s', type(e).__name__)
+
+
+def list_backups(directory):
+    folder = os.path.join(directory, 'backups')
+    if not os.path.isdir(folder):return []
+    out = []
+    for name in sorted((n for n in os.listdir(folder) if BACKUP_RE.fullmatch(n)), reverse=True):
+        st = os.stat(os.path.join(folder, name))
+        out.append({'name': name, 'bytes': st.st_size, 'created': dt.datetime.fromtimestamp(st.st_mtime, UTC).isoformat()})
+    return out
