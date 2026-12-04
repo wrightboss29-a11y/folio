@@ -26,3 +26,12 @@ test('past, distant, missing, invalid and unknown-zone dates give no chip', () =
   assert.equal(countdownLabel('soon', now, NY), null);
   assert.equal(countdownLabel('2026-03-11T13:00:00Z', now, 'Not/AZone'), null);
 });
+
+test('a date-only event counts to its own calendar date, not to midnight New York in another zone', () => {
+  const now = new Date('2026-12-08T18:00:00Z'); // 10:00 in Los Angeles
+  const when = '2026-12-09T05:00:00+00:00'; // FOMC date 2026-12-09, stored as midnight New York
+  assert.equal(countdownLabel(when, now, 'America/Los_Angeles'), 'Today'); // the instant alone is wrong for date-only events
+  assert.equal(countdownLabel(when, now, 'America/Los_Angeles', '2026-12-09'), 'Tomorrow');
+  assert.equal(daysUntil(when, now, 'Asia/Tokyo', '2026-12-09'), 0);
+  assert.equal(daysUntil(when, now, NY, 'not a date'), daysUntil(when, now, NY)); // a bad key falls back to the instant
+});

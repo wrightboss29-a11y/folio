@@ -4,7 +4,7 @@ import { newestSession, stalePriceLabel, priceFreshnessNote } from './priceFresh
 import './settings.css';
 import './folio-reader-desk.css';
 import './pinned-companies.css';
-import { formatEventDate } from './calendar';
+import { calendarEventDateKey, formatEventDate, isDateOnlyEvent } from './calendar';
 import { isUpcomingCalendarEvent } from './calendarFilters';
 import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -501,7 +501,7 @@ function EventCard({ e, compact = false, timezone = 'America/New_York' }: {
     e: EventItem;
     compact?: boolean;
     timezone?: string;
-}) { const fedDate=e.source==='Federal Reserve FOMC Calendar'; const countdown = e.occurs_at ? countdownLabel(e.occurs_at, new Date(), timezone) : null; return <article className={cn('event-card', compact && 'compact')}><div className="event-meta"><Tag tone="green">{fedDate ? 'FED' : e.symbol === 'MACRO' ? 'U.S. DATA' : e.symbol}</Tag><span>{fedDate ? 'Scheduled meeting' : e.kind === 'macro' ? 'Scheduled release' : e.occurs_at ? 'Confirmed date' : e.kind === 'filing' ? 'SEC filing' : e.kind === 'news' ? 'Publisher news' : 'Company release'}</span>{countdown && <span className="event-countdown">{countdown}</span>}</div><a href={safeLink(e.url)} target="_blank" rel="noreferrer"><h3>{e.title}<OpenIcon size={13}/></h3></a>{!compact && e.summary && <><p>{e.summary.slice(0,320)}{e.summary.length>320?'…':''}</p>{e.summary.length>320&&<details className="event-full-summary"><summary>Read full saved excerpt</summary><p>{e.summary}</p></details>}</>}<div className="event-source"><span>{e.source}</span><span>{e.occurs_at ? formatEventDate(e, new Date(e.occurs_at), timezone) : when(e.published_at)}</span></div></article>; }
+}) { const fedDate=e.source==='Federal Reserve FOMC Calendar'; const countdown = e.occurs_at ? countdownLabel(e.occurs_at, new Date(), timezone, isDateOnlyEvent(e) ? calendarEventDateKey(e, timezone) : undefined) : null; return <article className={cn('event-card', compact && 'compact')}><div className="event-meta"><Tag tone="green">{fedDate ? 'FED' : e.symbol === 'MACRO' ? 'U.S. DATA' : e.symbol}</Tag><span>{fedDate ? 'Scheduled meeting' : e.kind === 'macro' ? 'Scheduled release' : e.occurs_at ? 'Confirmed date' : e.kind === 'filing' ? 'SEC filing' : e.kind === 'news' ? 'Publisher news' : 'Company release'}</span>{countdown && <span className="event-countdown">{countdown}</span>}</div><a href={safeLink(e.url)} target="_blank" rel="noreferrer"><h3>{e.title}<OpenIcon size={13}/></h3></a>{!compact && e.summary && <><p>{e.summary.slice(0,320)}{e.summary.length>320?'…':''}</p>{e.summary.length>320&&<details className="event-full-summary"><summary>Read full saved excerpt</summary><p>{e.summary}</p></details>}</>}<div className="event-source"><span>{e.source}</span><span>{e.occurs_at ? formatEventDate(e, new Date(e.occurs_at), timezone) : when(e.published_at)}</span></div></article>; }
 function AlertCard({ a, action, selected }: {
     a: Alert;
     action: (s: string, hours?: number) => void;

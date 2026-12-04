@@ -7,14 +7,17 @@ const dayNumber = (instant: Date, timeZone: string): number => {
 };
 
 /** Whole calendar days from `now` to `occursAt` in `timeZone`; null for an unparseable date or an unknown time zone. */
-export function daysUntil(occursAt: string | null | undefined, now: Date, timeZone: string): number | null {
+export function daysUntil(occursAt: string | null | undefined, now: Date, timeZone: string, dateKey?: string): number | null {
+  // A date-only event (FOMC, BLS) has a calendar date of its own; count to that date, not to its midnight instant.
+  const key = dateKey && /^\d{4}-\d{2}-\d{2}$/.exec(dateKey);
+  if (key) { try { return Date.UTC(Number(dateKey.slice(0, 4)), Number(dateKey.slice(5, 7)) - 1, Number(dateKey.slice(8, 10))) / 86_400_000 - dayNumber(now, timeZone); } catch { return null; } }
   const when = occursAt ? new Date(occursAt) : null;
   if (!when || Number.isNaN(when.getTime())) return null;
   try { return dayNumber(when, timeZone) - dayNumber(now, timeZone); } catch { return null; }
 }
 
-export function countdownLabel(occursAt: string | null | undefined, now: Date, timeZone: string): string | null {
-  const days = daysUntil(occursAt, now, timeZone);
+export function countdownLabel(occursAt: string | null | undefined, now: Date, timeZone: string, dateKey?: string): string | null {
+  const days = daysUntil(occursAt, now, timeZone, dateKey);
   if (days == null || days < 0 || days > COUNTDOWN_MAX_DAYS) return null;
   return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
 }

@@ -12,6 +12,9 @@ test('movers rows, missing values and unpriced note', () => {
   assert.equal(v.note, '2 tickers have no data for this window');
   assert.equal(moversView({ gainers: [], losers: [], unpriced: 1 }).note, '1 ticker has no data for this window');
   assert.equal(moversView({ gainers: [], losers: [] }).note, '');
+  const five = [1, 2, 3, 4, 5].map(n => ({ symbol: 'T' + n, name: null, change_pct: n, last: 1 }));
+  assert.equal(moversView({ gainers: five, losers: [], gainers_total: 8, losers_total: 0 }).note, 'showing the biggest 5 of 8 gainers');
+  assert.equal(moversView({ gainers: five, losers: [], gainers_total: 5 }).note, ''); // nothing was cut
   assert.equal(moversView(null), null);
   assert.equal(moversView({}), null);
 });

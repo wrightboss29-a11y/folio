@@ -61,7 +61,7 @@ class Round2Endpoints(unittest.TestCase):
         seeded = len([i for i in self.app.store.instruments() if i['status'] == 'watching'])  # seeded watchlist has no prices
         for w in ['1d', '5d', '1m']:
             self.assertEqual(self.json('/api/watchlist/movers?window=' + w),
-                             dict(window=w, as_of=None, gainers=[], losers=[], unpriced=seeded))
+                             dict(window=w, as_of=None, gainers=[], losers=[], gainers_total=0, losers_total=0, unpriced=seeded))
         self.assertEqual(self.json('/api/watchlist/movers')['window'], '1d')
         for bad in ['?window=1y', '?window=', '?window=1d&window=5d', '?foo=1']:
             self.assertEqual(self.get('/api/watchlist/movers' + bad)[0], 400)

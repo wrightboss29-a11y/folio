@@ -40,9 +40,9 @@ def movers(store, window='1d'):
         rows = [r for r in rows if r['symbol'] not in stale];unpriced += len(stale)
     if window == '1d':as_of = _as_of(items)
     rows.sort(key=lambda r: -abs(r['change_pct']))
-    return {'window': window, 'as_of': as_of or None,
-            'gainers': [r for r in rows if r['change_pct'] > 0][:5],
-            'losers': [r for r in rows if r['change_pct'] < 0][:5], 'unpriced': unpriced}
+    up, down = [r for r in rows if r['change_pct'] > 0], [r for r in rows if r['change_pct'] < 0]
+    return {'window': window, 'as_of': as_of or None, 'gainers': up[:5], 'losers': down[:5],
+            'gainers_total': len(up), 'losers_total': len(down), 'unpriced': unpriced}
 
 
 def calendar_week(store, today=None):

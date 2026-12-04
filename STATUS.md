@@ -1,3 +1,10 @@
+# December 4, 2026 — Countdown chips for FOMC/BLS dates, "5% or more" and movers say what they cut
+
+- Event countdown chips for date-only events (FOMC, BLS, featured dates) now count to the event's own calendar date. For a Los Angeles time zone the chip said "Today" the day before the event.
+- Technicals "Moves of 5% or more": the three names shown are now the biggest moves (they were the first three alphabetically), with "+N more".
+- Market Screen movers: the 5 gainers / 5 losers are labelled "showing the biggest 5 of 8 gainers" when more exist. The service returns `gainers_total` and `losers_total` (additive).
+- Checked: tsc, build, 630 Python and 402 node tests, 116-screen UI audit with no problems. Not seen on screen: the countdown fix and the new notes (test data has fewer than 6 movers and no LA-zone date-only events).
+
 # December 4, 2026 — Portfolio and market pulse: mixed-session prices flagged, date and sign fixes
 
 - Portfolio coverage line: when the oldest holding price is two or more days older than the newest, it now adds "oldest price is from YYYY-MM-DD, so totals mix sessions". Before, "Today's change" could net a week-old move against yesterday's and show "2 of 2 priced" with no warning. The service also returns `newest_price_at` (additive).

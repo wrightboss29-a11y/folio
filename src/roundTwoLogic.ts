@@ -6,7 +6,7 @@ export const MOVER_WINDOWS: { id: MoverWindow; label: string; long: string }[] =
   { id: '1d', label: '1D', long: 'one day' }, { id: '5d', label: '5D', long: 'five days' }, { id: '1m', label: '1M', long: 'one month' },
 ];
 type Mover = { symbol?: string; name?: string | null; change_pct?: number | null; last?: number | null };
-export type MoversData = { window?: string; as_of?: string | null; gainers?: Mover[]; losers?: Mover[]; unpriced?: number };
+export type MoversData = { window?: string; as_of?: string | null; gainers?: Mover[]; losers?: Mover[]; gainers_total?: number; losers_total?: number; unpriced?: number };
 export type WeekData = { from?: string; to?: string; days?: { date?: string; weekday?: string; events?: { symbol?: string | null; title?: string; kind?: string }[] }[]; total?: number };
 export type BackupCheckData = { name?: string; ok?: boolean; message?: string | null; instruments?: number | null };
 
@@ -26,7 +26,12 @@ export function moversView(data: MoversData | null | undefined) {
   const unpriced = num(data.unpriced) && data.unpriced > 0 ? data.unpriced : 0;
   return {
     gainers: moverRows(data.gainers), losers: moverRows(data.losers), unpriced,
-    note: unpriced ? `${unpriced} ticker${unpriced === 1 ? ' has' : 's have'} no data for this window` : '',
+    note: [
+      unpriced ? `${unpriced} ticker${unpriced === 1 ? ' has' : 's have'} no data for this window` : '',
+      ...([['gainers', data.gainers, data.gainers_total], ['losers', data.losers, data.losers_total]] as const)
+        .filter(([, list, total]) => Array.isArray(list) && num(total) && total > list.length)
+        .map(([name, list, total]) => `showing the biggest ${list!.length} of ${total} ${name}`),
+    ].filter(Boolean).join(' · '),
   };
 }
 
