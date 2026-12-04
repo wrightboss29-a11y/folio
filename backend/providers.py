@@ -840,6 +840,9 @@ def reddit_calendar_events(document,timezone='America/New_York',moment=None):
                        'url':absolute,'published_at':now(),'occurs_at':occurs.isoformat(),'source':'Reddit Investor Relations Events',
                        'summary':f"{timing} The event date and title come from Reddit's official investor calendar; check the source for schedule changes."})
     if parsed_records==0 and not result and empty_section and not found_event_links:return []
+    # Q4 widget shell: the list is filled in by JavaScript, so an empty page does not mean "no events".
+    if parsed_records==0 and not result and not found_event_links and re.search(r'Loading\.\.\.|evergreen-event-content[^>]*>\s*</div>',section):
+        raise ValueError('Reddit investor events are loaded by JavaScript, so Folio cannot read them from the page')
     if parsed_records==0 and not result:
         raise ValueError('Reddit investor events page contained entries that Folio could not validate as dated event records')
     return result
@@ -866,6 +869,8 @@ def amazon_upcoming_event_links(document):
     past=re.search(r'\bPast\s+Events\b',document[upcoming.end():],re.I)
     if not past:raise ValueError('Amazon investor page did not contain the end of its Upcoming Events section')
     section=document[upcoming.end():upcoming.end()+past.start()]
+    if re.search(r'\.events\(\s*\{',section) and not re.search(r'event-details',section,re.I):
+        raise ValueError('Amazon investor events are loaded by JavaScript, so Folio cannot read them from the page')
     links=[]
     for anchor in re.finditer(r'<a\b[^>]*href\s*=\s*(["\'])(.*?)\1[^>]*>',section,re.I|re.S):
         candidate=urllib.parse.urljoin(AMAZON_EVENT_CALENDAR_URL,html.unescape(anchor.group(2)))

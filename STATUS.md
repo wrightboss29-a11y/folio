@@ -1,3 +1,8 @@
+# December 4, 2026 — Amazon and Reddit event pages say when they can't be read
+
+- Both investor pages now fill their event list with JavaScript, so the page Folio downloads never contains events. Amazon quietly showed a healthy "no events" source; Reddit showed a vague parse error. Both now say "loaded by JavaScript, so Folio cannot read them from the page". No events are invented. Checked on copies of today's live pages (both give the new message) and with a test; pages that do list events still parse.
+- Found, left as is: companies that file in other currencies (Cameco in CAD, ASML in EUR) show no financial facts, because Folio only reads USD figures and will not relabel other currencies as dollars. Broadcom's and GDELT's pages could not be fetched here, so were not checked. SEC filings, Form 4s, 45 issuers' filing lists and ~20 RSS feeds parsed correctly on live data.
+
 # December 4, 2026 — Notes search finds accented tags and ignores punctuation noise
 
 - Searching notes for a tag like "café" found nothing (tags were matched as stored JSON text), while searching `[` or `"` matched every note. Notes and tags are now compared as real text, case-insensitively. Nothing stored was changed.

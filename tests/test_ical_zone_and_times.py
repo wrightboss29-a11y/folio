@@ -59,5 +59,21 @@ class FomcCrossMonthTests(unittest.TestCase):
         self.assertIn('FOMC meeting · December 14–15, 2027', titles)
 
 
+class JavascriptShellTests(unittest.TestCase):
+    def test_amazon_and_reddit_shells_are_reported_not_treated_as_empty(self):
+        from backend.providers import amazon_upcoming_event_links, reddit_calendar_events
+        amazon = ('<h1>Upcoming Events:</h1><div class="module_container--content-upcoming"></div>'
+                  "<script>$('.module-event-latest').events({apiKey: Q4ApiKey});</script><h1>Past Events:</h1>")
+        with self.assertRaisesRegex(ValueError, 'JavaScript'):
+            amazon_upcoming_event_links(amazon)
+        reddit = ('<h2>Upcoming Events</h2><div class="evergreen-event-content"></div>'
+                  '<span>Select year: Loading...</span><h2>Past Events</h2>')
+        with self.assertRaisesRegex(ValueError, 'JavaScript'):
+            reddit_calendar_events(reddit)
+        self.assertEqual(amazon_upcoming_event_links(
+            '<h1>Upcoming Events:</h1><a href="/events/event-details/x">x</a><h1>Past Events:</h1>'),
+            ['https://ir.aboutamazon.com/events/event-details/x'])
+
+
 if __name__ == '__main__':
     unittest.main()
