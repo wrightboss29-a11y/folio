@@ -1,3 +1,8 @@
+# December 4, 2026 — Timezone box suggests real zone names
+
+- Settings › Timezone is still a free-text box, but now offers the browser's list of real zone names (for example America/New_York) as you type, so a typo is less likely. The box still accepts anything the service accepts.
+- Checked: new node test (never throws, empty when the browser has no list); tsc, build, suites and the UI audit pass. Not checked: how the suggestion dropdown looks in each browser (it is the browser's own control).
+
 # December 4, 2026 — Reminder setting keeps a custom value; breadth chip shows its date
 
 - Settings › "Remind me before confirmed events": a value set outside the four presets (for example through the API) showed a blank box. It now shows "Custom: 48 hours before" and keeps the value.
