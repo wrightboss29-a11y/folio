@@ -211,19 +211,20 @@ def import_watchlist_csv(store, data):
     if not isinstance(text, str) or not text.strip() or len(text) > 100_000:
         raise ValueError('Send the CSV text (at most 100000 characters)')
     try:
-        rows = [[cell.strip() for cell in row] for row in csv.reader(io.StringIO(text)) if any(cell.strip() for cell in row)]
+        reader, rows, lines = csv.reader(io.StringIO(text)), [], []
+        for record in reader:
+            if any(cell.strip() for cell in record):rows.append([cell.strip() for cell in record]);lines.append(reader.line_num)  # real line numbers: blank lines are skipped but still counted
     except csv.Error:
         raise ValueError('That is not valid CSV') from None
     if not rows:
         raise ValueError('The CSV has no rows')
     header = [h.lower() for h in rows[0]]
     column = {'symbol': header.index('symbol') if 'symbol' in header else header.index('ticker') if 'ticker' in header else None}
-    first_row = 1
     if column['symbol'] is None:
         width = max(len(r) for r in rows)
         column = {'symbol': 0, 'name': 1 if width > 1 else None, 'groups': 2 if width > 2 else None}
     else:
-        rows, first_row = rows[1:], 2
+        rows, lines = rows[1:], lines[1:]
         column.update(name=header.index('name') if 'name' in header else header.index('company') if 'company' in header else None,
                       groups=header.index('groups') if 'groups' in header else header.index('group') if 'group' in header else None)
     if len(rows) > 500:
@@ -233,7 +234,7 @@ def import_watchlist_csv(store, data):
         i = column.get(key)
         return row[i] if i is not None and i < len(row) else ''
     new, skipped, errors, seen = [], [], [], set()
-    for n, row in enumerate(rows, start=first_row):
+    for n, row in zip(lines, rows):
         symbol = cell(row, 'symbol').upper()
         if not TICKER.fullmatch(symbol):
             errors.append({'row': n, 'symbol': symbol or None, 'message': 'Invalid ticker.'})

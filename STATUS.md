@@ -1,3 +1,12 @@
+# December 4, 2026 — Updates "Up next" dates, shared feed addresses, unread count beyond 500, CSV row numbers
+
+- **Updates → Up next / Confirmed dates** formatted every event as a clock time in the device's zone and dropped a date-only event once midnight New York passed. A date-only event (FOMC, "(date only)" issuer dates) could show the previous day with an invented time. It now uses the same date logic as the Calendar: date-only events show "· date only" on the right day, and stay listed all day. Timed events use your Settings time zone.
+- **Connect a feed** with an address already saved for another company used to change that feed's label and report success. It now says "This address is already saved for <ticker>" and changes nothing.
+- **Unread alerts** badge, page title and the Updates tile counted only the newest 500 alerts, so older unread ones were missed. The service now sends an `unread_alerts` total (additive field) and the UI uses it. The alert list itself still shows the newest 500, as it says.
+- **Watchlist CSV import** error rows now carry the file's real line number even when the file has blank lines.
+- Files: `src/UpdatesDesk.tsx`, `src/App.tsx`, `src/types.ts`, `backend/server.py`, `backend/store.py`, `backend/insights.py`; tests `tests/test_round_shared_urls_unread.py`. No schema change.
+- Checked: 605 Python and 396 JS tests, tsc, UI audit 116 screens no problems; viewed the 1280px Updates "Up next". Not checked: a date-only event in a far-west device zone by eye (the shared calendar helper is already tested for it).
+
 # December 4, 2026 — deleted defaults stay deleted; stricter inputs; Bollinger in the technical filter
 
 - **Deleted defaults came back at every restart.** The two default Bollinger alert rules, the Macro and Nuclear-sector rules, and an official company feed you removed were all re-created at the next start. A default rule is now added only the first time (a `schema_migrations` marker); a removed feed's id and URL are remembered in a new small table `official_feed_suppressions` (additive) and not re-seeded. One-time effect on an existing install: a default rule you had already deleted before this update is added back once, then your next deletion sticks. Disabling a rule always persisted.

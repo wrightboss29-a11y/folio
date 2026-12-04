@@ -144,6 +144,8 @@ export type Snapshot = {
         day_complete: boolean;
     };
     alerts: Alert[];
+    /** Unread, not snoozed, across every saved alert; `alerts` itself holds only the newest 500. */
+    unread_alerts?: number;
     events: EventItem[];
     rules: Rule[];
     feeds: {

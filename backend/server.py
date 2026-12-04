@@ -514,6 +514,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not label:raise ValueError('Provide a source label')
                 id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
                 with store.db() as c:
+                    other=c.execute('SELECT symbol FROM feeds WHERE url=?',(url,)).fetchone()
+                    if other and other['symbol']!=symbol:raise ValueError(f"This address is already saved for {other['symbol']}")
                     c.execute('INSERT INTO feeds VALUES(?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET label=excluded.label,enabled=excluded.enabled',(id,symbol,url,label,1))
                     id=c.execute('SELECT id FROM feeds WHERE url=?',(url,)).fetchone()['id'] # an existing row keeps its own id when the address was already saved
                     c.execute('UPDATE feed_polling SET failures=0,next_attempt_at=NULL WHERE source_id=?',('feed:'+id,))

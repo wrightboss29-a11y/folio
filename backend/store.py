@@ -776,7 +776,7 @@ class Store:
             alert['headline_topics']=company_alert_topics(event) if event else []
         return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
                 'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'stale_priced':stale,'oldest_price_at':oldest_at,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
-                'alerts':alerts,'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
+                'alerts':alerts,'unread_alerts':self.rows('SELECT COUNT(*) AS n FROM alerts WHERE read_at IS NULL AND (snoozed_until IS NULL OR snoozed_until<=?)',(now(),))[0]['n'],'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id
                     WHERE e.occurs_at IS NOT NULL OR e.id IN
                     (SELECT id FROM events WHERE occurs_at IS NULL ORDER BY published_at DESC,id LIMIT 1000)
