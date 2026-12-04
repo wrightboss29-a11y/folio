@@ -147,7 +147,7 @@ function pageAudit(theme) {
 
 async function uiAudit(playwright) {
   mkdirSync(OUT, { recursive: true });
-  const NAV = ['Overview', 'Watchlists', 'Portfolio', 'Events', 'Alerts', 'Updates', 'Analysis', 'News', 'Reports', 'Settings'];
+  const NAV = ['Overview', 'Watchlists', 'Portfolio', 'Events', 'Alerts', 'Updates', 'Technicals', 'Analysis', 'News', 'Reports', 'Settings'];
   const SETTINGS_TABS = ['General & alerts', 'Market data', 'News & sources', 'Devices', 'Reports & AI', 'Data & privacy'];
   const browser = await playwright.chromium.launch(existsSync('/opt/pw-browsers/chromium') ? {} : {});
   const results = [];
@@ -176,6 +176,7 @@ async function uiAudit(playwright) {
       await shoot(name.toLowerCase());
       // The default Alerts filter shows few rows and Reports opens on the schedule: also audit the populated inbox and the library / documents tabs.
       if (name === 'Overview' && !flag('--no-sample') && !(await page.locator('.r4-movers button').count())) missing('Overview Groups today: best/worst tickers as buttons that open the company');
+      if (name === 'Technicals' && !(await page.locator('th button.sort-head', { hasText: 'RSI' }).count())) missing('Technicals RSI column header as a sort button');
       if (name === 'Alerts' && !flag('--no-sample') && !(await page.getByRole('button', { name: /unread outside Key developments/ }).count())) missing('Alerts hint about unread alerts outside Key developments (test data has unread price alerts)');
       if (name === 'Alerts') { const all = page.locator('select:has(option[value="all"])').first(); if (await all.count()) { await all.selectOption('all').catch(() => {}); await shoot('alerts-all'); } else missing('Alerts filter "All alerts"'); }
       if (name === 'Alerts') { const edit = page.locator('.rule-edit-open').first(); if (await edit.count()) { await edit.click(); await shoot('rule-edit'); await page.keyboard.press('Escape'); } else if (!flag('--no-sample')) missing('Alert rule "Edit" button'); }

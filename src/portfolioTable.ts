@@ -4,15 +4,18 @@ export type HoldingRow = {
   symbol: string;
   position: { quantity: number; avg_cost: number } | null;
   metrics: { value: number | null; unrealized: number | null; unrealized_pct: number | null; day_change: number | null; weight: number | null } | null;
+  indicators?: Record<string, number | null>;
 };
-export type HoldingSortKey = 'symbol' | 'value' | 'day_change' | 'unrealized' | 'weight';
+export const TECHNICAL_SORT_KEYS = ['rsi14', 'range52_pct', 'return21_pct', 'volatility20_pct', 'atr14_pct', 'bb_pct_b20', 'adx14', 'drawdown20'] as const;
+export type TechnicalSortKey = typeof TECHNICAL_SORT_KEYS[number];
+export type HoldingSortKey = 'symbol' | 'value' | 'day_change' | 'unrealized' | 'weight' | TechnicalSortKey;
 export type HoldingSort = { key: HoldingSortKey; dir: 'asc' | 'desc' };
 export type HoldingFilter = 'all' | 'priced' | 'unpriced';
-export const HOLDING_SORT_KEYS: readonly HoldingSortKey[] = ['symbol', 'value', 'day_change', 'unrealized', 'weight'];
+export const HOLDING_SORT_KEYS: readonly HoldingSortKey[] = ['symbol', 'value', 'day_change', 'unrealized', 'weight']; // saved choice only; technical sorts are not persisted
 export type PortfolioTotals = { value: number | null; unrealized: number | null; day_change: number | null; priced: number; stale_priced?: number; oldest_price_at?: string | null; newest_price_at?: string | null; positions: number; complete: boolean; day_complete: boolean };
 
 const sortValue = (row: HoldingRow, key: HoldingSortKey): number | string | null =>
-  key === 'symbol' ? row.symbol : row.metrics?.[key] ?? null;
+  key === 'symbol' ? row.symbol : (TECHNICAL_SORT_KEYS as readonly string[]).includes(key) ? row.indicators?.[key] ?? null : row.metrics?.[key as 'value' | 'day_change' | 'unrealized' | 'weight'] ?? null;
 
 /** Sorts a copy. Holdings with no value for the column always go last, in either direction. */
 export function sortHoldings<T extends HoldingRow>(rows: T[], sort: HoldingSort | null): T[] {

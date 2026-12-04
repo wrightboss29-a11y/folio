@@ -52,3 +52,11 @@ test('coverage label says how many holdings are priced from quotes that are no l
   assert.ok(!/no longer current/.test(coverageLabel({ ...base, stale_priced: 0 })));
   assert.match(coverageLabel({ ...base, stale_priced: 2 }), /2 priced from a quote that is no longer current/);
 });
+
+test('technical sort: orders by the indicator and keeps missing readings last in both directions', () => {
+  const rows = [{ symbol: 'AAA', indicators: { adx14: 20 } }, { symbol: 'BBB', indicators: { adx14: null } }, { symbol: 'CCC', indicators: { adx14: 40 } }, { symbol: 'DDD' }];
+  const names = sort => sortHoldings(rows, sort).map(r => r.symbol);
+  assert.deepEqual(names({ key: 'adx14', dir: 'desc' }), ['CCC', 'AAA', 'BBB', 'DDD']);
+  assert.deepEqual(names({ key: 'adx14', dir: 'asc' }), ['AAA', 'CCC', 'BBB', 'DDD']);
+  assert.deepEqual(nextSort(null, 'adx14'), { key: 'adx14', dir: 'desc' });
+});

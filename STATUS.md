@@ -1,3 +1,10 @@
+# December 4, 2026 — Technicals table columns sort
+
+- **Technicals:** click a column heading (Company, RSI, 52-week range, 21d return, volatility, ATR, Bollinger %B, ADX, drawdown) to sort. First click is largest first, then smallest first, then back to the default order. Companies with no reading for the column always stay at the bottom, never ranked as zero. The sort is per visit and is not saved.
+- The UI audit now includes the Technicals screen (it was never audited before) and asserts the headings are sort buttons: 120 screens, no problems.
+- Checked: pytest 633 passed, node 407 pass, tsc clean; I looked at the 1280px light heading row.
+- Not checked: clicking the headings in a browser; the sorted order with real indicator values (the audit data has too little history to compute them, so every row shows "Building history").
+
 # December 4, 2026 — Tickers in Week ahead, Groups today and Upcoming open the company
 
 - **Week ahead** chips, **Groups today** best/worst tickers and **Upcoming for your holdings** now open the company window, like other ticker lists. Symbols you do not track (and events without a symbol) stay plain text, so nothing is a dead button.
