@@ -14,6 +14,12 @@ test('flags only rows older than the newest session, formatted in New York time'
   assert.ok(priceFreshnessNote.includes('earlier sessions'));
 });
 
+test('adds the year only when the saved price is more than 300 days older than the newest session', () => {
+  assert.equal(stalePriceLabel(daily('2025-11-20'), '2026-12-03', NY), 'price from Nov 20, 2025');
+  assert.equal(stalePriceLabel(daily('2026-02-06'), '2026-12-03', NY), 'price from Feb 6'); // 300 days: short form
+  assert.equal(stalePriceLabel(daily('2026-02-05'), '2026-12-03', NY), 'price from Feb 5, 2026'); // 301 days
+});
+
 test('unpriced or undated rows are never flagged and do not set the newest session', () => {
   const unpriced = { metrics: { value: null }, market_quote: null, quote: { date: '2026-12-10' } };
   const undated = { metrics: { value: 5 }, market_quote: null, quote: null };

@@ -17,9 +17,11 @@ export function newestSession(rows: Priced[], timeZone = TZ): string | null {
   return rows.reduce<string | null>((best, row) => { const s = sessionOf(row, timeZone); return s && (!best || s > best) ? s : best; }, null);
 }
 
-/** "price from Nov 20" when this row's session is older than `newest`; null otherwise (current, unpriced or undated). */
+/** "price from Nov 20" (with the year when over 300 days old) when this row's session is older than `newest`; null otherwise (current, unpriced or undated). */
 export function stalePriceLabel(row: Priced, newest: string | null, timeZone = TZ): string | null {
   const s = sessionOf(row, timeZone);
   if (!s || !newest || s >= newest) return null;
-  return `price from ${new Date(`${s}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+  // The year is added only when the price is over 300 days older than the newest session, so "Nov 20" cannot be read as last month.
+  const old = Date.parse(`${newest}T12:00:00Z`) - Date.parse(`${s}T12:00:00Z`) > 300 * 86_400_000;
+  return `price from ${new Date(`${s}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(old && { year: 'numeric' }), timeZone: 'UTC' })}`;
 }
