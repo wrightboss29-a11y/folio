@@ -206,6 +206,9 @@ def portfolio_history(store, query):
 
 # ---- watchlist CSV import ----------------------------------------------------------------------------
 
+SYMBOL_HEADERS = {'symbol', 'ticker', 'symbols', 'tickers', 'ticker symbol', 'stock symbol', 'code'}
+
+
 def import_watchlist_csv(store, data):
     """Add tickers from CSV text as unconfirmed instruments. Existing tickers are never touched. dry_run (default true) writes nothing."""
     text, dry_run = data.get('csv'), data.get('dry_run', True)
@@ -214,15 +217,18 @@ def import_watchlist_csv(store, data):
     if not isinstance(text, str) or not text.strip() or len(text) > 100_000:
         raise ValueError('Send the CSV text (at most 100000 characters)')
     try:
-        reader, rows, lines = csv.reader(io.StringIO(text)), [], []
+        first = next((l for l in text.splitlines() if l.strip()), '')
+        delimiter = max(',;\t|', key=lambda d: (first.count(d), d == ','))  # spreadsheet exports in many locales use ; or tab
+        reader, rows, lines = csv.reader(io.StringIO(text), delimiter=delimiter), [], []
         for record in reader:
             if any(cell.strip() for cell in record):rows.append([cell.strip() for cell in record]);lines.append(reader.line_num)  # real line numbers: blank lines are skipped but still counted
     except csv.Error:
         raise ValueError('That is not valid CSV') from None
     if not rows:
         raise ValueError('The CSV has no rows')
-    header = [h.lower() for h in rows[0]]
-    column = {'symbol': header.index('symbol') if 'symbol' in header else header.index('ticker') if 'ticker' in header else None}
+    header = [' '.join(h.lower().split()) for h in rows[0]]
+    symbol_header = next((i for i, h in enumerate(header) if h in SYMBOL_HEADERS), None)
+    column = {'symbol': symbol_header}
     if column['symbol'] is None:
         width = max(len(r) for r in rows)
         column = {'symbol': 0, 'name': 1 if width > 1 else None, 'groups': 2 if width > 2 else None}
@@ -248,9 +254,10 @@ def import_watchlist_csv(store, data):
             errors.append({'row': n, 'symbol': symbol, 'message': 'Name is at most 180 characters; at most 25 groups of at most 90.'})
         elif symbol in seen:
             skipped.append({'symbol': symbol, 'reason': 'repeated in the file'})
-        elif store.instrument(symbol):
+        elif existing := store.instrument(symbol):
             seen.add(symbol)
-            skipped.append({'symbol': symbol, 'reason': 'already on this monitor; left unchanged'})
+            hidden = existing.get('status') in ('archived', 'sold')
+            skipped.append({'symbol': symbol, 'reason': 'archived or sold; restore it under Archived tickers' if hidden else 'already on this monitor; left unchanged'})
         else:
             seen.add(symbol)
             new.append({'symbol': symbol, 'name': name or symbol, 'groups': groups, 'name_missing': not name})
@@ -260,7 +267,7 @@ def import_watchlist_csv(store, data):
         with store.lock:
             for item in new:
                 store.save_instrument({'symbol': item['symbol'], 'name': item['name'], 'groups': item['groups'], 'status': 'unverified', 'verified': False})
-    return {'dry_run': dry_run, 'new': new, 'skipped': skipped, 'errors': errors[:50], 'applied': 0 if dry_run else len(new),
+    return {'dry_run': dry_run, 'new': new, 'skipped': skipped, 'errors': errors[:50], 'error_count': len(errors), 'applied': 0 if dry_run else len(new),
             'note': 'New tickers are added as unconfirmed; confirm each identity before adding a holding. A missing name is shown as the ticker.'}
 
 

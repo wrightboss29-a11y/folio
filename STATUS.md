@@ -1,3 +1,13 @@
+# December 4, 2026 — Watchlist CSV import: more file shapes, honest counts
+
+- Semicolon- and tab-separated files (common spreadsheet exports) now import; before, every row was "Invalid ticker".
+- More ticker header names are recognised ("Tickers", "Symbols", "Ticker Symbol", "Stock Symbol", "Code"); a "Tickers" header was previously imported as a company called TICKERS.
+- The problem count shows the real total with "first 50 shown" instead of stopping at 50.
+- A ticker that is archived or sold is skipped with that reason (and a pointer to Archived tickers), not "already on this monitor".
+- Removing a holding (quantity 0) now says "Holding removed" instead of "Holding saved".
+- Not changed: an average cost of 0 is still accepted (could be gifted shares); say if it should be refused.
+- Checked: tsc, build, 619 Python and 401 node tests, 116-screen UI audit with no problems (see commit). Not seen on screen: the new toast and the "first 50 shown" text.
+
 # December 4, 2026 — Calendar filter: saved categories that no longer exist no longer blank the calendar
 
 - If this browser's saved calendar category filter held only ids Folio no longer has, every event was hidden. It now falls back to all categories. A deliberately empty filter (everything unchecked) is still respected.

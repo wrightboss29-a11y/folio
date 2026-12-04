@@ -33,7 +33,7 @@ export function PortfolioValueHistory() {
   </section>;
 }
 
-type ImportResult = { dry_run: boolean; new: { symbol: string; name: string; groups: string[]; name_missing: boolean }[]; skipped: { symbol: string; reason: string }[]; errors: { row: number; symbol: string | null; message: string }[]; applied: number; note?: string };
+type ImportResult = { dry_run: boolean; new: { symbol: string; name: string; groups: string[]; name_missing: boolean }[]; skipped: { symbol: string; reason: string }[]; errors: { row: number; symbol: string | null; message: string }[]; error_count?: number; applied: number; note?: string };
 
 export function ImportWatchlistCsv({ onChanged }: { onChanged?: () => void }) {
   const [csv, setCsv] = useState('');
@@ -62,7 +62,7 @@ export function ImportWatchlistCsv({ onChanged }: { onChanged?: () => void }) {
       <label className="button secondary r5-file"><Upload size={15} />Choose CSV file<input type="file" accept=".csv,text/csv" disabled={busy} onChange={e => { void choose(e.target.files?.[0]); e.target.value = ''; }} /></label></div>
     {busy && <p className="insight-empty" role="status">Checking…</p>}
     {preview && <div className="r5-preview">
-      <p className="r5-summary">{file}: {preview.new.length} would be added, {preview.skipped.length} skipped, {preview.errors.length} with problems.</p>
+      <p className="r5-summary">{file}: {preview.new.length} would be added, {preview.skipped.length} skipped, {preview.error_count ?? preview.errors.length} with problems{(preview.error_count ?? 0) > preview.errors.length ? ` (first ${preview.errors.length} shown)` : ''}.</p>
       {preview.new.length > 0 && <><h3>Would be added</h3><ul className="r5-list">{preview.new.map(n => <li key={n.symbol}><strong>{n.symbol}</strong><span>{n.name_missing ? 'No name in file; shown as the ticker' : n.name}{n.groups.length ? ` · ${n.groups.join(', ')}` : ''}</span></li>)}</ul></>}
       {preview.skipped.length > 0 && <><h3>Skipped</h3><ul className="r5-list">{preview.skipped.map((s, i) => <li key={s.symbol + i}><strong>{s.symbol}</strong><span>{s.reason}</span></li>)}</ul></>}
       {preview.errors.length > 0 && <><h3>Problems</h3><ul className="r5-list r5-errors">{preview.errors.map(e => <li key={e.row}><strong>Row {e.row}{e.symbol ? ` · ${e.symbol}` : ''}</strong><span>{e.message}</span></li>)}</ul>

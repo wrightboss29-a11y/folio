@@ -119,6 +119,22 @@ class InsightsCase(unittest.TestCase):
         self.assertEqual((nvda['status'], nvda['verified']), ('unverified', False))
         self.assertEqual(self.s.instrument('AAPL')['name'], 'Apple Inc')  # an existing ticker is never changed
 
+    def test_csv_import_accepts_other_delimiters_and_header_names_and_counts_all_errors(self):
+        for text in ('Symbol;Name\nNEWA;Newa Co\n', 'Symbol\tName\nNEWA\tNewa Co\n', 'Ticker Symbol,Name\nNEWA,Newa Co\n', 'Tickers\nNEWA\n'):
+            dry = insights.import_watchlist_csv(self.s, {'csv': text})
+            self.assertEqual([n['symbol'] for n in dry['new']], ['NEWA'], text)
+            self.assertEqual(dry['errors'], [], text)
+        bad = 'symbol\n' + '\n'.join('bad ticker %d' % i for i in range(60)) + '\n'
+        result = insights.import_watchlist_csv(self.s, {'csv': bad})
+        self.assertEqual((len(result['errors']), result['error_count']), (50, 60))
+
+    def test_csv_import_says_when_an_existing_ticker_is_archived(self):
+        self.s.save_instrument({'symbol': 'OLDX', 'name': 'Old Co', 'status': 'archived', 'verified': True})
+        skipped = insights.import_watchlist_csv(self.s, {'csv': 'symbol\nOLDX\nAAPL\n'})['skipped']
+        reasons = {item['symbol']: item['reason'] for item in skipped}
+        self.assertIn('archived', reasons['OLDX'])
+        self.assertIn('left unchanged', reasons['AAPL'])
+
     def test_csv_without_header_uses_first_column_and_bad_rows_block_the_apply(self):
         self.assertEqual([n['symbol'] for n in insights.import_watchlist_csv(self.s, {'csv': 'NEWC\nNEWD,Advanced Micro\n'})['new']], ['NEWC', 'NEWD'])
         bad = 'ticker\nNEWE\nbad ticker!\n'
