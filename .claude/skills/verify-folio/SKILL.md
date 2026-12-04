@@ -45,7 +45,8 @@ The last block is JSON. Report from it, don't paraphrase from memory:
 
 - `steps[].ok` and the test counts in `tail`.
 - `UI audit.problems`: any entry is a failure (overflow, a bright surface in dark mode,
-  a page error). Name the screen and the element.
+  a page error, dialog content clipped at its edge). Name the screen and the element. The audit also opens the
+  company detail modal for ZZTEST1 (`<theme>-<width>-company-modal.png`, tall viewport, one future TEST event seeded).
 - `lowContrastByScreen`: counts per screen. Compare with the previous run rather than
   treating every hit as a regression; light mode has known low-contrast labels.
 - Screenshots are in the `screenshots` folder. Open the ones for screens you changed and

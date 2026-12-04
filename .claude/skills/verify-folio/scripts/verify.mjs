@@ -120,7 +120,7 @@ function pageAudit(theme) {
   const effBg = el => { const stack = []; for (let e = el; e; e = e.parentElement) { const g = grad(getComputedStyle(e).backgroundImage); if (g) { stack.push(g); break; } const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } }
     let rgb = pageBg && pageBg.a ? pageBg.rgb : (theme === 'dark' ? [15, 20, 17] : [255, 255, 255]); for (const c of stack.reverse()) rgb = rgb.map((v, i) => v * (1 - c.a) + c.rgb[i] * c.a); return rgb; };
   const desc = e => (e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '')).slice(0, 70);
-  const bright = new Set(), low = new Set(), wide = new Set();
+  const bright = new Set(), low = new Set(), wide = new Set(), clipped = new Set();
   for (const e of document.querySelectorAll('body *')) {
     const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue;
     const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
@@ -134,7 +134,12 @@ function pageAudit(theme) {
     if (r.right > innerWidth + 1) { let clipped = false; for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') { clipped = true; break; }
       if (!clipped) wide.add(desc(e)); }
   }
-  return { overflowX: document.documentElement.scrollWidth - innerWidth, bright: [...bright].slice(0, 10), lowContrast: [...low].slice(0, 10), lowCount: low.size, wide: [...wide].slice(0, 5) };
+  // Dialog content pushed past the dialog's own left/right edge is clipped (not scrollable): the right-only check above misses the left side.
+  for (const d of document.querySelectorAll('[role="dialog"]')) { const dr = d.getBoundingClientRect();
+    for (const e of d.querySelectorAll('button, a, input, textarea, h2, h3')) { const r = e.getBoundingClientRect(); if (r.width < 4 || e.closest('[aria-hidden="true"]')) continue;
+      let scroller = false; for (let a = e.parentElement; a && a !== d; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX)) { scroller = true; break; }
+      if (!scroller && (r.left < dr.left - 1 || r.right > dr.right + 1)) clipped.add(`${desc(e)} "${e.textContent.trim().slice(0, 24)}" ${Math.round(r.left - dr.left)}..${Math.round(r.right - dr.right)}`); } }
+  return { overflowX: document.documentElement.scrollWidth - innerWidth, bright: [...bright].slice(0, 10), lowContrast: [...low].slice(0, 10), lowCount: low.size, wide: [...wide].slice(0, 5), clipped: [...clipped].slice(0, 8) };
 }
 
 async function uiAudit(playwright) {
@@ -177,6 +182,16 @@ async function uiAudit(playwright) {
     if (await heat.count()) { await heat.click(); await shoot('heatmap'); await heat.click(); }
     const company = page.locator('.company-button').first();
     if (await company.count()) { await company.click(); await page.waitForTimeout(1500); await shoot('company-chart'); await page.keyboard.press('Escape'); }
+    // The company detail modal for the seeded TEST holding, from the Portfolio table; the tall viewport shows its whole scrolling body.
+    await openMenu(); await page.locator('nav button', { hasText: /^Portfolio/ }).first().click().catch(() => {});
+    const holding = page.locator('.company-button', { hasText: 'ZZTEST1' }).first();
+    if (!(await holding.count())) { if (!flag('--no-sample')) missing('Company button for ZZTEST1'); }
+    else {
+      await holding.click(); await page.locator('[role="dialog"]').first().waitFor({ timeout: 4000 }).catch(() => {}); await page.waitForLoadState('networkidle').catch(() => {}); await page.waitForTimeout(1500);
+      await page.setViewportSize({ width, height: 2600 }); await shoot('company-modal'); await page.setViewportSize({ width, height: 900 });
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      if (await page.locator('[role="dialog"]').count()) missing('Company modal did not close on Escape');
+    }
     const qs = page.locator('.quick-search-button').first();
     if (!(await qs.isVisible().catch(() => false))) missing('Quick search button');
     else {
@@ -214,11 +229,13 @@ async function seedSample(dataDir) {
     bars[symbol] = days.slice(0, i === 2 ? -4 : undefined).map((date, n) => { const close = +(base * (1 + (1 - i) * 0.1 * n / 260 + 0.06 * Math.sin(n / (9 + 4 * i)))).toFixed(2);
       return { date, open: close, high: +(close * 1.01).toFixed(2), low: +(close * 0.99).toFixed(2), close, volume: 100000 + 1000 * n }; });
   }
+  // One future dated event so the Events and At-a-glance panels show a populated state (labelled test data; source reads "Manually confirmed").
+  await post('/events', { symbol: 'ZZTEST1', title: 'Sample event (test data)', url: 'https://example.com/sample-event', occurs_at: new Date(Date.now() + 9 * 864e5).toISOString() }, token);
   const [py, pre] = python();
   const r = spawnSync(py, [...pre, '-c', "import json,sys\nfrom backend.store import Store\ns=Store(sys.argv[1])\nfor k,v in json.load(sys.stdin).items():s.put_bars(k,v,source='sample (test data)')", join(dataDir, 'folio.sqlite3')],
     { cwd: ROOT, input: JSON.stringify(bars), encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`bars: ${r.stderr}`);
-  return `${tickers.length} TEST instruments/positions, ${days.length} daily bars each`;
+  return `${tickers.length} TEST instruments/positions, ${days.length} daily bars each, 1 future TEST event`;
 }
 
 const children = [];
@@ -257,11 +274,11 @@ if (RUN_UI) {
         summary.steps.push({ name: 'Seed TEST sample data', ...seeded }); ok = seeded.ok && ok; console.log(`\n== Seed TEST sample data\n${seeded.tail}`);
       }
       const results = await uiAudit(playwright);
-      const problems = results.filter(r => r.errors || r.overflowX > 0 || r.bright?.length);
+      const problems = results.filter(r => r.errors || r.overflowX > 0 || r.bright?.length || r.clipped?.length);
       const contrast = results.filter(r => r.lowCount).map(r => `${r.theme}@${r.width} ${r.screen}: ${r.lowCount}`);
       writeFileSync(join(OUT, 'audit.json'), JSON.stringify(results, null, 1));
       summary.steps.push({ name: 'UI audit', ok: problems.length === 0, screens: results.length,
-        problems: problems.map(r => ({ at: `${r.theme}@${r.width} ${r.screen}`, overflowX: r.overflowX, bright: r.bright, wide: r.wide, errors: r.errors })),
+        problems: problems.map(r => ({ at: `${r.theme}@${r.width} ${r.screen}`, overflowX: r.overflowX, bright: r.bright, wide: r.wide, clipped: r.clipped, errors: r.errors })),
         lowContrastByScreen: contrast });
       ok = ok && problems.length === 0;
     }
