@@ -25,3 +25,6 @@
   .research-desk { grid-template-columns: minmax(0, 1fr); }
   .research-desk > * { min-width: 0; }
 }
+
+/* Company window footer: four buttons ran off the left edge at 380px. */
+.form-actions { flex-wrap: wrap; }

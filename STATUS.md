@@ -1,3 +1,10 @@
+# December 4, 2026 — company window audited; footer buttons no longer run off the screen
+
+- The UI audit now opens a company window (at 1280px and 380px, light and dark), checks it for overflow, bright dark-theme surfaces, low contrast and clipped controls, and seeds one clearly labelled sample event ("Sample event (test data)") so the saved-dates panel shows content. The audit is now 80 screens.
+- That check found a real bug: at 380px the "Pin company" and "Copy summary" buttons in the company window's footer sat off the left edge. The footer buttons now wrap onto two rows.
+
+Checked: 591 pytest, 379 node tests, tsc, build, 80-screen UI audit with no problems; the footer seen at 380px in light mode. Not checked: the window with real news, notes or alerts; dark-mode footer by eye (the audit passes it).
+
 # December 4, 2026 — company at a glance, date gaps, alerts by company
 
 - **Company window > At a glance:** that company's upcoming saved dates (with countdown), its latest 5 alerts and unread count, and how many alert rules apply (symbol, group and all-company rules). Alert counts say they come from the latest 500 saved alerts.
