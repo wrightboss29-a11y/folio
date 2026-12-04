@@ -1,3 +1,12 @@
+# December 4, 2026 — more phone-width fixes (Market Screen, Updates, text sizes)
+
+- **Market Screen:** opening Pinned tickers no longer makes the page scroll sideways; the More menu now stays inside the screen and closes with Escape or a tap outside (focus returns to the button).
+- **Updates:** the Source type select fits its panel with its arrow visible.
+- **Tap targets and text:** footer and "Source" links are at least 32px tall on a phone; about 60 more labels that were 7-10px are now 11px.
+- **Audit:** the UI audit now includes the Updates screen and Market Screen's Pinned and More states (92 screens) and fails if the More menu does not close on Escape.
+
+Checked: 591 pytest, 384 node tests, tsc, build, 92-screen UI audit with no problems; Pinned/More/Updates measured at 380px in a real browser. Not checked: screens that need data the sample set lacks (Reports sources, Earnings, web discovery, options table with real data), a real phone. Known cosmetic: the Updates "Full News archive" link wraps to three lines at 380px.
+
 # December 4, 2026 — phone-width (380px) fixes
 
 A phone-width audit found eight real problems; the fixes:
