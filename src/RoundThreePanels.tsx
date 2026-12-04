@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useFolioJson } from './useFolioJson';
 import type { Instrument } from './types';
 import { COMPARE_DAYS, COMPARE_KEY, compareView, returnsView, savedSelection, toggleSymbol, upcomingView, type CompareData, type ReturnsData, type UpcomingData } from './roundThreeLogic';
+import SymbolLink, { type CompanyLink } from './SymbolLink';
 import './round-two-panels.css';
 import './round-three-panels.css';
 
@@ -67,7 +68,7 @@ export function ComparePanel({ instruments }: { instruments: Instrument[] }) {
   </section>;
 }
 
-export function UpcomingHoldings() {
+export function UpcomingHoldings({ link }: { link?: CompanyLink }) {
   const { data, loading } = useFolioJson<UpcomingData>('/api/portfolio/upcoming?days=30');
   const items = upcomingView(data);
   return <section className="panel insight-panel r3-upcoming" aria-label="Upcoming for your holdings">
@@ -75,6 +76,6 @@ export function UpcomingHoldings() {
     {loading ? <p className="insight-empty" role="status">Loading events…</p>
       : !items ? <p className="insight-empty">Upcoming events are unavailable right now.</p>
         : !items.length ? <p className="insight-empty">No saved events for your holdings in the next 30 days.</p>
-          : <ul className="r3-events">{items.map((e, i) => <li key={i}><time dateTime={e.date}>{e.label}</time><span className="r2-chip">{e.symbol}</span><span className="r3-title">{e.title}{e.kind ? <i> · {e.kind}</i> : null}</span></li>)}</ul>}
+          : <ul className="r3-events">{items.map((e, i) => <li key={i}><time dateTime={e.date}>{e.label}</time><span className="r2-chip"><SymbolLink symbol={e.symbol} link={link}/></span><span className="r3-title">{e.title}{e.kind ? <i> · {e.kind}</i> : null}</span></li>)}</ul>}
   </section>;
 }

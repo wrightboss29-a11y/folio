@@ -3,6 +3,7 @@ import { request } from './api';
 import { copyText } from './clipboard';
 import { useFolioJson } from './useFolioJson';
 import { MOVER_WINDOWS, backupCheckText, diagnosticsText, moversView, weekView, type BackupCheckData, type MoverWindow, type MoversData, type WeekData } from './roundTwoLogic';
+import SymbolLink, { type CompanyLink } from './SymbolLink';
 import './round-two-panels.css';
 
 function MoverList({ title, rows }: { title: string; rows: NonNullable<ReturnType<typeof moversView>>['gainers'] }) {
@@ -38,7 +39,7 @@ export function WatchlistMovers() {
   </section>;
 }
 
-export function WeekAhead() {
+export function WeekAhead({ link }: { link?: CompanyLink }) {
   const { data, loading } = useFolioJson<WeekData>('/api/calendar/week');
   const view = weekView(data);
   return <section className="panel insight-panel r2-week" aria-label="Week ahead">
@@ -47,7 +48,7 @@ export function WeekAhead() {
       : !view || !view.days.length ? <p className="insight-empty">The week ahead is unavailable right now.</p>
         : <ul className="r2-days">{view.days.map(d => <li key={d.date}>
           <div className="r2-day"><strong>{d.weekday || '—'}</strong><span>{d.label}</span></div>
-          {d.events.length ? <div className="r2-chips">{d.events.map((e, i) => <span key={i} className="r2-chip" title={[e.title, e.kind].filter(Boolean).join(' · ')}>{e.symbol}{e.kind ? <i>{e.kind}</i> : null}</span>)}</div>
+          {d.events.length ? <div className="r2-chips">{d.events.map((e, i) => <span key={i} className="r2-chip" title={[e.title, e.kind].filter(Boolean).join(' · ')}><SymbolLink symbol={e.symbol} link={link}/>{e.kind ? <i>{e.kind}</i> : null}</span>)}</div>
             : <span className="r2-none">Nothing saved</span>}</li>)}</ul>}
   </section>;
 }

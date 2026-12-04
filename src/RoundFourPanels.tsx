@@ -6,10 +6,11 @@ import { Download } from 'lucide-react';
 import { requestBlob } from './api';
 import { useFolioJson } from './useFolioJson';
 import { groupsView, privateNotesMarkdown, type GroupPerfData } from './roundFourLogic';
+import SymbolLink, { type CompanyLink } from './SymbolLink';
 import './insight-panels.css';
 import './round-four-panels.css';
 
-export function GroupsToday() {
+export function GroupsToday({ link }: { link?: CompanyLink }) {
   const { data, loading } = useFolioJson<GroupPerfData>('/api/groups/performance');
   const rows = groupsView(data);
   return <section className="panel insight-panel r4-groups" aria-label="Groups today">
@@ -22,8 +23,8 @@ export function GroupsToday() {
             <b className={`r4-avg r4-${r.tone}`}>{r.text}</b>
             <small>{r.priced}</small>
             <span className="r4-movers">
-              <span>Best <span className={`r4-${r.best?.tone ?? 'none'}`}>{r.best ? `${r.best.symbol} ${r.best.text}` : '—'}</span></span>
-              <span>Worst <span className={`r4-${r.worst?.tone ?? 'none'}`}>{r.worst ? `${r.worst.symbol} ${r.worst.text}` : '—'}</span></span>
+              <span>Best <span className={`r4-${r.best?.tone ?? 'none'}`}>{r.best ? <><SymbolLink symbol={r.best.symbol} link={link}/> {r.best.text}</> : '—'}</span></span>
+              <span>Worst <span className={`r4-${r.worst?.tone ?? 'none'}`}>{r.worst ? <><SymbolLink symbol={r.worst.symbol} link={link}/> {r.worst.text}</> : '—'}</span></span>
             </span>
           </li>)}</ul>}
   </section>;

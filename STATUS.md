@@ -1,3 +1,9 @@
+# December 4, 2026 — Tickers in Week ahead, Groups today and Upcoming open the company
+
+- **Week ahead** chips, **Groups today** best/worst tickers and **Upcoming for your holdings** now open the company window, like other ticker lists. Symbols you do not track (and events without a symbol) stay plain text, so nothing is a dead button.
+- Checked: pytest 633 passed, tsc clean, UI audit 116 screens with no problems; the audit now asserts the Groups today tickers render as buttons (they do).
+- Not checked: clicking each list in a real browser; Week ahead and Upcoming links on screen (audit data may have no saved events there).
+
 # December 4, 2026 — Value-over-time names the holdings behind gaps and exports CSV; T / U / F go-to keys
 
 - **Value over time:** under the chart, a line names which holdings have no saved close on the gap dates (top 3, most dates first), taken from what the service already reports. A new "Export this range as CSV" button writes date, value and the holdings without a close; gap dates keep an empty value, nothing is filled in.
