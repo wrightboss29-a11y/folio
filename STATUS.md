@@ -1,3 +1,10 @@
+# December 4, 2026 — "Back up now" in Settings
+
+- Settings → Data & privacy → Local backups has a **Back up now** button. It saves one more snapshot beside the daily ones, named `folio-YYYYMMDD-HHMMSS-manual.sqlite3`, so you can take one before a bulk action or import. The newest 5 manual snapshots are kept; the daily ones (newest 7) are never touched by it.
+- It refuses, with a message, if the copy would leave under 1 GiB free, and if a backup was already made in the same second. It writes a temporary file first and only renames it into place when complete.
+- New route `POST /api/backups/now`; the listing and integrity check accept the manual names. No schema change, no change to your data.
+- Checked: new tests (`tests/test_manual_backup.py`) for naming, listing, integrity check, rotation, the free-space refusal and double-click; full audit clicks the button on a throwaway data folder.
+
 # December 4, 2026 — Watchlists and Portfolio remember your sort and filter
 
 - The Portfolio sort and filter and the Watchlists sort and filter now survive a reload (saved in this browser/app only, like the alert inbox filter). A saved value that is no longer valid falls back to the default.

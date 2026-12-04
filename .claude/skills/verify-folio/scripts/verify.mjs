@@ -188,6 +188,11 @@ async function uiAudit(playwright) {
       const t = page.locator('.settings-tabs [role="tab"]', { hasText: tab }).first();
       if (!(await t.count())) { missing(`Settings tab "${tab}"`); continue; }
       await t.click({ timeout: 4000 }).catch(() => {}); await page.waitForLoadState('networkidle').catch(() => {});
+      if (tab === 'Data & privacy') { // "Back up now" writes into the throwaway data dir only
+        const b = page.getByRole('button', { name: 'Back up now' });
+        if (!(await b.count())) missing('Settings "Back up now" button');
+        else { await b.click(); await page.getByText('Backup saved.').waitFor({ timeout: 6000 }).catch(() => missing('"Back up now" did not report "Backup saved."')); }
+      }
       await shoot('settings-' + tab.toLowerCase().replace(/\W+/g, '-'));
     }
     await openMenu(); await page.locator('nav button', { hasText: /^Overview/ }).first().click().catch(() => {});

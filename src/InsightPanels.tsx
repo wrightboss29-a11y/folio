@@ -1,7 +1,7 @@
 import { downloadBlob } from './chartExport';
 import { useState } from 'react';
 import { Download } from 'lucide-react';
-import { requestBlob } from './api';
+import { request, requestBlob } from './api';
 import { useFolioJson } from './useFolioJson';
 import { allocationView, alertStripView, backupRows, breadthLabel, rangeView, type AlertStatsData, type AllocationData, type BackupData, type BreadthData, type RangeData } from './insightsLogic';
 import { BackupCheck } from './RoundTwoPanels';
@@ -62,8 +62,15 @@ export function BreadthChip() {
 }
 
 export function LocalBackups() {
-  const { data, loading } = useFolioJson<BackupData[]>('/api/backups');
+  const [refreshed, setRefreshed] = useState(0), [making, setMaking] = useState(false), [note, setNote] = useState('');
+  const { data, loading } = useFolioJson<BackupData[]>(`/api/backups?n=${refreshed}`);
   const rows = backupRows(data);
+  const backUpNow = async () => {
+    setMaking(true); setNote('');
+    try { await request('/api/backups/now', {}); setNote('Backup saved.'); setRefreshed(n => n + 1); }
+    catch (e) { setNote((e as Error).message || 'Could not make a backup.'); }
+    setMaking(false);
+  };
   return <section className="panel settings-panel insight-panel" aria-label="Local backups">
     <div className="panel-heading"><h2>Local backups</h2></div>
     <div className="settings-body">
@@ -71,7 +78,8 @@ export function LocalBackups() {
         : !rows ? <p className="insight-empty">Backups are unavailable right now.</p>
           : !rows.length ? <p className="insight-empty">No backups yet.</p>
             : <ul className="backup-list">{rows.map(r => <li key={r.name}><strong>{r.name}</strong><span>{r.size} · {r.date}</span><BackupCheck name={r.name} /></li>)}</ul>}
-      <p className="form-note">A snapshot is taken once a day when the service starts, and the newest 7 are kept next to your data.</p>
+      <p className="form-note">A snapshot is taken once a day when the service starts, and the newest 7 are kept next to your data. "Back up now" adds one more, named "-manual"; the newest 5 of those are kept.</p>
+      <div className="form-actions"><button type="button" className="button secondary" disabled={making} onClick={() => void backUpNow()}>{making ? 'Backing up…' : 'Back up now'}</button>{note && <span role="status">{note}</span>}</div>
     </div>
   </section>;
 }

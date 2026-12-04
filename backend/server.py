@@ -495,6 +495,7 @@ class Handler(BaseHTTPRequestHandler):
                         collector.reset_live_prices()
                 result=True
             elif path=='/api/rules':result=store.save_rule(data)
+            elif path=='/api/backups/now':result={'name':rounds.manual_backup(self.app.directory,store)}
             elif path=='/api/events':result=store.save_event(data)
             elif path=='/api/stories/flag':
                 flag=store.set_story_flag(data.get('story_id'),data.get('read'),data.get('saved'));return self.send(200,{'ok':True,'result':flag,**flag})

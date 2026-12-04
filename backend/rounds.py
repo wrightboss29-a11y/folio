@@ -5,6 +5,7 @@ import io
 import logging
 import os
 import re
+import shutil
 import sqlite3
 from zoneinfo import ZoneInfo
 
@@ -13,7 +14,8 @@ from .store import parse_time
 log = logging.getLogger('folio.rounds')
 UTC = dt.timezone.utc
 BACKUP_RE = re.compile(r'folio-\d{8}\.sqlite3')  # startup snapshots; the only names daily_backup rotates
-LISTED_RE = re.compile(r'folio-(\d{8}|\d{4}-\d{2}-\d{2})\.sqlite3')  # plus extras.AutoBackup's dated files
+MANUAL_RE = re.compile(r'folio-\d{8}-\d{6}-manual\.sqlite3')  # "Back up now" snapshots; only manual_backup rotates these
+LISTED_RE = re.compile(r'folio-(\d{8}|\d{4}-\d{2}-\d{2}|\d{8}-\d{6}-manual)\.sqlite3')  # plus extras.AutoBackup's dated files
 
 
 def _as_of(items, oldest=False):
@@ -138,6 +140,32 @@ def daily_backup(directory, store, today=None, keep=7):
             os.remove(os.path.join(folder, name))
     except Exception as e:
         log.warning('Daily backup skipped: %s', type(e).__name__)
+
+
+def manual_backup(directory, store, now=None, keep=5, free_floor=1 << 30):
+    """Snapshot on request, named by time so it never touches today's daily file. Keeps the newest `keep` manual ones.
+    Raises ValueError (shown to the user) rather than fill the disk: at least `free_floor` bytes must remain afterwards."""
+    folder = os.path.join(directory, 'backups');os.makedirs(folder, exist_ok=True)
+    try:os.chmod(folder, 0o700)
+    except OSError:pass
+    if shutil.disk_usage(folder).free - os.path.getsize(store.path) < free_floor:raise ValueError('Not enough free disk space for a backup')
+    final = os.path.join(folder, f"folio-{(now or dt.datetime.now()).strftime('%Y%m%d-%H%M%S')}-manual.sqlite3")
+    if os.path.exists(final):raise ValueError('A backup was just made; wait a moment and try again')
+    tmp = final + '.tmp'
+    if os.path.exists(tmp):os.remove(tmp)
+    try:
+        with store.db() as c:
+            dest = sqlite3.connect(tmp)
+            try:c.backup(dest)
+            finally:dest.close()
+        try:os.chmod(tmp, 0o600)
+        except OSError:pass
+        os.replace(tmp, final)
+    finally:
+        if os.path.exists(tmp):os.remove(tmp)
+    for name in sorted(n for n in os.listdir(folder) if MANUAL_RE.fullmatch(n))[:-keep]:
+        os.remove(os.path.join(folder, name))
+    return os.path.basename(final)
 
 
 def list_backups(directory):
