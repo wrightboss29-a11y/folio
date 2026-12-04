@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { request, requestBlob } from './api';
 import { useFolioJson } from './useFolioJson';
-import { allocationView, alertStripView, backupRows, breadthLabel, rangeView, type AlertStatsData, type AllocationData, type BackupData, type BreadthData, type RangeData } from './insightsLogic';
+import { allocationView, alertStripView, backupRows, breadthAsOf, breadthLabel, rangeView, type AlertStatsData, type AllocationData, type BackupData, type BreadthData, type RangeData } from './insightsLogic';
 import { BackupCheck } from './RoundTwoPanels';
 import './insight-panels.css';
 
@@ -59,7 +59,7 @@ export function AlertStrip() {
 export function BreadthChip() {
   const { data } = useFolioJson<BreadthData>('/api/market/breadth');
   const label = breadthLabel(data);
-  return label ? <span className="breadth-chip" title="Saved daily changes across tracked companies">{label}</span> : null;
+  return label ? <span className="breadth-chip" title={`Saved daily changes across tracked companies${breadthAsOf(data) ? ` · as of ${breadthAsOf(data)}` : ''}`}>{label}</span> : null;
 }
 
 export function LocalBackups({ timezone }: { timezone?: string }) {

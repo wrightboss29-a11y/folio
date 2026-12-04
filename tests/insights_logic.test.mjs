@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocationView, rangeView, alertStripView, breadthLabel, backupRows, unpricedNote } from '../src/insightsLogic.ts';
+import { allocationView, rangeView, alertStripView, breadthLabel, backupRows, unpricedNote, breadthAsOf } from '../src/insightsLogic.ts';
 
 test('allocation rows and unpriced note', () => {
   const v = allocationView({ total_value: 1000, groups: [{ name: 'Tech', value: 750, weight: 0.75, count: 3 }, { name: 'Energy', value: 250, weight: 0.25, count: 1 }], unpriced: ['AAA', 'BBB'], as_of: null });
@@ -67,4 +67,10 @@ test('backup times use the settings zone and survive an unknown one', () => {
   const list = [{ name: 'a', bytes: 10, created: '2026-12-03T03:30:00Z' }];
   assert.match(backupRows(list, 'America/New_York')[0].date, /Dec 2, 2026/);
   assert.match(backupRows(list, 'Not/AZone')[0].date, /2026/);
+});
+
+test('breadth chip date', () => {
+  assert.match(breadthAsOf({ up: 1, down: 1, flat: 0, as_of: '2026-12-03' }), /Dec 3, 2026/);
+  assert.equal(breadthAsOf({ up: 1 }), '');
+  assert.equal(breadthAsOf(null), '');
 });

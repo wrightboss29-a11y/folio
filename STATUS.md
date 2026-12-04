@@ -1,3 +1,9 @@
+# December 4, 2026 — Reminder setting keeps a custom value; breadth chip shows its date
+
+- Settings › "Remind me before confirmed events": a value set outside the four presets (for example through the API) showed a blank box. It now shows "Custom: 48 hours before" and keeps the value.
+- The Up/Down/Flat chip's tooltip now includes the date of the prices it is based on.
+- Checked: new node test for the chip date; tsc, build, suites and the UI audit pass (the audit data uses a preset reminder, so the Custom option itself was not seen on screen).
+
 # December 4, 2026 — Removed feeds can be undone; each feed shows when it was last checked
 
 - Settings › News & sources: removing a feed now shows "Feed removed. Undo" (same toast as rules and events). Undo re-adds the feed with its saved label; a feed that was paused comes back enabled. The old stories already saved from the feed were never deleted.

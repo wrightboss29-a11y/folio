@@ -59,6 +59,8 @@ export function breadthLabel(data: BreadthData | null | undefined): string | nul
   return `Up ${data.up} · Down ${data.down} · Flat ${data.flat}` + (num(data.unpriced) && data.unpriced > 0 ? ` · ${data.unpriced} unpriced` : '');
 }
 
+export const breadthAsOf = (data: BreadthData | null | undefined) => asOfText(data?.as_of);
+
 function localTime(d: Date, timeZone?: string) {
   try { return d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone }); }
   catch { return d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); } // unknown zone name: browser zone
