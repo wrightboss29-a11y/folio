@@ -34,7 +34,10 @@ and stops both when done. Several runs at once (parallel agents) must each pass 
 do not point the audit at port 8766 or 4173.
 Before the screenshots it seeds that temp dir (only it) with labelled TEST data: ZZTEST1-3
 ("Test company N (sample data)"), three holdings and 260 daily bars each with source
-`sample (test data)`, so portfolio panels are audited with data. `--no-sample` audits the empty state.
+`sample (test data)`, so portfolio panels are audited with data. It also seeds a sold ZZTEST4, 7 rules, 13 saved headlines/filings
+(one 150-character and two 60-character unbroken titles), 12 saved alerts, notes, documents and a diary entry (all "(test data)", URLs under
+`https://example.com/sample-test/`), and the audit also shoots Alerts with "All alerts" and the Reports library and Documents tabs.
+`--no-sample` audits the empty state.
 
 If Playwright is missing locally, either `npm i -D playwright && npx playwright install chromium`
 or run `--quick` and check the UI with the Playwright MCP plugin at both widths.
