@@ -211,10 +211,16 @@ async function uiAudit(playwright) {
       await page.keyboard.press('Escape'); await page.waitForTimeout(300);
       if (await page.locator('[role="dialog"]').count()) missing('Company modal did not close on Escape');
     }
+    // Pinned companies lead Ctrl-K when nothing is typed, and the shortcut list shows the News keys. Needs a reload to read the pin.
+    await page.evaluate(() => localStorage.setItem('folio-pinned-symbols-v1', JSON.stringify(['ZZTEST2']))); await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
+    await page.keyboard.press('?'); await page.waitForTimeout(400);
+    if (!(await page.getByText('Mark read or unread').count())) missing('Keyboard help does not list the News keys');
+    await shoot('shortcuts'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const qs = page.locator('.quick-search-button').first();
     if (!(await qs.isVisible().catch(() => false))) missing('Quick search button');
     else {
       await qs.click(); await shoot('quick-search');
+      if (!(await page.getByText('Pinned · ').count()) && !flag('--no-sample')) missing('Quick search does not offer the pinned company first');
       const all = page.locator('[role="tab"]', { hasText: /^Everything$/ }).first();
       if (await all.count()) { await all.click(); await page.waitForLoadState('networkidle').catch(() => {}); await shoot('quick-search-everything'); }
       else missing('Quick search "Everything" tab');
@@ -232,6 +238,7 @@ async function uiAudit(playwright) {
       await more.click(); await shoot('market-screen-more'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
       if (await page.locator('.ms-more[open]').count()) missing('Market screen More menu did not close on Escape');
     }
+    await page.evaluate(() => localStorage.removeItem('folio-pinned-symbols-v1'));
     // Real round trip of "Save to file" / "Restore from file" for browser-only data. Last in the pass: the restore reloads the app.
     await page.goto(`http://127.0.0.1:${UI_PORT}/`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
     await openMenu(); await page.locator('.settings-nav').first().click().catch(() => {});

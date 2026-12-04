@@ -16,7 +16,7 @@
 - **Ctrl-K search:** with nothing typed, your pinned companies are now offered first (marked "Pinned").
 - **Keyboard help (`?`):** lists the News list keys (J/K, O, S, M) that already worked.
 - Files: `src/overviewWatchlist.ts` (+ `tests/overview_watchlist.test.mjs`), `src/QuickSearch.tsx`, `src/ShortcutHelp.tsx`, mounts in `src/App.tsx`. No backend or schema change.
-- Checked: 595 Python and 390 JS tests, tsc, UI audit 112 screens no problems; the Overview screenshot shows the test data's own group tabs. Not checked: the pinned entries in Ctrl-K (no pins in the audit data), a real device.
+- Checked: 595 Python and 390 JS tests, tsc, UI audit 112 screens no problems; the Overview screenshot shows the test data's own group tabs. Later the audit also pins a test company, opens Ctrl-K (the pinned company leads, marked "Pinned") and opens the `?` help (News keys listed), at 1280/380 dark and light; both pass and I viewed the 380px dark screens. Not checked: a real device.
 
 # December 4, 2026 — "Back up now" in Settings
 
