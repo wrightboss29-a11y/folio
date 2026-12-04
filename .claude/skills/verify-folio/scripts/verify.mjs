@@ -5,7 +5,7 @@
 //
 //   node .claude/skills/verify-folio/scripts/verify.mjs [--quick] [--ui-only]
 //        [--changed [BASE]] [--widths 1280,380] [--themes dark,light] [--out DIR]
-//        [--summary FILE.md] [--api-port N] [--ui-port N]
+//        [--summary FILE.md] [--api-port N] [--ui-port N] [--no-sample]
 //   (parallel runs, e.g. several agents, must each pass their own two ports)
 //
 // --quick    tests + type check only (no build, no UI)
@@ -14,6 +14,8 @@
 //            uncommitted and untracked files: backend/tests -> Python, src/scripts -> frontend tests
 //            and type check, UI files -> build + UI audit (combine with --quick to skip the UI);
 //            docs/tooling-only changes verify nothing and pass
+// --no-sample  audit the empty state: skip seeding the temp data dir with the labelled TEST holdings
+//            (ZZTEST1-3, "sample data" names, ~260 daily bars with source 'sample (test data)')
 // --out DIR  screenshots, audit.json, summary.json and summary.md go there (upload it as a CI artifact);
 //            --summary FILE.md writes the markdown elsewhere (GITHUB_STEP_SUMMARY is appended to when set)
 // Exit code 0: everything passed. 1: a check failed. 2: the UI audit could not run (no Playwright,
@@ -23,7 +25,7 @@ import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, r
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { extname, join, resolve } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { classify, renderMarkdown } from './lib.mjs';
 
 const ROOT = resolve(new URL('../../../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
@@ -193,6 +195,31 @@ async function uiAudit(playwright) {
   return results;
 }
 
+// TEST data for the audit only, so portfolio panels are seen with data. Writes only inside WORK (a temp dir).
+async function seedSample(dataDir) {
+  const tmp = resolve(tmpdir()) + sep;
+  if (!resolve(dataDir).startsWith(tmp) || !resolve(dataDir).startsWith(WORK + sep)) throw new Error(`refusing to seed outside the temp dir: ${dataDir}`);
+  const api = `http://127.0.0.1:${API_PORT}/api`;
+  const post = async (path, body, token) => { const r = await fetch(api + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`); return r.json(); };
+  const { token } = await post('/local-session', {});
+  const tickers = [['ZZTEST1', 40, 25], ['ZZTEST2', 120, 8], ['ZZTEST3', 15, 100]];
+  const days = []; for (let d = new Date(); days.length < 260; d.setUTCDate(d.getUTCDate() - 1)) if (d.getUTCDay() % 6) days.unshift(d.toISOString().slice(0, 10));
+  const bars = {};
+  for (const [i, [symbol, base, quantity]] of tickers.entries()) {
+    await post('/instruments', { symbol, name: `Test company ${i + 1} (sample data)`, groups: ['Sample (test data)'], status: 'watching', verified: true }, token);
+    await post('/positions', { symbol, quantity, avg_cost: base }, token);
+    // Deterministic pattern: a gentle trend (up, flat, down) plus a sine wave.
+    bars[symbol] = days.map((date, n) => { const close = +(base * (1 + (1 - i) * 0.1 * n / 260 + 0.06 * Math.sin(n / (9 + 4 * i)))).toFixed(2);
+      return { date, open: close, high: +(close * 1.01).toFixed(2), low: +(close * 0.99).toFixed(2), close, volume: 100000 + 1000 * n }; });
+  }
+  const [py, pre] = python();
+  const r = spawnSync(py, [...pre, '-c', "import json,sys\nfrom backend.store import Store\ns=Store(sys.argv[1])\nfor k,v in json.load(sys.stdin).items():s.put_bars(k,v,source='sample (test data)')", join(dataDir, 'folio.sqlite3')],
+    { cwd: ROOT, input: JSON.stringify(bars), encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`bars: ${r.stderr}`);
+  return `${tickers.length} TEST instruments/positions, ${days.length} daily bars each`;
+}
+
 const children = [];
 let server;
 const cleanup = () => { for (const c of children) { try { isWin ? spawnSync('taskkill', ['/pid', String(c.pid), '/T', '/F']) : process.kill(-c.pid); } catch { try { c.kill(); } catch { /* gone */ } } } server?.close(); };
@@ -224,6 +251,10 @@ if (RUN_UI) {
     if (!(await waitFor(`http://127.0.0.1:${UI_PORT}/api/health`))) {
       summary.steps.push({ name: 'UI audit', ok: false, blocked: true, tail: `Isolated service did not start on port ${API_PORT} (is the port in use?)` }); ok = false;
     } else {
+      if (!flag('--no-sample')) {
+        const seeded = await seedSample(join(WORK, 'data')).then(t => ({ ok: true, tail: t }), e => ({ ok: false, tail: String(e.message || e).slice(0, 300) }));
+        summary.steps.push({ name: 'Seed TEST sample data', ...seeded }); ok = seeded.ok && ok; console.log(`\n== Seed TEST sample data\n${seeded.tail}`);
+      }
       const results = await uiAudit(playwright);
       const problems = results.filter(r => r.errors || r.overflowX > 0 || r.bright?.length);
       const contrast = results.filter(r => r.lowCount).map(r => `${r.theme}@${r.width} ${r.screen}: ${r.lowCount}`);

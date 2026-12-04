@@ -1,7 +1,7 @@
 ---
 name: verify-folio
 description: Verify a Folio change before calling it done. Runs the Python and frontend test suites, the TypeScript check and a production build, then audits every main screen at 1280px and 380px in dark and light themes (sideways overflow, bright surfaces in dark mode, low-contrast text, page errors) against an isolated service with a temporary data folder. Use after any change to backend/, src/, scripts/ or styles, and before reporting that something works.
-argument-hint: "[--quick | --ui-only | --changed [BASE]] [--widths 1280,380] [--themes dark,light] [--out DIR] [--api-port N --ui-port N]"
+argument-hint: "[--quick | --ui-only | --changed [BASE]] [--widths 1280,380] [--themes dark,light] [--out DIR] [--api-port N --ui-port N] [--no-sample]"
 ---
 
 # Verify Folio
@@ -32,6 +32,9 @@ The script never touches `data/` or a running Folio. It starts the service with
 and stops both when done. Several runs at once (parallel agents) must each pass distinct
 `--api-port` and `--ui-port`. If either port is busy, stop whatever holds it and re-run;
 do not point the audit at port 8766 or 4173.
+Before the screenshots it seeds that temp dir (only it) with labelled TEST data: ZZTEST1-3
+("Test company N (sample data)"), three holdings and 260 daily bars each with source
+`sample (test data)`, so portfolio panels are audited with data. `--no-sample` audits the empty state.
 
 If Playwright is missing locally, either `npm i -D playwright && npx playwright install chromium`
 or run `--quick` and check the UI with the Playwright MCP plugin at both widths.
