@@ -1,3 +1,9 @@
+# December 4, 2026 — alert rules show their last alert, and why a rule can't fire
+
+Each alert rule now has a line under it: "Last <type> alert for <target>: <date>", or "No alert of this type in your latest 500 saved alerts". If the rule's company is sold, archived or unverified (the service skips those), an amber "Skipped: ..." line says so. It says "last alert of this type", not "last time this rule fired", because alerts don't record the rule's threshold. The "price from <date>" label adds the year when the price is over 300 days older than the newest session.
+
+Checked: 583 pytest, 366 node tests, tsc, build, 76-screen UI audit with no problems; the row layout is intact at 380px in light and dark. Not checked: the "Last ... alert" and "Skipped" lines on screen (the audit's test data has no alerts or inactive companies; unit tests only), real data.
+
 # December 4, 2026 — cost basis, saved-notes browser, accessibility and honesty fixes
 
 - **Portfolio > Cost basis:** what you paid (shares × average cost) next to value and profit/loss %, sortable. Unpriced holdings show "— no price" and are left out of the totals.
