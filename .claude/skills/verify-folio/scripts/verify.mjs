@@ -210,7 +210,8 @@ async function seedSample(dataDir) {
     await post('/instruments', { symbol, name: `Test company ${i + 1} (sample data)`, groups: ['Sample (test data)'], status: 'watching', verified: true }, token);
     await post('/positions', { symbol, quantity, avg_cost: base }, token);
     // Deterministic pattern: a gentle trend (up, flat, down) plus a sine wave.
-    bars[symbol] = days.map((date, n) => { const close = +(base * (1 + (1 - i) * 0.1 * n / 260 + 0.06 * Math.sin(n / (9 + 4 * i)))).toFixed(2);
+    // ZZTEST3 stops 4 sessions early, so the audit also shows the "price from an earlier session" flag.
+    bars[symbol] = days.slice(0, i === 2 ? -4 : undefined).map((date, n) => { const close = +(base * (1 + (1 - i) * 0.1 * n / 260 + 0.06 * Math.sin(n / (9 + 4 * i)))).toFixed(2);
       return { date, open: close, high: +(close * 1.01).toFixed(2), low: +(close * 0.99).toFixed(2), close, volume: 100000 + 1000 * n }; });
   }
   const [py, pre] = python();
