@@ -1,3 +1,9 @@
+# December 4, 2026 — holdings: prices from earlier sessions are labelled
+
+A holding whose saved price is from an earlier session than the newest one now shows "price from <date>", with a note under the table. Totals are unchanged (they still use the saved price). The UI audit's sample data ends one test ticker 4 sessions early so the label is exercised (test data only).
+
+Checked: 581 pytest, node tests, tsc, build, 76-screen UI audit with no problems. Not checked: real data, a real PC.
+
 # December 4, 2026 — wide tables fade out while more columns are hidden
 
 Holdings, watchlist and other scrolling tables now fade on the right edge while columns are still off-screen, so it is clear they scroll sideways (pure CSS, no colours, so dark mode is unaffected; browsers without scroll-driven animations scroll as before).
