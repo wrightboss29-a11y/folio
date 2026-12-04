@@ -155,7 +155,8 @@ class Store:
         try:ZoneInfo(new['timezone'])
         except (KeyError,ValueError,TypeError,OSError):raise ValueError('Choose a valid time zone such as America/New_York') from None
         for k in ['quiet_start','quiet_end']:
-            try:dt.datetime.strptime(new[k],'%H:%M')
+            try:
+                if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',new[k]):raise ValueError
             except (ValueError,TypeError):raise ValueError('Quiet hours must be written as HH:MM, for example 22:00') from None
         for k in ['quiet_enabled','push_enabled']:
             if not isinstance(new[k],bool):raise ValueError('Switches must be true or false')

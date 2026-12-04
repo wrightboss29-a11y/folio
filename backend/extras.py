@@ -203,7 +203,7 @@ def validate_import(store, payload):
 def auto_backup_keep(environ=None):
     """Days of backups to keep; 0 (the default) means automatic backups are off."""
     raw = (environ if environ is not None else os.environ).get('FOLIO_AUTO_BACKUP_KEEP', '')
-    return int(raw) if raw.isdigit() and 1 <= int(raw) <= 60 else 0
+    return int(raw) if raw.isascii() and raw.isdigit() and 1 <= int(raw) <= 60 else 0
 
 
 def rotate_backup(store, folder, keep, moment=None):
@@ -266,7 +266,7 @@ def setup_logging(directory):
 
 def slow_threshold_ms(environ=None):
     raw = (environ if environ is not None else os.environ).get('FOLIO_SLOW_REQUEST_MS', '')
-    return int(raw) if raw.isdigit() and int(raw) > 0 else 1000
+    return int(raw) if raw.isascii() and raw.isdigit() and int(raw) > 0 else 1000
 
 
 def route_label(method, path):

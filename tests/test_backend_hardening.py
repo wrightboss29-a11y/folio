@@ -94,8 +94,15 @@ class ServerCase(unittest.TestCase):
         self.assertEqual(json.loads(body)['error'], 'Send valid JSON')
         self.assertEqual(problem(KeyError('occurs_at')), 'Missing field: occurs_at')
 
+    def test_non_ascii_access_key_is_a_normal_wrong_key(self):
+        self.app.failures['127.0.0.1'] = []
+        status, _, body = self.post('/api/login', {'key': 'caf\u00e9\u00a0key'}, token=False)
+        self.assertIn('401', status)
+        self.assertEqual(json.loads(body)['error'], 'The access key is incorrect.')
+        self.app.failures['127.0.0.1'] = []
+
     def test_settings_errors_do_not_leak_python_text(self):
-        for payload in ({'timezone': 'Mars/Base'}, {'timezone': 5}, {'quiet_start': 'late'}, {'quiet_end': 7}):
+        for payload in ({'timezone': 'Mars/Base'}, {'timezone': 5}, {'quiet_start': 'late'}, {'quiet_start': '8:0'}, {'quiet_end': 7}):
             status, _, body = self.post('/api/settings', payload)
             self.assertIn('400', status)
             message = json.loads(body)['error']

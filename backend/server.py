@@ -437,7 +437,7 @@ class Handler(BaseHTTPRequestHandler):
                     with self.app.auth_lock:
                         attempts=[t for t in self.app.failures[ip] if time.monotonic()-t<300];self.app.failures[ip]=attempts
                         if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'},headers={'Retry-After':str(max(1,int(300-(time.monotonic()-attempts[-10]))+1))})
-                if not local and not secrets.compare_digest(str(data.get('key','')),self.app.secret):
+                if not local and not secrets.compare_digest(str(data.get('key','')).encode(),self.app.secret.encode()):
                     with self.app.auth_lock:self.app.failures[ip].append(time.monotonic())
                     return self.send(401,{'error':'The access key is incorrect.'})
                 token=store.session();secure='; Secure' if self.headers.get('X-Forwarded-Proto')=='https' else ''

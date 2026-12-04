@@ -125,6 +125,8 @@ class RoundEndpoints(unittest.TestCase):
             def snapshot(self):
                 return {'instruments': [dict(symbol='=1+1', position=dict(quantity=1, avg_cost=1), metrics=None, quote=None)]}
         self.assertEqual(rounds.holdings_csv(Empty()).splitlines()[1], "'=1+1,1,1,,")
+        Empty.snapshot = lambda self: {'instruments': [dict(symbol='AAA', position=dict(quantity=3, avg_cost=0.1), metrics=None, quote=None)]}
+        self.assertEqual(rounds.holdings_csv(Empty()).splitlines()[1], 'AAA,3,0.3,,')
         Empty.snapshot = lambda self: {'instruments': []}
         self.assertEqual(rounds.holdings_csv(Empty()), 'symbol,shares,cost_basis,price,value\r\n')
 

@@ -14,7 +14,7 @@ export function moversCsv(items: Instrument[], panel: string, session: string | 
 type Move = { percent: number };
 type HourlyMove = { symbol: string; moves: Record<string, Move | undefined> };
 
-function cell(value: string | number | null | undefined) {
+export function cell(value: string | number | null | undefined) {
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
   let text = String(value ?? '');
   if (/^\s*[=+\-@]/.test(text)) text = `'${text}`;

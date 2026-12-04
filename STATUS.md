@@ -1,3 +1,13 @@
+# December 4, 2026 — Heatmap CSV, access-key, quiet-hours and holdings-export hardening
+
+- **Heatmap CSV export** now neutralises company names and groups that start with `=`, `+`, `-` or `@` (it was the one export without the guard); it shares `cell()` with the market-screen export.
+- **Access key:** a key with a non-ASCII character (a smart quote or non-breaking space from pasting) now gets "The access key is incorrect." and counts toward the lockout, instead of a Python error text.
+- **Quiet hours** sent through the API must be `HH:MM` with two digits; `8:0` used to be saved and inverted the window for push.
+- **Holdings CSV** no longer shows float noise in cost basis (`0.30000000000000004`).
+- **Startup:** `FOLIO_AUTO_BACKUP_KEEP` or `FOLIO_SLOW_REQUEST_MS` set to a Unicode digit such as `²` no longer stops the service from starting.
+- Checked: pytest 633 passed, node 404 pass, tsc clean, UI audit 116 screens with no problems; the new tests fail without the fixes.
+- Not checked: opening the exported CSVs in Excel or Sheets; a real pasted key. Left alone: desktop-notification cursor uses the browser clock (lower confidence, not proven); the holdings button still saves as `folio-holdings.csv`, not the dated name.
+
 # December 4, 2026 — Web Push no longer stalls behind old alerts; notes and Technicals say what they show
 
 - **Web Push:** delivery took the 100 oldest unread alerts and only then skipped ones already sent. A new device marks every existing alert as sent but leaves them unread, so with 100+ unread alerts new ones were never pushed. The "already sent" filter is now in the query.

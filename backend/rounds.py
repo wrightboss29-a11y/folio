@@ -115,7 +115,7 @@ def holdings_csv(store):
         if not p:continue
         value = (i['metrics'] or {}).get('value')
         price = i['quote']['close'] if value is not None and i.get('quote') else None
-        w.writerow([_text_cell(i['symbol']), p['quantity'], p['quantity'] * p['avg_cost'], '' if price is None else price, '' if value is None else value])
+        w.writerow([_text_cell(i['symbol']), p['quantity'], round(p['quantity'] * p['avg_cost'], 6), '' if price is None else price, '' if value is None else value])
     return buf.getvalue()
 
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moversCsv } from '../src/marketScreenExport.ts';
+import { cell, moversCsv } from '../src/marketScreenExport.ts';
 
 // Test-only stand-ins, not market data.
 const item = (symbol, name, extra = {}) => ({ symbol, name, quote: null, market_quote: null, indicators: { daily_pct: null }, ...extra });
@@ -18,4 +18,10 @@ test('movers CSV lists the panel as shown, leaves missing values empty and defus
 
 test('an empty panel exports only the header', () => {
   assert.equal(moversCsv([], 'Daily losers', null, 'now').trim().split('\r\n').length, 1);
+});
+
+test('cell neutralises leading formula characters but keeps numbers numeric', () => {
+  assert.equal(cell('=HYPERLINK("x")'), '"\'=HYPERLINK(""x"")"');
+  assert.equal(cell('@name'), '"\'@name"');
+  assert.equal(cell(-1.5), '-1.5');
 });

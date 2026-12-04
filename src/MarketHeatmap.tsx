@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { isFreshQuote, quoteSessionKey } from './marketBreadth';
 import { marketPriceFeedInfo } from './marketPriceFeed';
+import { cell } from './marketScreenExport';
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import type { Instrument } from './types';
 import './market-pulse.css';
@@ -56,12 +57,11 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
   const olderCount=sessionReadings.filter(row=>row.marketQuote&&!row.fresh).length;
   const closeCount=sessionReadings.filter(row=>!row.marketQuote).length;
   function exportView(){
-    const quoteCell=(value:string|number|null|undefined)=>`"${String(value??'').replaceAll('"','""')}"`;
-    const lines=[['Ticker','Company','Groups','Period','Market date','Return percent','Price source','Quote status'].map(quoteCell).join(',')];
+    const lines=[['Ticker','Company','Groups','Period','Market date','Return percent','Price source','Quote status'].map(cell).join(',')];
     for(const row of rows){
       const reading=row.date===latest?row.value:null;
       const status=row.marketQuote?(row.fresh?'fresh snapshot':'older saved snapshot'):'daily close';
-      lines.push([row.item.symbol,row.item.name,row.item.groups.join(' | '),WINDOWS[window].label,row.date,reading==null?'':reading.toFixed(4),row.source,status].map(quoteCell).join(','));
+      lines.push([row.item.symbol,row.item.name,row.item.groups.join(' | '),WINDOWS[window].label,row.date,reading==null?'':Number(reading.toFixed(4)),row.source,status].map(cell).join(',')); // cell() neutralises leading = + - @
     }
     const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download=`folio-heatmap-${window}-${latest||'no-date'}.csv`;link.click();globalThis.setTimeout(()=>URL.revokeObjectURL(url),1000);

@@ -115,7 +115,7 @@ class StoreExtras(unittest.TestCase):
     def test_auto_backup_is_off_unless_asked(self):
         self.assertEqual(extras.auto_backup_keep({}), 0)
         self.assertEqual(extras.auto_backup_keep({'FOLIO_AUTO_BACKUP_KEEP': '7'}), 7)
-        for bad in ('0', '61', '-1', 'x', '2.5'):
+        for bad in ('0', '61', '-1', 'x', '2.5', '²'):
             self.assertEqual(extras.auto_backup_keep({'FOLIO_AUTO_BACKUP_KEEP': bad}), 0)
 
     def test_state_etag_ignores_clock_fields_but_not_content(self):
