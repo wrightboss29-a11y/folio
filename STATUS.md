@@ -1,3 +1,8 @@
+# December 4, 2026 — Financials explains blank quarterly cash-flow cells
+
+- Quarterly view now says why later quarters of cash-flow rows can be blank: 10-Q cash-flow facts are year-to-date, only three-month periods are shown, and Folio does not work out missing quarters.
+- Checked: tsc, build, suites and UI audit pass. Wording only; no numbers changed.
+
 # December 4, 2026 — Honest labels on Market Screen, Options Lab, Financials and Geopolitics
 
 - **Market Screen**: a move that rounds to zero shows as "0.00%" instead of "+0.00%" / "-0.00%" (same as the sector breakdown). Winners/Losers now say how many tracked names have an older price and are not ranked.
