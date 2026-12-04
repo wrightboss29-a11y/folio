@@ -1,3 +1,11 @@
+# December 4, 2026 — cost basis, saved-notes browser, accessibility and honesty fixes
+
+- **Portfolio > Cost basis:** what you paid (shares × average cost) next to value and profit/loss %, sortable. Unpriced holdings show "— no price" and are left out of the totals.
+- **Settings > Data & privacy > Saved notes:** lists every note saved in Folio, with tag filters and a button to open the company. Notes kept only on this device are not listed (the panel says so).
+- **Fixes:** a source marked "ok" with no recorded success is now "unknown" (was "healthy, last success never"); the 52-week range uses the New York date; a tiny negative amount shows "$0.00", not "−$0.00"; the holdings and group-trend tables can be reached by keyboard; alert-rule buttons now name the company and threshold for screen readers; the holdings note stays visible while the table scrolls.
+
+Checked: 583 pytest, 362 node tests, tsc, build, 76-screen UI audit with no problems (new panels seen at 380px). Not checked: real data, keyboard/screen-reader use, a holding with no price on screen (unit test only).
+
 # December 4, 2026 — holdings: prices from earlier sessions are labelled
 
 A holding whose saved price is from an earlier session than the newest one now shows "price from <date>", with a note under the table. Totals are unchanged (they still use the saved price). The UI audit's sample data ends one test ticker 4 sessions early so the label is exercised (test data only).
