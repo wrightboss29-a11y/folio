@@ -43,6 +43,7 @@ import { SNOOZE_PRESETS, alertsToCsv, dateInputValue, groupAlertsByDay, isTyping
 import { downloadBlob } from './chartExport';
 import './touch-targets.css';
 import './mobile-touch.css';
+import './populated-layout.css';
 import './a11y-keyboard.css';
 import { IntradayPriceContext, PriceTape, QuoteValue } from './PriceDesk';
 import { filterInboxEvents, INBOX_FILTERS, type InboxFilter } from './eventInbox';
