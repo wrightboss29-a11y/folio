@@ -191,7 +191,12 @@ class Store:
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Use a ticker or a short unresolved identifier')
         name=str(payload.get('name','')).strip()
         groups=payload.get('groups',[]);status=payload.get('status','watching')
-        if not name or len(name)>180 or not isinstance(groups,list) or len(groups)>25 or any(not isinstance(g,str) or not g.strip() or len(g)>90 for g in groups):raise ValueError('Provide a name and valid groups')
+        if not name or len(name)>180:raise ValueError('Provide a company name of at most 180 characters')
+        if not isinstance(groups,list) or len(groups)>25:raise ValueError('Use at most 25 groups')
+        if any(not isinstance(g,str) or not g.strip() or len(g.strip())>90 for g in groups):raise ValueError('Each group name needs 1 to 90 characters')
+        unique={}
+        for g in groups:unique.setdefault(g.strip().casefold(),g.strip())
+        groups=list(unique.values())  # trimmed; "AI" and "ai" are one group, first spelling kept
         if status not in ['watching','sold','unverified','archived']:raise ValueError('Invalid status')
         verified=payload.get('verified',False)
         if not isinstance(verified,bool):raise ValueError('Verification must be true or false')
@@ -203,7 +208,7 @@ class Store:
             if status in ['sold','archived'] and c.execute('SELECT 1 FROM positions WHERE symbol=? AND quantity>0',(symbol,)).fetchone():raise ValueError('Remove the current position before marking this instrument sold or archived')
             if not verified and status!='sold' and c.execute('SELECT 1 FROM positions WHERE symbol=? AND quantity>0',(symbol,)).fetchone():raise ValueError('Confirm the identity of a company you hold; unverified companies get no prices or alerts')
             c.execute('INSERT INTO instruments VALUES(?,?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET name=excluded.name,groups_json=excluded.groups_json,status=excluded.status,verified=excluded.verified,cik=excluded.cik',
-                (symbol,name,json.dumps(list(dict.fromkeys(groups))),status,int(verified),cik.zfill(10) if cik else existing['cik'] if existing else None))
+                (symbol,name,json.dumps(groups),status,int(verified),cik.zfill(10) if cik else existing['cik'] if existing else None))
         return symbol
     def save_position(self,p):
         symbol=str(p.get('symbol','')).upper();i=self.instrument(symbol)
@@ -782,7 +787,7 @@ class Store:
         for alert in alerts:
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
-        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments for g in i['groups']}),'topics':RESEARCH_TOPICS,
+        return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments if i['status']!='archived' for g in i['groups']}),'topics':RESEARCH_TOPICS,
                 'portfolio':{'value':total if priced else None,'unrealized':unrealized if priced else None,'unrealized_pct':unrealized/cost*100 if cost else None,'day_change':daily if day_count else None,'priced':priced,'stale_priced':stale,'oldest_price_at':oldest_at,'positions':len(positions),'complete':priced==len(positions) and priced>0,'day_complete':day_count==len(positions) and day_count>0},
                 'alerts':alerts,'unread_alerts':self.rows('SELECT COUNT(*) AS n FROM alerts WHERE read_at IS NULL AND (snoozed_until IS NULL OR snoozed_until<=?)',(now(),))[0]['n'],'events':self.rows('''SELECT e.*,a.article_text,a.updated_at AS article_updated_at FROM events e
                     LEFT JOIN event_article_content a ON a.event_id=e.id

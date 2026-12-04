@@ -1,3 +1,12 @@
+# December 4, 2026 — Watchlist: archived names leave the counts and groups, tidier group names
+
+- Archived tickers no longer count in "Your watchlist N" / "Your companies N", no longer appear in the company lists, and a group whose only members are archived no longer shows in the sidebar or group dropdowns (they still appear under Settings → Archived tickers, and come back when restored).
+- Group names are trimmed and "AI" / "ai" are one group (first spelling kept) when a company is saved; older saved groups are not rewritten.
+- Saving a company now says what is wrong ("Use at most 25 groups", "Each group name needs 1 to 90 characters", company name) instead of one vague message.
+- If the group you were filtering by disappears (you removed it from its last company), the filter resets to All groups instead of showing an empty table.
+- Not changed: clearing a CIK still can't be done from the form (the background sync passes a blank CIK and would erase real ones); a stale "unverified" status can still come back on Restore in a rare archive → edit → archive sequence.
+- Checked: tsc, build, 630 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the group-reset and the archived-count change (test data archives nothing).
+
 # December 4, 2026 — Reports: honest counts, a document edit that stuck, a warning for thin reports
 
 - Saved reports, the investment diary and Saved documents are capped (80/100/100). They now show the true total ("80 of 96", "Showing the newest 100 of 105 entries") instead of looking complete.
