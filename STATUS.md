@@ -1,3 +1,12 @@
+# December 4, 2026 — company at a glance, date gaps, alerts by company
+
+- **Company window > At a glance:** that company's upcoming saved dates (with countdown), its latest 5 alerts and unread count, and how many alert rules apply (symbol, group and all-company rules). Alert counts say they come from the latest 500 saved alerts.
+- **Events > "Companies with no saved upcoming date":** which watched companies have no future date saved, as chips that open the company. It says a missing date only means no connected source has confirmed one.
+- **Alerts > Alerts by company:** which companies your saved alerts cluster on (top 8: total, unread, latest), with the same 500-alert note. Companies open from the table.
+- A move that rounds to 0.00% now shows no sign.
+
+Checked: 591 pytest, 379 node tests, tsc, build, 76-screen UI audit with no problems; Events and Alerts seen at 380px in light and dark (Alerts by company shows its empty state because the audit's test data has no alerts). Not checked: the company window's new panel on screen, clicking the chips and buttons, real data.
+
 # December 4, 2026 — late-evening quotes counted in movers; bad input returns 400
 
 - **Movers, breadth and group performance** compared a live quote's UTC date with daily bars' New York dates, so a ticker whose last price printed after 7pm ET (winter) was counted as "unpriced" and dropped from averages. They now use the New York session day, as the screens already did.
