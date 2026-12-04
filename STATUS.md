@@ -1,3 +1,13 @@
+# December 4, 2026 — keyboard and screen-reader fixes
+
+A keyboard-only audit in a real browser found five problems; all are fixed:
+- **Quick search** no longer lets Tab leave the dialog (hidden tabs were counted as focusable).
+- **News search box** and the **"no saved date" chips** on Events now show a focus ring (one used an undefined colour that cancelled the ring).
+- **Messages** ("Holding saved", errors) now sit in a permanent live region so screen readers announce them; failures use a warning icon and an alert role instead of the green check.
+- A **"Skip to main content"** link is the first stop when you press Tab.
+
+Checked: 591 pytest, 381 node tests, tsc, build, 80-screen UI audit with no problems; keyboard behaviour confirmed with Playwright in light and dark at 1280px (60 Tabs stay inside quick search; skip link moves focus to the main area). Not checked: a real screen reader, the new focus rings on real news/event data (tested on injected elements), 380px keyboard use. Not fixed: errors raised inside Settings still show the check icon.
+
 # December 4, 2026 — company window audited; footer buttons no longer run off the screen
 
 - The UI audit now opens a company window (at 1280px and 380px, light and dark), checks it for overflow, bright dark-theme surfaces, low contrast and clipped controls, and seeds one clearly labelled sample event ("Sample event (test data)") so the saved-dates panel shows content. The audit is now 80 screens.
