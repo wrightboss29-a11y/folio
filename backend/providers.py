@@ -311,7 +311,7 @@ def feed_events(content,symbol,source,base_url='',quality=None):
             if link is not None:url=link.get('href','')
         try:url=public_url(url)
         except ValueError:continue
-        stamp=txt('pubDate') or txt('published') or txt('updated')
+        stamp=txt('pubDate') or txt('published') or txt('updated') or item.findtext('{http://purl.org/dc/elements/1.1/}date') or ''
         try:
             try:date=dt.datetime.fromisoformat(stamp.replace('Z','+00:00'))
             except ValueError:date=email.utils.parsedate_to_datetime(stamp)

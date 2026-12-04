@@ -1,3 +1,8 @@
+# December 4, 2026 — Feed items dated only with dc:date are kept
+
+- RSS items that carry their date only as `<dc:date>` (common on older publishers) were skipped without any message. They are now read. Items with no readable date at all are still skipped, never given a made-up date.
+- Checked: new test in `tests/test_ical_zone_and_times.py`; full suites and UI audit pass. Not checked: whether any of your configured feeds actually use `dc:date`.
+
 # December 4, 2026 — Amazon and Reddit event pages say when they can't be read
 
 - Both investor pages now fill their event list with JavaScript, so the page Folio downloads never contains events. Amazon quietly showed a healthy "no events" source; Reddit showed a vague parse error. Both now say "loaded by JavaScript, so Folio cannot read them from the page". No events are invented. Checked on copies of today's live pages (both give the new message) and with a test; pages that do list events still parse.

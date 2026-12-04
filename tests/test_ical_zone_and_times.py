@@ -75,5 +75,14 @@ class JavascriptShellTests(unittest.TestCase):
             ['https://ir.aboutamazon.com/events/event-details/x'])
 
 
+class DcDateFeedTests(unittest.TestCase):
+    def test_item_with_only_dc_date_is_kept(self):
+        from backend.providers import feed_events
+        xml = ('<rss xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><item><title>Hello</title>'
+               '<link>https://example.com/a</link><dc:date>2026-06-01T10:00:00Z</dc:date></item></channel></rss>')
+        events = feed_events(xml.encode(), 'AAOI', 'Test feed')
+        self.assertEqual(len(events), 1)
+
+
 if __name__ == '__main__':
     unittest.main()
