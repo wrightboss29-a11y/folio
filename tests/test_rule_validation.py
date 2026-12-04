@@ -1,0 +1,46 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from backend.store import Store
+
+
+class RuleValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.s = Store(Path(self.tmp.name) / 't.sqlite3')
+
+    def rule(self, **kw):
+        base = {'kind': 'price_below', 'target_type': 'symbol', 'target': 'AAOI', 'threshold': 100, 'enabled': True}
+        return {**base, **kw}
+
+    def test_zero_threshold_is_refused_for_price_volume_and_move_rules(self):
+        for kind in ('price_above', 'price_below', 'volume', 'daily_move'):
+            with self.assertRaises(ValueError, msg=kind):
+                self.s.save_rule(self.rule(kind=kind, threshold=0))
+
+    def test_duplicate_rule_is_refused_but_edit_and_switch_off_still_work(self):
+        first = self.s.save_rule(self.rule())
+        with self.assertRaisesRegex(ValueError, 'already have'):
+            self.s.save_rule(self.rule())
+        self.assertEqual(self.s.save_rule(self.rule(id=first, enabled=False)), first)  # same rule, switched off
+        self.assertEqual(self.s.save_rule(self.rule(id=first, threshold=90)), first)  # a new value on the same rule
+
+    def test_an_old_zero_rule_can_still_be_switched_off(self):
+        with self.s.db() as c:
+            c.execute("INSERT INTO rules VALUES('old0','daily_move','all','',1,0)")
+        self.s.save_rule({'id': 'old0', 'kind': 'daily_move', 'target_type': 'all', 'target': '', 'threshold': 0, 'enabled': False})
+        self.assertEqual(self.s.rows("SELECT enabled FROM rules WHERE id='old0'")[0]['enabled'], 0)
+
+    def test_a_caller_id_cannot_change_the_type_of_an_existing_rule(self):
+        with self.assertRaisesRegex(ValueError, 'cannot change'):
+            self.s.save_rule({'id': 'macro', 'kind': 'price_above', 'target_type': 'all', 'target': '', 'threshold': 5})
+
+    def test_mark_alert_reports_whether_anything_matched(self):
+        self.assertFalse(self.s.mark_alert('nope', 'read'))
+        self.assertFalse(self.s.mark_alert('nope', 'snooze', 1))
+
+
+if __name__ == '__main__':
+    unittest.main()

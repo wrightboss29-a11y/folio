@@ -1,3 +1,12 @@
+# December 4, 2026 — Alert rules: no zero thresholds, no duplicates, no silent no-op alert actions
+
+- New alert rules for price above/below, volume and daily move must have a threshold above zero. A daily-move rule at 0 alerted on every ticker every day.
+- The service now refuses a rule that duplicates an existing one (same signal, target and threshold), including from the company-page alert form that skipped the check. A caller-supplied id can no longer turn an existing rule (e.g. the built-in macro rule) into another alert type.
+- Older rules already saved are never re-judged: switching one off, or deleting it, still works even if it has a zero threshold or a twin.
+- Mark read / snooze on an alert that no longer exists now says "Alert not found" instead of reporting success.
+- Not changed (design calls): rules on unconfirmed/sold/archived tickers are still allowed (they can never fire until confirmed); the header unread badge still counts alerts that the default "key" inbox filter hides.
+- Checked: tsc, build, 624 Python and 401 node tests, 116-screen UI audit with no problems (its test-data seeding hit the new duplicate refusal and now skips duplicates of built-in rules). Not seen on screen: the new rule error messages.
+
 # December 4, 2026 — Watchlist CSV import: more file shapes, honest counts
 
 - Semicolon- and tab-separated files (common spreadsheet exports) now import; before, every row was "Invalid ticker".

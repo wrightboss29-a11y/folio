@@ -316,7 +316,7 @@ async function seedPopulated(post, token, py, pre, dataDir) {
   await post('/instruments', { symbol: 'ZZTEST4', name: `Test company 4 sold ${T}`, groups: ['Sample (test data)'], status: 'sold', verified: true }, token);
   const rules = [['company', 'symbol', 'ZZTEST1'], ['filing', 'symbol', 'ZZTEST1'], ['earnings', 'all', ''], ['company', 'symbol', 'ZZTEST4'],
     ['rsi_below', 'symbol', 'ZZTEST2', 30], ['price_above', 'group', 'Sample (test data)', 100], ['drawdown', 'symbol', 'ZZTEST3', -10]];
-  for (const [kind, target_type, target, threshold] of rules) await post('/rules', { kind, target_type, target, threshold, enabled: true }, token);
+  for (const [kind, target_type, target, threshold] of rules) { try { await post('/rules', { kind, target_type, target, threshold, enabled: true }, token); } catch (error) { if (!/already have/.test(String(error.message || error))) throw error; } } // a built-in default may already be the same rule
   const long150 = `ZZTEST1: Sample headline long enough to wrap over several lines on a phone screen ${T} `.padEnd(150, 'and keep going ').slice(0, 150);
   const noSpace60 = '(test-data)'.padEnd(60, 'Unbroken').slice(0, 60), noSpace60Named = 'ZZTEST1:(test-data)'.padEnd(60, 'Unbroken').slice(0, 60); // the second names the ticker so the company window lists it
   const rest = [`Sample quarterly results announced ${T}`, `Sample product update ${T}`, `Sample filing: annual report ${T}`, `Sample leadership change ${T}`,

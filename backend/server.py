@@ -505,7 +505,7 @@ class Handler(BaseHTTPRequestHandler):
                 action=data.get('action');ids=data.get('ids',[data.get('id')])
                 if action not in ('read','unread','snooze','unsnooze'):raise ValueError('Unknown alert action')
                 if not isinstance(ids,list) or len(ids)>500 or any(not isinstance(i,str) or not i for i in ids):raise ValueError('Invalid alert selection')
-                for id in ids:store.mark_alert(str(id),action,data.get('hours',1))
+                if ids and not any([store.mark_alert(str(id),action,data.get('hours',1)) for id in ids]):raise ValueError('Alert not found')
                 result=True
             elif path=='/api/feeds':
                 symbol=str(data.get('symbol','')).upper();i=store.instrument(symbol)

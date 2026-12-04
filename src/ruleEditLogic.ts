@@ -13,7 +13,7 @@ export function parseThreshold(kind: string, text: string): { value: number } | 
   if (!Number.isFinite(value)) return { error: 'Enter a number.' };
   if ((kind === 'rsi_below' || kind === 'rsi_above') && (value < 0 || value > 100)) return { error: 'RSI is between 0 and 100.' };
   if (kind === 'drawdown' && (value < -100 || value > 0)) return { error: 'A drawdown is between -100 and 0.' };
-  if (['price_above', 'price_below', 'volume', 'daily_move'].includes(kind) && value < 0) return { error: 'Use zero or more.' };
+  if (['price_above', 'price_below', 'volume', 'daily_move'].includes(kind) && value <= 0) return { error: 'Use a number above zero.' };
   return { value };
 }
 

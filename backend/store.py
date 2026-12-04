@@ -529,7 +529,15 @@ class Store:
         else:threshold=None
         if not isinstance(r.get('enabled',True),bool):raise ValueError('Enabled must be true or false')
         id=str(r.get('id') or secrets.token_hex(8))[:100]
-        with self.db() as c:c.execute('INSERT OR REPLACE INTO rules VALUES(?,?,?,?,?,?)',(id,kind,typ,target,int(r.get('enabled',True)),threshold))
+        if typ=='all':target=''
+        with self.db() as c:
+            old=c.execute('SELECT kind,target_type,target,threshold FROM rules WHERE id=?',(id,)).fetchone()
+            if old and old[0]!=kind:raise ValueError('An existing rule cannot change its alert type')
+            # A rule saved unchanged (e.g. switched off) is never re-judged, so older rules can always be disabled or removed.
+            if not old or (old[1],'' if old[1]=='all' else old[2],old[3])!=(typ,target,threshold):
+                if kind in ['price_above','price_below','volume','daily_move'] and threshold<=0:raise ValueError('Threshold must be above zero')
+                if c.execute('SELECT 1 FROM rules WHERE id!=? AND kind=? AND target_type=? AND target=? AND threshold IS ?',(id,kind,typ,target,threshold)).fetchone():raise ValueError('You already have this alert rule')
+            c.execute('INSERT OR REPLACE INTO rules VALUES(?,?,?,?,?,?)',(id,kind,typ,target,int(r.get('enabled',True)),threshold))
         return id
     def create_alert(self,id,event_id,symbol,kind,title,body,url):
         with self.db() as c:
@@ -869,15 +877,16 @@ class Store:
         return len(set(ids))
     def mark_alert(self,id,action,hours=1):
         with self.db() as c:
-            if action=='read':c.execute('UPDATE alerts SET read_at=?,snoozed_until=NULL WHERE id=?',(now(),id))
-            elif action=='unread':c.execute('UPDATE alerts SET read_at=NULL WHERE id=?',(id,))
-            elif action=='unsnooze':c.execute('UPDATE alerts SET snoozed_until=NULL WHERE id=?',(id,))
+            if action=='read':cur=c.execute('UPDATE alerts SET read_at=?,snoozed_until=NULL WHERE id=?',(now(),id))
+            elif action=='unread':cur=c.execute('UPDATE alerts SET read_at=NULL WHERE id=?',(id,))
+            elif action=='unsnooze':cur=c.execute('UPDATE alerts SET snoozed_until=NULL WHERE id=?',(id,))
             elif action=='snooze':
                 hours=finite(hours,'hours',0.01)
                 if hours>720:raise ValueError('Snooze must be under 30 days')
-                c.execute('UPDATE alerts SET snoozed_until=? WHERE id=?',((dt.datetime.now(UTC)+dt.timedelta(hours=hours)).isoformat(),id))
+                cur=c.execute('UPDATE alerts SET snoozed_until=? WHERE id=?',((dt.datetime.now(UTC)+dt.timedelta(hours=hours)).isoformat(),id))
                 c.execute('DELETE FROM push_deliveries WHERE alert_id=?',(id,))
             else:raise ValueError('Unknown alert action')
+            return cur.rowcount>0
     def session(self):
         token=secrets.token_urlsafe(32)
         with self.db() as c:
