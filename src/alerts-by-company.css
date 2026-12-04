@@ -1,0 +1,9 @@
+.abc-panel{padding:18px 20px;margin-bottom:18px;min-width:0}
+.abc-panel h2{margin:0 0 6px}
+.abc-note{font-size:12px;color:#5c675a;margin:6px 0 10px}
+.abc-scroll{overflow-x:auto;max-width:100%}
+.abc-table{width:100%;border-collapse:collapse;font-size:13px}
+.abc-table th,.abc-table td{padding:7px 10px 7px 0;text-align:left;border-top:1px solid #e6ebe2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.abc-table thead th{border-top:0;font-size:11px;color:#5c675a;font-weight:600}
+.abc-link{font:inherit;font-weight:600;color:#26342c;background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline}
+@media (max-width:480px){.abc-panel{padding:14px}.abc-table{font-size:12px}}
