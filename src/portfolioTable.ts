@@ -8,6 +8,7 @@ export type HoldingRow = {
 export type HoldingSortKey = 'symbol' | 'value' | 'day_change' | 'unrealized' | 'weight';
 export type HoldingSort = { key: HoldingSortKey; dir: 'asc' | 'desc' };
 export type HoldingFilter = 'all' | 'priced' | 'unpriced';
+export const HOLDING_SORT_KEYS: readonly HoldingSortKey[] = ['symbol', 'value', 'day_change', 'unrealized', 'weight'];
 export type PortfolioTotals = { value: number | null; unrealized: number | null; day_change: number | null; priced: number; stale_priced?: number; positions: number; complete: boolean; day_complete: boolean };
 
 const sortValue = (row: HoldingRow, key: HoldingSortKey): number | string | null =>

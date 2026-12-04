@@ -3,6 +3,9 @@ import type { Instrument } from './types';
 export type WatchlistFilter = 'all' | 'verified' | 'unverified' | 'sold' | 'gainers' | 'decliners' | 'oversold' | 'overbought';
 export type WatchlistSort = 'default' | 'symbol' | 'name' | 'price_high' | 'price_low' | 'move_high' | 'move_low' | 'rsi_low' | 'rsi_high';
 
+export const WATCHLIST_FILTERS: readonly WatchlistFilter[] = ['all', 'verified', 'unverified', 'sold', 'gainers', 'decliners', 'oversold', 'overbought'];
+export const WATCHLIST_SORTS: readonly WatchlistSort[] = ['default', 'symbol', 'name', 'price_high', 'price_low', 'move_high', 'move_low', 'rsi_low', 'rsi_high'];
+
 export const screenMetrics = [
   ['daily_pct', 'Daily change (%)'], ['rsi14', 'RSI (14)'],
   ['return21_pct', '21-session return (%)'], ['return63_pct', '63-session return (%)'],

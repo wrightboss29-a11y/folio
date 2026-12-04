@@ -1,3 +1,9 @@
+# December 4, 2026 — Watchlists and Portfolio remember your sort and filter
+
+- The Portfolio sort and filter and the Watchlists sort and filter now survive a reload (saved in this browser/app only, like the alert inbox filter). A saved value that is no longer valid falls back to the default.
+- Files: `src/persistedChoice.ts`, small constants in `src/portfolioTable.ts` and `src/watchlistUtils.ts`, four lines in `src/App.tsx`; `tests/persisted_choice.test.mjs`. No backend or schema change.
+- Checked: 591 Python and 388 JS tests, tsc, UI audit 112 screens no problems. Not checked: reloading in a real browser with a saved choice (the read/validate logic is unit-tested; the hook itself is not).
+
 # December 4, 2026 — edit an alert rule's threshold, block exact duplicate rules
 
 - Alert rules with a number (price, RSI, daily move, volume, drawdown) now have an **Edit** button: change the threshold in place instead of deleting and re-creating the rule. The number is checked against the same ranges the service enforces; the service still validates it.

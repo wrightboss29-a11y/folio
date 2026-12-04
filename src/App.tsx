@@ -20,11 +20,11 @@ import { FOCUSABLE, reachable, wrapTarget } from './focusTrap';
 import ShortcutHelp from './ShortcutHelp';
 import SortHead from './SortHead';
 import './move-your-data.css'; // .preset-banner is used by main.tsx
-import { coverageLabel, filterHoldings, nextSort, signedMoney, sortHoldings, todayLabel, type HoldingFilter, type HoldingSort, type HoldingSortKey } from './portfolioTable';
+import { HOLDING_SORT_KEYS, coverageLabel, filterHoldings, nextSort, signedMoney, sortHoldings, todayLabel, type HoldingFilter, type HoldingSort, type HoldingSortKey } from './portfolioTable';
 import RememberedDetails from './RememberedDetails';
 import './ui-simplify-2.css';
 import WatchlistTools from './WatchlistTools';
-import { selectWatchlist, type WatchlistFilter, type WatchlistSort, type CustomScreen } from './watchlistUtils';
+import { WATCHLIST_FILTERS, WATCHLIST_SORTS, selectWatchlist, type WatchlistFilter, type WatchlistSort, type CustomScreen } from './watchlistUtils';
 import { base, login, logout, native, request, setServer, subscribePush } from './api';
 
 import StartupResearch from './StartupResearch';
@@ -44,6 +44,7 @@ import { downloadBlob } from './chartExport';
 import './touch-targets.css';
 import './mobile-touch.css';
 import './populated-layout.css';
+import { oneOf, usePersistedChoice } from './persistedChoice';
 import './a11y-keyboard.css';
 import './rule-edit.css';
 import { IntradayPriceContext, PriceTape, QuoteValue } from './PriceDesk';
@@ -264,9 +265,9 @@ export default function App() {
     const [reportTarget, setReportTarget] = useState<string | null>(null);
     const [reportInitialSection, setReportInitialSection] = useState<'AI & connections' | 'Documents & diary' | null>(null);
     const [settingsInitialTab, setSettingsInitialTab] = useState('General & alerts');
-    const [holdingSort, setHoldingSort] = useState<HoldingSort | null>(null), [holdingFilter, setHoldingFilter] = useState<HoldingFilter>('all');
-    const [watchlistFilter, setWatchlistFilter] = useState<WatchlistFilter>('all');
-    const [watchlistSort, setWatchlistSort] = useState<WatchlistSort>('default');
+    const [holdingSort, setHoldingSort] = usePersistedChoice<HoldingSort | null>('folio-holding-sort', (v): v is HoldingSort | null => v === null || (typeof v === 'object' && v !== null && oneOf(HOLDING_SORT_KEYS)((v as HoldingSort).key) && oneOf(['asc', 'desc'] as const)((v as HoldingSort).dir)), null), [holdingFilter, setHoldingFilter] = usePersistedChoice<HoldingFilter>('folio-holding-filter', oneOf(['all', 'priced', 'unpriced'] as const), 'all');
+    const [watchlistFilter, setWatchlistFilter] = usePersistedChoice<WatchlistFilter>('folio-watchlist-filter', oneOf(WATCHLIST_FILTERS), 'all');
+    const [watchlistSort, setWatchlistSort] = usePersistedChoice<WatchlistSort>('folio-watchlist-sort', oneOf(WATCHLIST_SORTS), 'default');
     const [watchlistScreen, setWatchlistScreen] = useState<CustomScreen | null>(null);
     const refresh = async () => { try {
         const s = await request<Snapshot>('/api/state');
