@@ -32,6 +32,9 @@ test('labels never guess missing data', () => {
   assert.equal(signedMoney(null), '—');
   assert.equal(signedMoney(12.5), '+$12.50');
   assert.equal(signedMoney(-3), '−$3.00');
+  assert.equal(signedMoney(-0.004), '$0.00');
+  assert.equal(signedMoney(0.004), '$0.00');
+  assert.equal(signedMoney(-0.005), '−$0.01');
   assert.equal(coverageLabel({ priced: 0, positions: 0, complete: false }), '');
   assert.equal(coverageLabel({ priced: 2, positions: 3, complete: false }), '2 of 3 holdings priced · totals leave out unpriced holdings');
   assert.equal(coverageLabel({ priced: 1, positions: 1, complete: true }), '1 of 1 holding priced');

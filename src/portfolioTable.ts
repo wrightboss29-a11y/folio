@@ -36,7 +36,7 @@ export function nextSort(current: HoldingSort | null, key: HoldingSortKey): Hold
 }
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-export const signedMoney = (v: number | null | undefined) => v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${usd.format(Math.abs(v))}`;
+export const signedMoney = (v: number | null | undefined) => v == null ? '—' : `${v >= 0.005 ? '+' : v <= -0.005 ? '−' : ''}${usd.format(Math.abs(v))}`;
 
 /** One line saying how much of the portfolio the totals cover. Empty when there are no holdings. */
 export function coverageLabel(p: Pick<PortfolioTotals, 'priced' | 'positions' | 'complete' | 'stale_priced'>): string {
