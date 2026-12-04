@@ -1,2 +1,2 @@
-.price-from-earlier{font-style:italic}
-.price-freshness-note{margin:8px 4px 0;font-size:12px;color:#5b6577}
+.price-from-earlier{font-style:italic;white-space:nowrap}
+.price-freshness-note{margin:8px 4px 0;font-size:12px;color:#5b6577;position:sticky;left:0}
