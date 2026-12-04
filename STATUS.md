@@ -1,3 +1,8 @@
+# December 4, 2026 — Holdings CSV download is dated
+
+- The "Export holdings CSV" button saves `folio-holdings-YYYY-MM-DD.csv` (it always saved `folio-holdings.csv`, ignoring the service's dated name). The date is the browser's UTC date.
+- Checked: tsc clean. Not checked: the download in a browser; not yet published to the desktop artifact or built as an installer.
+
 # December 4, 2026 — Export every Technicals reading as CSV
 
 - **Technicals:** "Export readings CSV" saves the companies currently shown (your search, group and sort applied) with every reading: RSI, MACD and signal, SMA 20/50, 52-week average and distance, range, 21/63-session returns, volatility, ATR, Bollinger %B and width, ADX with +DI/-DI, drawdown. A reading the service could not compute stays an empty cell; names that start with `=`, `+`, `-` or `@` are neutralised.

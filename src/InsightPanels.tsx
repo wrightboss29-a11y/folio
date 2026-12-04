@@ -13,7 +13,7 @@ export function PortfolioAllocation() {
   const view = allocationView(data);
   const exportCsv = async () => {
     try {
-      downloadBlob(await requestBlob('/api/export/holdings.csv'), 'folio-holdings.csv');
+      downloadBlob(await requestBlob('/api/export/holdings.csv'), `folio-holdings-${new Date().toISOString().slice(0, 10)}.csv`);
       setStatus('');
     } catch { setStatus('The holdings export is unavailable right now.'); }
   };
