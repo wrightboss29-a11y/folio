@@ -1,3 +1,9 @@
+# December 4, 2026 — sign-in lockout can't block this computer; UI check with test holdings
+
+Ten wrong access keys from a phone on the tailnet (which reaches the service through 127.0.0.1) or from a DNS-rebinding web page used to lock this computer's own desktop app and browser out of signing in for five minutes; the local sign-in is now exempt from that lockout (other devices still are locked out after ten wrong keys). The /verify-folio screen check now seeds three clearly labelled test companies (ZZTEST1-3, "sample data") with holdings and daily bars into its throwaway data folder, so portfolio panels are checked with data, not only empty (--no-sample turns it off).
+
+Checked: 581 Python tests, node tests, tsc, build, UI audit of 76 screens with test holdings, no problems. Not checked: live Tailscale. Left as is: the Vite dev/preview origins stay allowed (the dev proxy sends them).
+
 # December 4, 2026 — private data stays on the device, imports keep your alert choices, dark-mode markers
 
 Preference sync no longer uploads things the app says stay on this device (private ticker notes, market pins, muted publishers, concentration limit, recent searches); copies an older build uploaded are no longer served or exported (left in the database, not deleted). Preferences are restored from the service once per device, so a setting you clear stays cleared. Importing an old Folio now keeps a default alert type you had switched off. In dark mode, status dots, bars and markers across News, Analysis, Updates, Portfolio exposure and the sidebar are visible again; quick search, saved news views, pinned companies and the quote preview use the same dark palette as the rest of the app; the Options lab line is readable. The watchlist "Today" empty text wraps inside its cell, and the market breakdown shows "No intraday data" again.

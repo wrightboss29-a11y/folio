@@ -112,6 +112,9 @@ class ServerCase(unittest.TestCase):
             status, headers, _ = self.post('/api/login', {'key': 'wrong'}, token=False)
             self.assertIn('429', status)
             self.assertTrue(1 <= int(headers['retry-after']) <= 300)
+            # The locked-out address is also where proxied/rebound requests come from; this machine can still sign in.
+            status, _, _ = raw_request(self.port, b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}')
+            self.assertIn('200', status)
         finally:
             self.app.failures.clear()
 

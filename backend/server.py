@@ -430,11 +430,13 @@ class Handler(BaseHTTPRequestHandler):
             data=self.body()
             if path in ['/api/login','/api/local-session']:
                 ip=self.client_address[0]
-                with self.app.auth_lock:
-                    attempts=[t for t in self.app.failures[ip] if time.monotonic()-t<300];self.app.failures[ip]=attempts
-                    if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'},headers={'Retry-After':str(max(1,int(300-(time.monotonic()-attempts[-10]))+1))})
                 host=urllib.parse.urlsplit('http://'+self.headers.get('Host','')).hostname
                 local=path=='/api/local-session' and ip in ['127.0.0.1','::1'] and host in ['localhost','127.0.0.1','::1'] and not self.headers.get('X-Forwarded-For') and not self.headers.get('Forwarded')
+                # Proxied (tailnet) and rebound requests also arrive from 127.0.0.1; their bad keys must not lock out this machine's own sign-in.
+                if not local:
+                    with self.app.auth_lock:
+                        attempts=[t for t in self.app.failures[ip] if time.monotonic()-t<300];self.app.failures[ip]=attempts
+                        if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'},headers={'Retry-After':str(max(1,int(300-(time.monotonic()-attempts[-10]))+1))})
                 if not local and not secrets.compare_digest(str(data.get('key','')),self.app.secret):
                     with self.app.auth_lock:self.app.failures[ip].append(time.monotonic())
                     return self.send(401,{'error':'The access key is incorrect.'})
