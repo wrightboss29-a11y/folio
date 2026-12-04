@@ -89,6 +89,19 @@ class MigrateCase(unittest.TestCase):
         self.assertEqual(self.dst.rows('SELECT quantity FROM positions')[0]['quantity'], 3)
         self.assertEqual(len(self.dst.rows('SELECT * FROM position_archive')), 1)
 
+    def test_imported_choice_replaces_untouched_seed_rule(self):
+        with self.src.db() as c:c.execute("UPDATE rules SET enabled=0 WHERE id='macro'")
+        r = migrate.apply_export(self.dst, extras.full_export(self.src), dry_run=False)
+        self.assertEqual(self.dst.rows("SELECT enabled FROM rules WHERE id='macro'")[0]['enabled'], 0)
+        self.assertEqual(self.dst.rows("SELECT enabled FROM rules WHERE id='filing'")[0]['enabled'], 1)
+        self.assertNotIn({'section': 'rules', 'symbol': None, 'reason': 'rule already present'}, [x for x in r['skipped'] if x.get('symbol') == 'macro'])
+
+    def test_device_only_presets_are_not_stored_or_served(self):
+        migrate.put_presets(self.dst, {'folio-ticker-notes-v1': '{"AAPL":"private"}', 'folio-theme': 'dark'})
+        with self.dst.db() as c:c.execute("INSERT INTO ui_presets VALUES('folio-market-pinned-v1','[\"AAPL\"]','2026-01-01')")  # what an older build stored
+        self.assertEqual(migrate.get_presets(self.dst), {'folio-theme': 'dark'})
+        self.assertNotIn('folio-market-pinned-v1', extras.full_export(self.dst)['ui_presets'])
+
     def test_secrets_never_exported_or_imported(self):
         with self.src.db() as c:
             c.execute("INSERT INTO settings VALUES('alpaca_secret_key','\"s3cret\"')")

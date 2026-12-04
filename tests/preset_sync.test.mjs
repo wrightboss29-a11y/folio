@@ -15,3 +15,8 @@ test('missingLocally never overrides local values', () => {
   assert.deepEqual(r, { 'folio-new': 'v' });
 });
 test('presetHash is order independent', () => assert.equal(presetHash({ a: '1', b: '2' }), presetHash({ b: '2', a: '1' })));
+test('device-only keys never sync; restore happens once per device', () => {
+  assert.deepEqual(collectPresets(mk({ 'folio-ticker-notes-v1': '{}', 'folio-market-pinned-v1': '[]', 'folio-quick-search-recent-v1': '[]', 'folio-presets-restored-v1': 'x', 'folio-theme': 'dark' })), { 'folio-theme': 'dark' });
+  assert.deepEqual(missingLocally({ 'folio-ticker-notes-v1': '{}', 'folio-new': 'v' }, mk({})), { 'folio-new': 'v' });
+  assert.deepEqual(missingLocally({ 'folio-new': 'v' }, mk({ 'folio-presets-restored-v1': '2026-12-04' })), {});
+});

@@ -27,6 +27,7 @@ from .store import DEFAULTS, RULE_KINDS, now
 
 PRESET_KEY = re.compile(r'^folio-[A-Za-z0-9:_.-]{1,80}$')
 # Never stored or synced: secrets, and anything that decides where the app sends its requests (folio-server).
+PRESET_PRIVATE = re.compile(r'^folio-(ticker-notes|market-pinned|market-muted-publishers|concentration-limit|quick-search-recent|presets-restored)-v\d+$')  # the UI promises these stay on the device
 PRESET_SECRET = re.compile(r'token|key|secret|password|credential|auth|session|server|url|origin|host', re.I)
 DB_SUFFIXES = ('.sqlite3', '.db', '.sqlite')
 
@@ -63,7 +64,8 @@ def ensure_table(c):
 def get_presets(store):
     with store.db() as c:
         ensure_table(c)
-        return {r['key']: r['value'] for r in c.execute('SELECT key,value FROM ui_presets ORDER BY key')}
+        # Older builds uploaded device-only keys; they are left in the table but never served or exported.
+        return {r['key']: r['value'] for r in c.execute('SELECT key,value FROM ui_presets ORDER BY key') if not PRESET_PRIVATE.match(r['key'])}
 
 
 def put_presets(store, presets, c=None):
@@ -73,6 +75,7 @@ def put_presets(store, presets, c=None):
             return put_presets(store, presets, c2)
     ensure_table(c)
     for k, v in presets.items():
+        if PRESET_PRIVATE.match(k):continue
         c.execute('INSERT INTO ui_presets VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at', (k, v, now()))
     return len(presets)
 
@@ -143,7 +146,11 @@ def _apply_export(store, export, dry_run, overwrite_positions):
         else:
             pos_writes.append((symbol, q, cost))
 
-    have_rules = {(r['kind'], r['target_type'], r['target']): r['id'] for r in store.rows('SELECT * FROM rules')}
+    rule_rows = store.rows('SELECT * FROM rules')
+    have_rules = {(r['kind'], r['target_type'], r['target']): r['id'] for r in rule_rows}
+    # Default rules a fresh install seeds and nobody has changed yet; the user's own saved choice replaces them.
+    seeded = {r['id'] for r in rule_rows if r['id'] == r['kind'] and r['target_type'] == 'all' and r['target'] == '' and r['enabled'] == 1 and r['threshold'] is None}
+    rule_updates = []
     ids = {r['id'] for r in store.rows('SELECT id FROM rules')}
     groups_final = {g for i in final.values() for g in i['groups']}
     for n, r in enumerate(export.get('rules', [])):
@@ -160,7 +167,9 @@ def _apply_export(store, export, dry_run, overwrite_positions):
         except ValueError as e:
             problem('rules', target or None, f'Rule {n + 1}: {e}')
             continue
-        if (kind, typ, target) in have_rules:
+        if (kind, typ, target) in have_rules and have_rules[(kind, typ, target)] in seeded and (not enabled or threshold is not None):
+            rule_updates.append((int(enabled), threshold, have_rules[(kind, typ, target)]))
+        elif (kind, typ, target) in have_rules:
             skip('rules', target or None, 'rule already present')
         elif typ == 'symbol' and target not in final or typ == 'group' and target not in groups_final:
             skip('rules', target or None, 'rule target not on this monitor')
@@ -215,7 +224,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
     if problems:
         raise ImportProblems(problems)
 
-    applied.update(instruments=len(inst_writes), positions=len(pos_writes), rules=len(rule_writes), feeds=len(feed_writes), settings=len(setting_writes), ui_presets=len(presets))
+    applied.update(instruments=len(inst_writes), positions=len(pos_writes), rules=len(rule_writes) + len(rule_updates), feeds=len(feed_writes), settings=len(setting_writes), ui_presets=len(presets))
     if not dry_run:
         with store.db() as c:
             ensure_table(c)
@@ -226,6 +235,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
                 c.execute('INSERT INTO position_archive(symbol,quantity,avg_cost,removed_at) SELECT symbol,quantity,avg_cost,? FROM positions WHERE symbol=?', (now(), symbol))
                 c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)', (symbol, q, cost, now()))
             c.executemany('INSERT INTO rules VALUES(?,?,?,?,?,?)', rule_writes)
+            c.executemany('UPDATE rules SET enabled=?,threshold=? WHERE id=?', rule_updates)
             applied['feeds'] = sum(c.execute('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,?)', row).rowcount for row in feed_writes)
             if merged:
                 store.write_settings(c, merged, setting_writes)
@@ -295,7 +305,7 @@ def read_database(path, live_path):
                   'rules': select('rules', ['id', 'kind', 'target_type', 'target', 'enabled', 'threshold']),
                   'feeds': [f for f in select('feeds', ['symbol', 'url', 'label', 'enabled']) if str(f.get('url', '')).startswith(('http://', 'https://'))],
                   'settings': settings,
-                  'ui_presets': {k: v for k, v in presets.items() if PRESET_KEY.match(k) and not PRESET_SECRET.search(k) and len(v) <= 20000}}
+                  'ui_presets': {k: v for k, v in presets.items() if PRESET_KEY.match(k) and not PRESET_SECRET.search(k) and not PRESET_PRIVATE.match(k) and len(v) <= 20000}}
         return export, notes
     finally:
         c.close()
