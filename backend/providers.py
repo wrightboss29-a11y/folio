@@ -492,6 +492,7 @@ def fomc_schedule_events(document,moment=None):
             match=re.fullmatch(r'(\d{1,2})\s*[-–]\s*(\d{1,2})',date_text)
             if not month or not match:continue
             first,last=map(int,match.groups())
+            if last<first and len(names)<2:continue  # only a two-month cell (Jan/Feb) can end in the next month
             try:
                 day=dt.date(year,month,first);end_day=dt.date(year+(month==12 and last<first),month%12+1 if last<first else month,last)
                 # A date-only marker anchors all-day reminders. UI and alert copy
@@ -1731,11 +1732,13 @@ class Collector:
         months=[(month//12,month%12+1)]
         url=lambda year,number:TREASURY_YIELD_CURVE_URL.format(month=f'{year}{number:02d}')
         documents=[]
-        try:
-            for year in (local_day.year,local_day.year-1):
-                csv_url=TREASURY_YIELD_CSV_URL.format(year=year);documents.append((csv_url,fetch(csv_url)))
-                if len(treasury_yield_curve_rows(documents[-1][1]))>=2:break
-        except Exception:documents=[]
+        for year in (local_day.year,local_day.year-1):
+            csv_url=TREASURY_YIELD_CSV_URL.format(year=year)
+            try:
+                document=fetch(csv_url);rows=treasury_yield_curve_rows(document)
+            except Exception:break  # keep what was already read; the old page is the fallback only when no CSV had rows
+            documents.append((csv_url,document))
+            if len(rows)>=2:break
         if not any(treasury_yield_curve_rows(document) for _,document in documents):
           current_url=url(*months[0]);documents=[(current_url,fetch(current_url))]
         if len(treasury_yield_curve_rows(documents[0][1]))<2 and 'TextView' in documents[0][0]:

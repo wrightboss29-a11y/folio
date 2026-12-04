@@ -18,11 +18,13 @@ class IcalZoneAndTimeTests(unittest.TestCase):
         self.assertEqual(bls_schedule_events(bad, dt.datetime(2026, 6, 1, tzinfo=UTC)), [])
 
     def test_bad_minute_means_date_only_not_a_crash(self):
-        item = {'title': 'Zed earnings', 'summary': 'Zed will report on January 20, 2027 at 8:75 a.m. ET.',
-                'published_at': '2026-12-01T12:00:00+00:00'}
+        now = dt.datetime.now(UTC)
+        day = (now + dt.timedelta(days=30)).strftime('%B %d, %Y').replace(' 0', ' ')
+        item = {'title': 'Zed earnings', 'summary': f'Zed will report on {day} at 8:75 a.m. ET.',
+                'published_at': now.isoformat()}
         event = announced_earnings_event(item)
-        if event:
-            self.assertIn('(date only)', event['source'])
+        self.assertIsNotNone(event)
+        self.assertIn('(date only)', event['source'])
 
     def test_news_events_survive_null_fields(self):
         self.assertEqual(news_events({'results': None}, 'AAA'), [])
@@ -82,6 +84,38 @@ class DcDateFeedTests(unittest.TestCase):
                '<link>https://example.com/a</link><dc:date>2026-06-01T10:00:00Z</dc:date></item></channel></rss>')
         events = feed_events(xml.encode(), 'AAOI', 'Test feed')
         self.assertEqual(len(events), 1)
+
+
+class FomcYearRolloverTests(unittest.TestCase):
+    def test_december_january_meeting_and_malformed_single_month_cell(self):
+        from backend.providers import fomc_schedule_events
+        cell = lambda month, days: (f'<div class="fomc-meeting__month"><strong>{month}</strong></div>'
+                                    f'<div class="fomc-meeting__date">{days}</div>')
+        moment = dt.datetime(2027, 12, 1, tzinfo=UTC)
+        ok = fomc_schedule_events('<a href="#x">2027</a>' + cell('Dec/Jan', '30-1'), moment)
+        self.assertEqual([e['title'] for e in ok], ['FOMC meeting · December 30–January 1, 2028'])
+        self.assertEqual(fomc_schedule_events('<a href="#x">2027</a>' + cell('Dec', '30-1'), moment), [])
+
+
+class TreasuryPartialFetchTests(unittest.TestCase):
+    def test_good_csv_is_kept_when_the_prior_year_fetch_fails(self):
+        import pathlib, tempfile
+        from unittest.mock import patch
+        from backend.providers import Collector
+        from backend.store import Store
+        store = Store(pathlib.Path(tempfile.mkdtemp()) / 't.sqlite3')
+        with store.db() as c:
+            c.execute('CREATE TABLE research_evidence(id TEXT PRIMARY KEY,kind TEXT NOT NULL,body TEXT NOT NULL,imported_at TEXT NOT NULL)')
+        moment = dt.datetime(2027, 1, 4, 15, tzinfo=UTC)
+        csv = ('Date,"3 Mo","6 Mo","1 Yr","2 Yr","5 Yr","10 Yr","30 Yr"\n'
+               '01/04/2027,4.3,4.5,4.7,4.8,4.9,5.0,5.4\n')
+        def fake_fetch(url, *a, **k):
+            if '/2027/' in url:
+                return csv.encode()
+            raise OSError('prior year unavailable')
+        with patch('backend.providers.fetch', side_effect=fake_fetch):
+            evidence = Collector(store).poll_treasury_yields(moment)
+        self.assertEqual(evidence['id'], 'treasury:yield-curve:2027-01-04')
 
 
 if __name__ == '__main__':

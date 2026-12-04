@@ -1,3 +1,10 @@
+# December 4, 2026 — Review follow-ups: Treasury keeps good rows, FOMC rollover is stricter, a date-proof test
+
+- Treasury yield poll: if this year's CSV has data but last year's fetch fails (early January), the good rows are kept instead of falling back to the page that shows no rows.
+- FOMC: only a two-month cell ("Jan/Feb", "Dec/Jan") can end in the next month; a malformed single-month cell like "Jan 31-1" is skipped. New tests for the December→January rollover.
+- The bad-minute test no longer depends on a fixed 2027 date (it would have passed without checking anything after January 2027).
+- Checked: data-integrity review of the last 16 commits found no invented data, schema change, user-data write or buy/sell wording; full suites and the UI audit pass.
+
 # December 4, 2026 — Financials explains blank quarterly cash-flow cells
 
 - Quarterly view now says why later quarters of cash-flow rows can be blank: 10-Q cash-flow facts are year-to-date, only three-month periods are shown, and Folio does not work out missing quarters.
