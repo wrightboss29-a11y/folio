@@ -1,3 +1,8 @@
+# December 4, 2026 — Notes search finds accented tags and ignores punctuation noise
+
+- Searching notes for a tag like "café" found nothing (tags were matched as stored JSON text), while searching `[` or `"` matched every note. Notes and tags are now compared as real text, case-insensitively. Nothing stored was changed.
+- Checked: new `tests/test_notes_search.py` fails on the old code, passes now; full suites and the UI audit pass.
+
 # December 4, 2026 — FOMC meetings that cross two months are no longer skipped
 
 - The Fed page labels a meeting like January 31–February 1 as "Jan/Feb" with dates "31-1"; those were silently dropped. They now show as "January 31–February 1, 2027". Same-month meetings and their ids are unchanged.

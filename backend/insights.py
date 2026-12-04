@@ -138,7 +138,10 @@ def search(store, query):
     if scope in ('all', 'tickers'):
         result['tickers'] = store.rows("SELECT symbol,name,status FROM instruments WHERE symbol LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' ORDER BY symbol=? DESC,symbol LIMIT ?", (like, like, q.upper(), limit))
     if scope in ('all', 'notes'):
-        result['notes'] = [_note(r) for r in store.rows("SELECT * FROM ticker_notes WHERE note LIKE ? ESCAPE '\\' OR tags_json LIKE ? ESCAPE '\\' ORDER BY symbol LIMIT ?", (like, like, limit))]
+        # Matched in Python: tags_json stores non-ASCII as \\u escapes and LIKE would also match its JSON punctuation.
+        needle = q.casefold()
+        notes = (_note(r) for r in store.rows("SELECT * FROM ticker_notes ORDER BY symbol"))
+        result['notes'] = [n for n in notes if needle in n['note'].casefold() or any(needle in t.casefold() for t in n['tags'])][:limit]
     if scope in ('all', 'events'):
         result['events'] = store.rows("SELECT id,symbol,kind,title,published_at,occurs_at FROM events WHERE title LIKE ? ESCAPE '\\' ORDER BY COALESCE(occurs_at,published_at) DESC,id LIMIT ?", (like, limit))
     if scope in ('all', 'alerts'):
