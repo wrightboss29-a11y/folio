@@ -809,7 +809,8 @@ class Research:
         try:worker_nodes=[{'id':n['id'],'name':n['name']} for n in ai.nodes().values()]
         except ValueError:worker_nodes=[{'id':'local','name':'This computer'}]
         runtime=getattr(self,'local_runtime',None)
-        return dict(config=self.config(),schedules=self.schedules(),runs=runs,jobs=jobs,review_queue=review_queue,capabilities=self.capabilities(),ai=self.model_status,nodes=worker_nodes,runtime=runtime.status() if runtime else None,semantic_news=self.semantic_news.status(),
+        counts=self.store.rows('SELECT (SELECT COUNT(*) FROM report_runs) runs,(SELECT COUNT(*) FROM research_documents) documents,(SELECT COUNT(*) FROM diary) diary')[0]  # the lists below are capped; the totals say so
+        return dict(config=self.config(),schedules=self.schedules(),runs=runs,totals=dict(counts),jobs=jobs,review_queue=review_queue,capabilities=self.capabilities(),ai=self.model_status,nodes=worker_nodes,runtime=runtime.status() if runtime else None,semantic_news=self.semantic_news.status(),
             news=news,
             market_evidence=market_evidence,
             documents=self.store.rows('SELECT id,title,symbol,url,created_at FROM research_documents ORDER BY created_at DESC LIMIT 100'),diary=self.store.rows('SELECT * FROM diary ORDER BY created_at DESC LIMIT 100'),
@@ -1468,6 +1469,7 @@ class Research:
         if enabled and not times:raise ValueError('Choose a time before scheduling')
         if day is not None and (isinstance(day,bool) or not isinstance(day,int) or not 1<=day<=28):raise ValueError('Choose a day from 1 to 28')
         if schedule['id']=='season' and enabled and day is None:raise ValueError('Choose a quarterly recap day')
+        if 'day' in p and schedule['id']!='season' and (day is None)!=(schedule['day'] is None):raise ValueError('This report needs a day of the month' if day is None else 'This report does not use a day of the month')
         schedule.update(enabled=enabled,times=sorted(set(times)),day=day);schedule.pop('activated_at',None)
         with self.store.db() as c:c.execute('UPDATE report_schedules SET body=?,activated_at=? WHERE id=?',(json.dumps(schedule),now(),schedule['id']))
         return schedule
@@ -2246,7 +2248,9 @@ class Research:
         title=clean(p.get('title'),300);text=clean(p.get('text'),120001);symbol=clean(p.get('symbol'),32).upper();url=public_url(p['url']) if p.get('url') else ''
         if not title or not text or len(text)>120000:raise ValueError('Provide a title and at most 120,000 characters of source text')
         id=digest([title,text,url])
-        with self.store.db() as c:c.execute('INSERT OR IGNORE INTO research_documents VALUES(?,?,?,?,?,?)',(id,title,symbol,text,url,now()))
+        with self.store.db() as c:
+            c.execute('INSERT OR IGNORE INTO research_documents VALUES(?,?,?,?,?,?)',(id,title,symbol,text,url,now()))
+            if symbol:c.execute('UPDATE research_documents SET symbol=? WHERE id=? AND symbol!=?',(symbol,id,symbol))  # saving the same text again with a ticker keeps the newer ticker
         return id
     def analyze_document(self,id):
         records=self.store.rows('SELECT * FROM research_documents WHERE id=?',(id,))

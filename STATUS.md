@@ -1,3 +1,12 @@
+# December 4, 2026 — Reports: honest counts, a document edit that stuck, a warning for thin reports
+
+- Saved reports, the investment diary and Saved documents are capped (80/100/100). They now show the true total ("80 of 96", "Showing the newest 100 of 105 entries") instead of looking complete.
+- Saving the same document text again with a different ticker used to keep the old ticker and still say "Document saved"; the new ticker now wins (a blank ticker never erases one).
+- Run now: when the report that was just saved is marked blocked or partial (no evidence), the card says so instead of only "Report saved".
+- The schedule API refuses a day of the month for reports that don't use one, and refuses removing it from reports that do.
+- Not changed: there is still no way to page back to reports older than the newest 80; old ones are kept in the database.
+- Checked: tsc, build, 627 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the new totals and the thin-report warning (test data has few runs).
+
 # December 4, 2026 — Alert inbox: unread alerts hidden by the default filter are now pointed out
 
 - The inbox opens on "Key developments", which hides price, RSI and volume alerts, so the header could say "1 unread" while the list showed "No alerts match this view". The heading now adds "N unread outside Key developments — show all alerts" (one click switches to All alerts).
