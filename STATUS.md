@@ -1,3 +1,7 @@
+# December 4, 2026 — Settings errors now show the warning icon too
+
+Errors raised on the Settings screens (push, background checks, feeds) went through the plain toast and showed the green check. They now use the same alert path as other errors: warning icon, alert role. Checked: tsc, 591 pytest, 381 node tests, 80-screen audit (no problems). Not checked: triggering a real Settings error on screen.
+
 # December 4, 2026 — keyboard and screen-reader fixes
 
 A keyboard-only audit in a real browser found five problems; all are fixed:
