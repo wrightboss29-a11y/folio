@@ -1,3 +1,8 @@
+# December 4, 2026 — Treasury yield curve reads Treasury's official CSV again
+
+- Treasury's TextView page now builds its table with JavaScript, so the parser saw no rows and the Treasury source could never save evidence. The poll now reads Treasury's own CSV export (same par-yield columns) first, with the old page as fallback. Rows without a value are still skipped, never filled.
+- Checked: ran the poll against the live Treasury CSV into a throwaway database — saved `treasury:yield-curve:2026-12-03` (10-year 5.08%). New tests in `tests/test_ical_zone_and_times.py`. Not checked: behaviour on the first trading days of January (falls back to last year's file); never tried against your real service.
+
 # December 4, 2026 — BLS calendar was empty; bad times and null news fields no longer abort a poll
 
 - **BLS release calendar**: the live feed labels its times `TZID=US-Eastern`, which is not a standard zone name, so every release (CPI, jobs, …) was silently dropped and the source showed "unavailable". `US-Eastern/Central/Mountain/Pacific` now map to the real zones (issuer iCal feeds too); other unknown zones are still refused. Checked on a copy of the live BLS file: 0 → 135 upcoming events.

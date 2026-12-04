@@ -31,3 +31,19 @@ class IcalZoneAndTimeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TreasuryCsvTests(unittest.TestCase):
+    CSV = ('Date,"1 Mo","3 Mo","6 Mo","1 Yr","2 Yr","5 Yr","10 Yr","30 Yr"\n'
+           '12/03/2026,4.29,4.34,4.52,4.71,4.86,4.92,5.08,5.42\n'
+           '12/02/2026,4.29,4.33,4.52,4.72,4.86,4.91,5.07,5.42\n')
+
+    def test_official_csv_is_read_like_the_old_table(self):
+        from backend.providers import treasury_yield_curve_rows
+        rows = treasury_yield_curve_rows(self.CSV.encode())
+        self.assertEqual([r['date'].isoformat() for r in rows], ['2026-12-02', '2026-12-03'])
+        self.assertEqual(rows[-1]['rates']['10-year'], 5.08)
+
+    def test_empty_javascript_page_gives_no_rows(self):
+        from backend.providers import treasury_yield_curve_rows
+        self.assertEqual(treasury_yield_curve_rows('<table><tbody data-dfu-textview-table-body></tbody></table>'), [])

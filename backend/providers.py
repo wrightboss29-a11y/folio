@@ -1,8 +1,10 @@
 """Bounded, server-side ingestion. Never execute text found in external content."""
 import datetime as dt
 from zoneinfo import ZoneInfo
+import csv
 import email.utils
 import hashlib
+import io
 import html
 from html.parser import HTMLParser
 import ipaddress
@@ -45,6 +47,7 @@ NEBIUS_EVENT_CALENDAR_URL='https://nebius.com/investor-events'
 META_EVENT_CALENDAR_URL='https://investor.atmeta.com/investor-events/default.aspx?ShowEvents=FUTURE'
 REDDIT_EVENT_CALENDAR_URL='https://investor.redditinc.com/news-events/investor-events/default.aspx'
 TREASURY_YIELD_CURVE_URL='https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value_month={month}'
+TREASURY_YIELD_CSV_URL='https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&field_tdr_date_value={year}&page&_format=csv'
 TREASURY_YIELD_TENORS={'3 mo':'3-month','6 mo':'6-month','1 yr':'1-year','2 yr':'2-year','5 yr':'5-year','10 yr':'10-year','30 yr':'30-year'}
 MATERIAL_NEWS_TITLE=re.compile(r'\b(earnings|guidance|acquir\w*|merger|regulat\w*|FDA|CEO|chief executive|resign\w*|appoint\w*|contract|agreement|partnership|orders?\s+(?:for|from)|awarded|selected as|product\s+(?:launch|release|debut)|launch\w*|unveil\w*|introduc\w*|commercial availability|general availability|rolls? out|rollout|production capacity|manufacturing (?:facility|plant|expansion)|data cent(?:er|re) (?:opens?|opening|expansion|capacity)|capacity expansion|factory (?:opens?|opening|expansion)|restatement|material weakness|accounting investigation|cyberattack|data breach|ransomware|recall\w*|clinical (?:trial|results?)|phase\s+(?:[23]|II|III)|trial results|patent (?:infringement|settlement|license)|antitrust|class action|settlement|export (?:ban|restriction)|sanctions|share repurchase|stock buyback|dividend|spin[ -]?off|divest\w*|restructur\w*|layoffs?|workforce reduction|facility closure|cease operations|credit rating|debt refinancing|debt default|covenant breach|impairment charge|impairment of|strategic review|sale of (?:its|the) (?:business|unit|division)|accredited investor offering|convertible notes|tender offer|proxy contest|activist investor)\b',re.I)
 
@@ -987,7 +990,10 @@ def treasury_yield_curve_rows(document):
     # is required by Treasury's page and is safe to ignore. Reject entity
     # declarations explicitly so a custom entity cannot masquerade as a rate.
     if '<!ENTITY' in document.upper():raise ValueError('Treasury entity declarations are not supported')
-    parser=_TreasuryTableParser();parser.feed(document)
+    parser=_TreasuryTableParser()
+    # Treasury's TextView page now fills its table with JavaScript; its official CSV export has the same columns.
+    if document.lstrip().lower().startswith('date,'):parser.tables=[list(csv.reader(io.StringIO(document.strip())))]
+    else:parser.feed(document)
     result=[]
     for table in parser.tables:
         for index,headers in enumerate(table):
@@ -1718,8 +1724,15 @@ class Collector:
         month=local_day.year*12+local_day.month-1
         months=[(month//12,month%12+1)]
         url=lambda year,number:TREASURY_YIELD_CURVE_URL.format(month=f'{year}{number:02d}')
-        current_url=url(*months[0]);documents=[(current_url,fetch(current_url))]
-        if len(treasury_yield_curve_rows(documents[0][1]))<2:
+        documents=[]
+        try:
+            for year in (local_day.year,local_day.year-1):
+                csv_url=TREASURY_YIELD_CSV_URL.format(year=year);documents.append((csv_url,fetch(csv_url)))
+                if len(treasury_yield_curve_rows(documents[-1][1]))>=2:break
+        except Exception:documents=[]
+        if not any(treasury_yield_curve_rows(document) for _,document in documents):
+          current_url=url(*months[0]);documents=[(current_url,fetch(current_url))]
+        if len(treasury_yield_curve_rows(documents[0][1]))<2 and 'TextView' in documents[0][0]:
             previous=month-1;previous_month=(previous//12,previous%12+1)
             previous_url=url(*previous_month);documents.append((previous_url,fetch(previous_url)))
         evidence=treasury_yield_curve_evidence(documents,moment)
