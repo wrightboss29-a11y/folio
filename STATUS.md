@@ -1,3 +1,9 @@
+# December 4, 2026 — Alert inbox: unread alerts hidden by the default filter are now pointed out
+
+- The inbox opens on "Key developments", which hides price, RSI and volume alerts, so the header could say "1 unread" while the list showed "No alerts match this view". The heading now adds "N unread outside Key developments — show all alerts" (one click switches to All alerts).
+- Checked: tsc, build, 624 Python and 401 node tests, 116-screen UI audit with no problems; the audit now asserts the hint renders (test data has unread price alerts).
+- Not changed: which alert kinds count as "key" (a design choice).
+
 # December 4, 2026 — Alert rules: no zero thresholds, no duplicates, no silent no-op alert actions
 
 - New alert rules for price above/below, volume and daily move must have a threshold above zero. A daily-move rule at 0 alerted on every ticker every day.
