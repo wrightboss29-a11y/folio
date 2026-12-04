@@ -1,0 +1,12 @@
+/* Keyboard access: skip link, focus rings that were cancelled elsewhere, live-region wrapper. */
+.skip-link{position:fixed;top:8px;left:8px;z-index:1000;padding:10px 16px;border-radius:8px;background:#284632;color:#fff;font-size:13px;font-weight:600;text-decoration:none;transform:translateY(-200%)}
+.skip-link:focus,.skip-link:focus-visible{transform:none;outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 5px #fff}
+html[data-theme="dark"] .skip-link{background:#e0eacb;color:#17251b}
+html[data-theme="dark"] .skip-link:focus,html[data-theme="dark"] .skip-link:focus-visible{box-shadow:0 0 0 5px #17251b}
+main:focus{outline:0}
+/* Wrapper that keeps the toast live regions mounted without taking part in layout. */
+.live-region{position:absolute;width:0;height:0}
+/* The news search input sits inside a bordered field; give it back a visible ring. */
+.pulse-search input:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+/* company-news-preview.css used an undefined --accent, which cancelled the global ring. */
+:root .company-detail-story-open:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
