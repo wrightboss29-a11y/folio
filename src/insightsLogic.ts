@@ -7,8 +7,7 @@ export type AlertStatsData = { days?: number; total?: number; by_kind?: Record<s
 export type BreadthData = { up?: number | null; down?: number | null; flat?: number | null; unpriced?: number | null; total?: number | null; as_of?: string | null };
 export type BackupData = { name: string; bytes: number; created: string };
 
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const money = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(v);
+import { isNum as num, usd as money } from './panelFormat.ts';
 
 export function unpricedNote(n: number): string {
   return n <= 0 ? '' : n === 1 ? '1 holding has no price and is not counted' : `${n} holdings have no price and are not counted`;

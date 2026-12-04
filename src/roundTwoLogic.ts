@@ -10,8 +10,7 @@ export type MoversData = { window?: string; as_of?: string | null; gainers?: Mov
 export type WeekData = { from?: string; to?: string; days?: { date?: string; weekday?: string; events?: { symbol?: string | null; title?: string; kind?: string }[] }[]; total?: number };
 export type BackupCheckData = { name?: string; ok?: boolean; message?: string | null; instruments?: number | null };
 
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const price = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(v);
+import { isNum as num, usd as price } from './panelFormat.ts';
 
 function moverRows(list: Mover[] | undefined) {
   if (!Array.isArray(list)) return [];

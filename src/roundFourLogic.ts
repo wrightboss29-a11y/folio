@@ -3,8 +3,7 @@
 type Mover = { symbol?: string; change_pct?: number | null } | null;
 export type GroupPerfData = { as_of?: string | null; groups?: { name?: string; count?: number; priced?: number; avg_change_pct?: number | null; best?: Mover; worst?: Mover }[] };
 
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const signedPercent = (v: unknown) => num(v) ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '—';
+import { isNum as num, signedPercent } from './panelFormat.ts';
 const tone = (v: unknown) => num(v) ? (v > 0 ? 'up' : v < 0 ? 'down' : 'flat') : 'none';
 const mover = (m: Mover) => m && typeof m.symbol === 'string' && m.symbol ? { symbol: m.symbol, text: signedPercent(m.change_pct), tone: tone(m.change_pct) } : null;
 
