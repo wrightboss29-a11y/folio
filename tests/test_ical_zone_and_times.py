@@ -29,10 +29,6 @@ class IcalZoneAndTimeTests(unittest.TestCase):
         self.assertEqual(news_events({'results': [{'tickers': None}, 'x', {'tickers': ['AAA'], 'article_url': ''}]}, 'AAA'), [])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class TreasuryCsvTests(unittest.TestCase):
     CSV = ('Date,"1 Mo","3 Mo","6 Mo","1 Yr","2 Yr","5 Yr","10 Yr","30 Yr"\n'
            '12/03/2026,4.29,4.34,4.52,4.71,4.86,4.92,5.08,5.42\n'
@@ -47,3 +43,21 @@ class TreasuryCsvTests(unittest.TestCase):
     def test_empty_javascript_page_gives_no_rows(self):
         from backend.providers import treasury_yield_curve_rows
         self.assertEqual(treasury_yield_curve_rows('<table><tbody data-dfu-textview-table-body></tbody></table>'), [])
+
+
+class FomcCrossMonthTests(unittest.TestCase):
+    PAGE = ('<a href="#x">2027</a>'
+            '<div class="fomc-meeting__month"><strong>January</strong></div><div class="fomc-meeting__date">26-27</div>'
+            '<div class="fomc-meeting__month"><strong>Jan/Feb</strong></div><div class="fomc-meeting__date">31-1</div>'
+            '<div class="fomc-meeting__month"><strong>Dec</strong></div><div class="fomc-meeting__date">14-15</div>')
+
+    def test_cross_month_meeting_is_kept(self):
+        from backend.providers import fomc_schedule_events
+        titles = [e['title'] for e in fomc_schedule_events(self.PAGE, dt.datetime(2027, 1, 1, tzinfo=UTC))]
+        self.assertIn('FOMC meeting · January 26–27, 2027', titles)
+        self.assertIn('FOMC meeting · January 31–February 1, 2027', titles)
+        self.assertIn('FOMC meeting · December 14–15, 2027', titles)
+
+
+if __name__ == '__main__':
+    unittest.main()

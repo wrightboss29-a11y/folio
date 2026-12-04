@@ -1,3 +1,8 @@
+# December 4, 2026 — FOMC meetings that cross two months are no longer skipped
+
+- The Fed page labels a meeting like January 31–February 1 as "Jan/Feb" with dates "31-1"; those were silently dropped. They now show as "January 31–February 1, 2027". Same-month meetings and their ids are unchanged.
+- Checked: new test in `tests/test_ical_zone_and_times.py`; a copy of today's live Fed page still gives the same titles. Not checked: a real cross-month meeting on the live page (none is published yet).
+
 # December 4, 2026 — Treasury yield curve reads Treasury's official CSV again
 
 - Treasury's TextView page now builds its table with JavaScript, so the parser saw no rows and the Treasury source could never save evidence. The poll now reads Treasury's own CSV export (same par-yield columns) first, with the old page as fallback. Rows without a value are still skipped, never filled.

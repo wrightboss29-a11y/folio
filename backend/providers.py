@@ -480,25 +480,26 @@ def fomc_schedule_events(document,moment=None):
     # The Fed page's panels contain nested markup, so split on its explicit year headings.
     headings=list(re.finditer(r'<a\b[^>]*>\s*(20\d{2})\b.*?</a>',document,re.I|re.S))
     if not headings:raise ValueError('FOMC schedule years were not found')
-    months={name.lower():index for index,name in enumerate(('January','February','March','April','May','June','July','August','September','October','November','December'),1)}
+    months={name[:3].lower():index for index,name in enumerate(('January','February','March','April','May','June','July','August','September','October','November','December'),1)}
     for index,heading in enumerate(headings):
         year=int(heading.group(1));limit=headings[index+1].start() if index+1<len(headings) else len(document)
         section=document[heading.end():limit]
         month_cells=re.findall(r'class=["\'][^"\']*fomc-meeting__month[^"\']*["\'][^>]*>(.*?)</div>',section,re.I|re.S)
         date_cells=re.findall(r'class=["\'][^"\']*fomc-meeting__date[^"\']*["\'][^>]*>(.*?)</div>',section,re.I|re.S)
         for month_html,date_html in zip(month_cells,date_cells):
-            month=months.get(plain(month_html).lower());date_text=plain(date_html).strip('* ')
+            names=[months.get(name.strip()[:3].lower()) for name in plain(month_html).split('/')]  # "Jan/Feb" when a meeting crosses months
+            month=names[0] if names and None not in names else None;date_text=plain(date_html).strip('* ')
             match=re.fullmatch(r'(\d{1,2})\s*[-–]\s*(\d{1,2})',date_text)
             if not month or not match:continue
             first,last=map(int,match.groups())
             try:
-                day=dt.date(year,month,first);end_day=dt.date(year,month,last)
+                day=dt.date(year,month,first);end_day=dt.date(year+(month==12 and last<first),month%12+1 if last<first else month,last)
                 # A date-only marker anchors all-day reminders. UI and alert copy
                 # state that the official schedule does not specify the release time.
                 when=dt.datetime.combine(day,dt.time(),tzinfo=ZoneInfo('America/New_York')).astimezone(UTC)
             except (ValueError,OverflowError):continue
             if not start<=when<=end:continue
-            title=f'FOMC meeting · {day.strftime("%B")} {day.day}–{end_day.day}, {year}'
+            title=f'FOMC meeting · {day.strftime("%B")} {day.day}–{end_day.strftime("%B ") if end_day.month!=day.month else ""}{end_day.day}, {end_day.year}'
             ident=hashlib.sha256((day.isoformat()+'|'+end_day.isoformat()).encode()).hexdigest()
             result.append({'id':'macro:fomc:'+ident,'symbol':'MACRO','kind':'macro','title':title,
                            'url':FOMC_CALENDAR_URL,'published_at':now(),'occurs_at':when.isoformat(),
