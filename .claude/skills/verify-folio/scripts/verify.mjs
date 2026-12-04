@@ -138,6 +138,7 @@ function pageAudit(theme) {
 async function uiAudit(playwright) {
   mkdirSync(OUT, { recursive: true });
   const NAV = ['Overview', 'Watchlists', 'Portfolio', 'Events', 'Alerts', 'Analysis', 'News', 'Settings'];
+  const SETTINGS_TABS = ['General & alerts', 'Market data', 'News & sources', 'Devices', 'Reports & AI', 'Data & privacy'];
   const browser = await playwright.chromium.launch(existsSync('/opt/pw-browsers/chromium') ? {} : {});
   const results = [];
   for (const theme of THEMES) for (const width of WIDTHS) {
@@ -161,11 +162,28 @@ async function uiAudit(playwright) {
       await page.waitForLoadState('networkidle').catch(() => {});
       await shoot(name.toLowerCase());
     }
+    // The NAV loop ends on Settings: audit every sub-tab; a missing one is a problem, not a skip.
+    const missing = what => results.push({ theme, width, screen: 'missing', errors: [`${what} not found`] });
+    for (const tab of SETTINGS_TABS) {
+      const t = page.locator('.settings-tabs [role="tab"]', { hasText: tab }).first();
+      if (!(await t.count())) { missing(`Settings tab "${tab}"`); continue; }
+      await t.click({ timeout: 4000 }).catch(() => {}); await page.waitForLoadState('networkidle').catch(() => {});
+      await shoot('settings-' + tab.toLowerCase().replace(/\W+/g, '-'));
+    }
     await openMenu(); await page.locator('nav button', { hasText: /^Overview/ }).first().click().catch(() => {});
     const heat = page.locator('summary', { hasText: 'Watchlist heatmap' }).first();
     if (await heat.count()) { await heat.click(); await shoot('heatmap'); await heat.click(); }
     const company = page.locator('.company-button').first();
     if (await company.count()) { await company.click(); await page.waitForTimeout(1500); await shoot('company-chart'); await page.keyboard.press('Escape'); }
+    const qs = page.locator('.quick-search-button').first();
+    if (!(await qs.isVisible().catch(() => false))) missing('Quick search button');
+    else {
+      await qs.click(); await shoot('quick-search');
+      const all = page.locator('[role="tab"]', { hasText: /^Everything$/ }).first();
+      if (await all.count()) { await all.click(); await page.waitForLoadState('networkidle').catch(() => {}); await shoot('quick-search-everything'); }
+      else missing('Quick search "Everything" tab');
+      await page.keyboard.press('Escape');
+    }
     await page.goto(`http://127.0.0.1:${UI_PORT}/?view=screen`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
     await shoot('market-screen');
     if (errors.length) results.push({ theme, width, screen: 'page-errors', errors });
