@@ -194,6 +194,16 @@ async function uiAudit(playwright) {
         if (!(await b.count())) missing('Settings "Back up now" button');
         else { await b.click(); await page.getByText('Backup saved.').waitFor({ timeout: 6000 }).catch(() => missing('"Back up now" did not report "Backup saved."')); }
       }
+      if (tab === 'News & sources') { // removing a feed offers Undo, which must bring the same feed back (throwaway data dir)
+        const rm = page.getByRole('button', { name: /^Remove / }).first();
+        if (await rm.count()) {
+          const label = ((await rm.getAttribute('aria-label')) || '').replace(/^Remove /, '');
+          await rm.click();
+          const undo = page.getByRole('button', { name: 'Undo' });
+          await undo.waitFor({ timeout: 6000 }).catch(() => missing('Removing a feed did not offer Undo'));
+          if (await undo.count()) { await undo.click(); await page.getByRole('button', { name: `Remove ${label}` }).waitFor({ timeout: 6000 }).catch(() => missing(`Undo did not bring back the feed "${label}"`)); }
+        } else missing('Settings feed list has no Remove button to test Undo with');
+      }
       await shoot('settings-' + tab.toLowerCase().replace(/\W+/g, '-'));
     }
     await openMenu(); await page.locator('nav button', { hasText: /^Overview/ }).first().click().catch(() => {});
@@ -287,6 +297,8 @@ async function seedSample(dataDir) {
   }
   // One future dated event so the Events and At-a-glance panels show a populated state (labelled test data; source reads "Manually confirmed").
   await post('/events', { symbol: 'ZZTEST1', title: 'Sample event (test data)', url: 'https://example.com/sample-event', occurs_at: new Date(Date.now() + 9 * 864e5).toISOString() }, token);
+  // A test feed, so the Settings audit can remove it and press Undo.
+  await post('/feeds', { symbol: 'ZZTEST1', url: 'https://example.com/sample-test/feed.xml', label: 'Sample feed (test data)' }, token);
   const [py, pre] = python();
   const r = spawnSync(py, [...pre, '-c', "import json,sys\nfrom backend.store import Store\ns=Store(sys.argv[1])\nfor k,v in json.load(sys.stdin).items():s.put_bars(k,v,source='sample (test data)')", join(dataDir, 'folio.sqlite3')],
     { cwd: ROOT, input: JSON.stringify(bars), encoding: 'utf8' });
