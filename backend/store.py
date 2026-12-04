@@ -196,6 +196,7 @@ class Store:
         existing=self.instrument(symbol)
         with self.db() as c:
             if status in ['sold','archived'] and c.execute('SELECT 1 FROM positions WHERE symbol=? AND quantity>0',(symbol,)).fetchone():raise ValueError('Remove the current position before marking this instrument sold or archived')
+            if not verified and status!='sold' and c.execute('SELECT 1 FROM positions WHERE symbol=? AND quantity>0',(symbol,)).fetchone():raise ValueError('Confirm the identity of a company you hold; unverified companies get no prices or alerts')
             c.execute('INSERT INTO instruments VALUES(?,?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET name=excluded.name,groups_json=excluded.groups_json,status=excluded.status,verified=excluded.verified,cik=excluded.cik',
                 (symbol,name,json.dumps(list(dict.fromkeys(groups))),status,int(verified),cik.zfill(10) if cik else existing['cik'] if existing else None))
         return symbol

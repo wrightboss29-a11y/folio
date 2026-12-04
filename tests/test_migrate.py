@@ -89,6 +89,12 @@ class MigrateCase(unittest.TestCase):
         self.assertEqual(self.dst.rows('SELECT quantity FROM positions')[0]['quantity'], 3)
         self.assertEqual(len(self.dst.rows('SELECT * FROM position_archive')), 1)
 
+    def test_imported_choice_replaces_untouched_bollinger_seed_rules(self):
+        with self.src.db() as c:c.execute("UPDATE rules SET enabled=0 WHERE id IN ('wright:bb_upper_cross','wright:bb_lower_cross')")
+        migrate.apply_export(self.dst, extras.full_export(self.src), dry_run=False)
+        for rid in ('wright:bb_upper_cross', 'wright:bb_lower_cross'):
+            self.assertEqual(self.dst.rows("SELECT enabled FROM rules WHERE id=?", (rid,))[0]['enabled'], 0)
+
     def test_imported_choice_replaces_untouched_seed_rule(self):
         with self.src.db() as c:c.execute("UPDATE rules SET enabled=0 WHERE id='macro'")
         r = migrate.apply_export(self.dst, extras.full_export(self.src), dry_run=False)

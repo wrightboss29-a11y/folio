@@ -10,13 +10,13 @@ export type MoversData = { window?: string; as_of?: string | null; gainers?: Mov
 export type WeekData = { from?: string; to?: string; days?: { date?: string; weekday?: string; events?: { symbol?: string | null; title?: string; kind?: string }[] }[]; total?: number };
 export type BackupCheckData = { name?: string; ok?: boolean; message?: string | null; instruments?: number | null };
 
-import { isNum as num, usd as price } from './panelFormat.ts';
+import { isNum as num, signedFixed, usd as price } from './panelFormat.ts';
 
 function moverRows(list: Mover[] | undefined) {
   if (!Array.isArray(list)) return [];
   return list.filter(m => m && typeof m.symbol === 'string' && m.symbol).map(m => ({
     symbol: m.symbol as string, name: typeof m.name === 'string' && m.name ? m.name : '',
-    percent: num(m.change_pct) ? `${m.change_pct > 0 ? '+' : ''}${m.change_pct.toFixed(2)}%` : '—',
+    percent: num(m.change_pct) ? `${signedFixed(m.change_pct, 2)}%` : '—',
     last: num(m.last) ? price(m.last) : '—',
   }));
 }

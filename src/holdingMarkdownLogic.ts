@@ -1,8 +1,9 @@
 import type { Instrument } from './types.ts';
+import { signedFixed } from './panelFormat.ts';
 
 const usd = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
-const signed = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : `${value > 0 ? '+' : value < 0 ? '-' : ''}${usd(Math.abs(value))}`;
-const percent = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
+const signed = (value: number | null | undefined) => { if (value == null || !Number.isFinite(value)) return '—'; const r = +value.toFixed(2); return `${r > 0 ? '+' : r < 0 ? '-' : ''}${usd(Math.abs(r))}`; };
+const percent = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : `${signedFixed(value, 2)}%`;
 const escapeCell = (value: string) => value.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 
 /** Markdown of what Folio holds for one company: your entries and saved prices, nothing estimated. Null when no holding is entered. */

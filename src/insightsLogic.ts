@@ -7,7 +7,7 @@ export type AlertStatsData = { days?: number; total?: number; by_kind?: Record<s
 export type BreadthData = { up?: number | null; down?: number | null; flat?: number | null; unpriced?: number | null; total?: number | null; as_of?: string | null };
 export type BackupData = { name: string; bytes: number; created: string };
 
-import { isNum as num, usd as money } from './panelFormat.ts';
+import { isNum as num, signedFixed, usd as money } from './panelFormat.ts';
 import { formatBytes } from './serviceDetailsLogic.ts';
 
 export function unpricedNote(n: number): string {
@@ -29,7 +29,7 @@ export function rangeView(data: RangeData | null | undefined) {
   if (!data) return null;
   const { high_52w: high, low_52w: low, last } = data;
   if (!num(high) || !num(low) || !num(last) || high <= low) return { ready: false as const, message: 'Not enough saved daily bars' };
-  const pct = (v: number | null | undefined) => num(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)}%` : '—';
+  const pct = (v: number | null | undefined) => num(v) ? `${signedFixed(v, 1)}%` : '—';
   return {
     ready: true as const, low: money(low), high: money(high), last: money(last),
     position: Math.max(0, Math.min(100, (last - low) / (high - low) * 100)),

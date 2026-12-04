@@ -20,7 +20,7 @@ BARS_BACK = {'5d': 5, '1m': 21}  # bar counts must have a MAX_SPAN entry in roun
 def movers(store, window='1d'):
     if window not in ('1d', *BARS_BACK):raise ValueError('Choose a window of 1d, 5d or 1m')
     items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
-    rows, unpriced, as_of = [], 0, ''
+    rows, unpriced, as_of, ends = [], 0, '', {}
     day = _latest_day(items)
     for i in items:
         pct = last = None
@@ -31,10 +31,13 @@ def movers(store, window='1d'):
             closes = [b for b in store.bars(i['symbol']) if b['close'] is not None]
             base = base_close(closes, BARS_BACK[window])
             if base:
-                last = closes[-1]['close'];pct = (last / base - 1) * 100
+                last = closes[-1]['close'];pct = (last / base - 1) * 100;ends[i['symbol']] = closes[-1]['date']
                 as_of = max(as_of, closes[-1]['date'])
         if pct is None or last is None:unpriced += 1;continue
         rows.append({'symbol': i['symbol'], 'name': i['name'], 'change_pct': pct, 'last': last})
+    if window != '1d':  # a ticker whose saved history stopped before the newest session is not a current mover
+        stale = {r['symbol'] for r in rows if ends[r['symbol']] != as_of}
+        rows = [r for r in rows if r['symbol'] not in stale];unpriced += len(stale)
     if window == '1d':as_of = _as_of(items)
     rows.sort(key=lambda r: -abs(r['change_pct']))
     return {'window': window, 'as_of': as_of or None,

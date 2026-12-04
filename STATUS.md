@@ -1,3 +1,12 @@
+# December 4, 2026 — four correctness fixes (stale 5D/1M movers, imported Bollinger choices, "-0.00", held-but-unverified)
+
+- **Movers 5D / 1M:** a company whose saved daily history stopped before the newest session (failed refresh, delisted) was listed as a current mover with its old change. It is now counted as "unpriced", like the 1D view already did.
+- **Import:** a saved export could not switch off the two default Bollinger alerts on a fresh install (they use a different rule id), so your choice was skipped. They now take your saved choice.
+- **"-0.00" / "-0.0%":** the Movers percent, the 52-week range ("-0.0% from high"), the holding Markdown copy and the value-history summary showed a minus sign on amounts that round to zero. They now use one shared rounding helper (`signedFixed`).
+- **Held company left unverified:** Edit company let you un-verify a company you hold shares in. That quietly stopped its price refresh and alerts while the portfolio kept counting the old price. The service now refuses and says to confirm the identity.
+- Files: `backend/rounds2.py`, `backend/migrate.py`, `backend/store.py`, `src/panelFormat.ts` and four `src/*Logic.ts` files; tests `tests/test_movers_stale.py`, `tests/signed_zero.test.mjs`, one case in `tests/test_migrate.py`. No schema change, no data touched.
+- Checked: 598 Python and 395 JS tests, tsc, UI audit 116 screens no problems. Not checked: the un-verify refusal message in the Edit company window by eye; real data.
+
 # December 4, 2026 — save and restore the things only this browser holds
 
 - Settings → Data & privacy → **This browser's saved items**: **Save to file** writes your private company notes, the saved-stories reading list, saved news views and pinned companies to one JSON file. **Restore from file** puts them back after a confirmation (it replaces what is in this browser) and reloads. Only those four known items are ever read or written; theme, sign-in and everything else are left alone, and unknown entries in a file are ignored.

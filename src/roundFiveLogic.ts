@@ -6,7 +6,7 @@ export type Pt = { x: number; y: number; date: string; value: number };
 
 export const HISTORY_RANGES = [{ label: '1M', days: 30 }, { label: '3M', days: 90 }, { label: '6M', days: 180 }, { label: '1Y', days: 365 }, { label: '2Y', days: 730 }];
 
-import { isNum as num, usd } from './panelFormat.ts';
+import { isNum as num, signedFixed, usd } from './panelFormat.ts';
 
 /** Split the series into runs of saved values. A null value (a date the service reports as a gap) ends a run, so lines are never joined across it. */
 export function historyChart(data: HistoryData | null | undefined, width: number, height: number) {
@@ -27,8 +27,8 @@ export function historyChart(data: HistoryData | null | undefined, width: number
   const change = last.value - first.value;
   const pct = first.value ? (change / first.value) * 100 : null;
   const gaps = points.length - values.length;
-  const summary = `From ${usd(first.value)} on ${first.date} to ${usd(last.value)} on ${last.date}: ${change >= 0 ? '+' : '-'}${usd(Math.abs(change))}`
-    + (pct == null ? '' : ` (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`) + `. ${gaps ? `${gaps} date${gaps === 1 ? '' : 's'} with a missing close left as gaps.` : 'No gaps.'}`;
+  const summary = `From ${usd(first.value)} on ${first.date} to ${usd(last.value)} on ${last.date}: ${+change.toFixed(2) > 0 ? '+' : +change.toFixed(2) < 0 ? '-' : ''}${usd(Math.abs(change))}`
+    + (pct == null ? '' : ` (${signedFixed(pct, 2)}%)`) + `. ${gaps ? `${gaps} date${gaps === 1 ? '' : 's'} with a missing close left as gaps.` : 'No gaps.'}`;
   return { segments, gaps, summary, min, max, tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat' };
 }
 

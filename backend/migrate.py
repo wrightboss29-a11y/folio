@@ -149,7 +149,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
     rule_rows = store.rows('SELECT * FROM rules')
     have_rules = {(r['kind'], r['target_type'], r['target']): r['id'] for r in rule_rows}
     # Default rules a fresh install seeds and nobody has changed yet; the user's own saved choice replaces them.
-    seeded = {r['id'] for r in rule_rows if r['id'] == r['kind'] and r['target_type'] == 'all' and r['target'] == '' and r['enabled'] == 1 and r['threshold'] is None}
+    seeded = {r['id'] for r in rule_rows if r['id'] in (r['kind'], 'wright:' + r['kind']) and r['target_type'] == 'all' and r['target'] == '' and r['enabled'] == 1 and r['threshold'] is None}
     rule_updates = []
     ids = {r['id'] for r in store.rows('SELECT id FROM rules')}
     groups_final = {g for i in final.values() for g in i['groups']}
