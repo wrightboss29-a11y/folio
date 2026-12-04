@@ -189,6 +189,7 @@ async function uiAudit(playwright) {
       if (!(await t.count())) { missing(`Settings tab "${tab}"`); continue; }
       await t.click({ timeout: 4000 }).catch(() => {}); await page.waitForLoadState('networkidle').catch(() => {});
       if (tab === 'Data & privacy') { // "Back up now" writes into the throwaway data dir only
+        if (!(await page.getByRole('button', { name: 'Save to file' }).count())) missing('Settings "Save to file" (browser data backup)');
         const b = page.getByRole('button', { name: 'Back up now' });
         if (!(await b.count())) missing('Settings "Back up now" button');
         else { await b.click(); await page.getByText('Backup saved.').waitFor({ timeout: 6000 }).catch(() => missing('"Back up now" did not report "Backup saved."')); }

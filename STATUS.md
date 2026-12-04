@@ -1,3 +1,9 @@
+# December 4, 2026 — save and restore the things only this browser holds
+
+- Settings → Data & privacy → **This browser's saved items**: **Save to file** writes your private company notes, the saved-stories reading list, saved news views and pinned companies to one JSON file. **Restore from file** puts them back after a confirmation (it replaces what is in this browser) and reloads. Only those four known items are ever read or written; theme, sign-in and everything else are left alone, and unknown entries in a file are ignored.
+- Files: `src/browserDataLogic.ts`, `src/BrowserDataBackup.tsx`, `tests/browser_data.test.mjs`; one mount line in `src/App.tsx`; the privacy text now points to it. No service, schema or data-folder change.
+- Checked: 595 Python and 393 JS tests, UI audit 112 screens no problems (the audit confirms the button is present). Not checked: a real file save and restore round trip in a browser (the logic is unit-tested; the file picker is not).
+
 # December 4, 2026 — Data & privacy page now says what clearing browser data deletes
 
 - The "Where your data lives" panel said that clearing site data only resets view choices. Your private company notes, the News saved-stories reading list and saved news views are also stored only in the browser, so clearing site data deletes them. The text now says so and points to **Export notes** on the same page.
