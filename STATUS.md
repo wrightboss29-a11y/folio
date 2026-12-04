@@ -1,3 +1,12 @@
+# December 4, 2026 — Saved views, reading list and sidebar pins: no more silent limits
+
+- Sidebar "Pinned companies" no longer counts or blocks on pins for companies that were removed or renamed (a "12/12" badge with no rows).
+- News search is limited to 240 characters; longer text could be saved in a view and then dropped when Folio reloaded.
+- Reading list: when it holds 100 stories, saving another now says it is full instead of quietly dropping the oldest.
+- Saved searches: need 2+ characters and an exact duplicate (name, text, scope) is refused with a message.
+- Source health and Alert cooldowns now take part in Settings search like the other sections.
+- Checked: tsc, build, 617 Python and 401 node tests, 116-screen UI audit at 1280/380 dark and light with no problems. Not seen on screen: the full-list message and the duplicate-search message (no audit data fills them).
+
 # December 4, 2026 — UI review follow-ups: links, phone header, visible breadth date
 
 - "Open original source" in Saved documents is now underlined and green like other links, with a larger tap area on phones.

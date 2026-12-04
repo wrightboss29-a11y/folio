@@ -61,7 +61,7 @@ function CooldownItem({ row }: { row: CooldownRow }) {
 export function AlertCooldowns() {
   const { data, loading } = useFolioJson<CooldownData>('/api/alert-cooldowns');
   const rows = cooldownRows(data);
-  return <section className="panel insight-panel ah-panel" aria-label="Alert cooldowns">
+  return <section className="panel settings-panel insight-panel ah-panel" aria-label="Alert cooldowns">
     <div className="insight-head"><div><h2>Alert cooldowns</h2>
       <p>A cooldown stops repeat alerts of that kind for the same ticker within the window. 0 means no cooldown; the most is 720 hours. It applies to alerts Folio creates itself.</p></div></div>
     {loading ? <p className="insight-empty" role="status">Loading cooldowns…</p>
@@ -77,7 +77,7 @@ export function SourceHealth() {
   const fresh = useFolioJson<FreshnessData>('/api/freshness');
   const sources = Array.isArray(health.data?.sources) ? health.data.sources : null;
   const ages = freshnessRows(fresh.data);
-  return <section className="panel insight-panel ah-panel" aria-label="Source health">
+  return <section className="panel settings-panel insight-panel ah-panel" aria-label="Source health">
     <div className="insight-head"><div><h2>Source health</h2><p>Each source's last check, and how old each kind of saved data is.</p></div></div>
     <h3 className="ah-sub">Sources</h3>
     {health.loading ? <p className="insight-empty" role="status">Loading sources…</p>

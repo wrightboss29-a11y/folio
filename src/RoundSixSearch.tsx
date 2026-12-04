@@ -35,6 +35,8 @@ export default function RoundSixSearch({ onCompany, isTracked }: { onCompany: (s
   async function save() {
     const q = query.trim();
     if (!q || !name.trim()) { setMessage('Type a search and a name first.'); return; }
+    if (q.length < MIN_QUERY) { setMessage(`Type at least ${MIN_QUERY} characters to save a search.`); return; }
+    if ((saved ?? []).some(item => item.name.toLowerCase() === name.trim().toLowerCase() && item.query === q && item.scope === scope)) { setMessage('That search is already saved.'); return; }
     try { await request('/api/saved-searches', { name: name.trim(), query: q, scope }); setName(''); setMessage(`Saved “${name.trim()}”.`); void loadSaved(); }
     catch (error) { setMessage((error as Error).message || 'Could not save this search.'); } // the service explains the 50-search limit itself
   }
