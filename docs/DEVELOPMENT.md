@@ -62,7 +62,7 @@ dark and light (92 screens in the last run, including the company detail modal f
 spare ports with a temporary data folder. That folder is seeded through the API with clearly labelled sample
 data: three holdings `ZZTEST1` to `ZZTEST3` ("Test company N (sample data)", group "Sample (test data)") with
 about 260 daily bars whose source is `sample (test data)`, so the panels have something to draw. It exists only
-in the temp folder; never copy it elsewhere.
+in the temp folder; never copy it elsewhere. It also holds labelled TEST rules, headlines, alerts, notes and documents (long and unbroken titles) so populated panels are audited.
 
 | Flag | Meaning |
 |---|---|
