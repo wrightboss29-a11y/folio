@@ -20,6 +20,6 @@ export type WeightRow = { name: string; weight: number };
 /** Positions and groups whose weight is above the limit, largest first. Group weights overlap, so they are listed separately. */
 export function concentrationWarnings(limit: number | null, positions: WeightRow[], groups: WeightRow[]): { positions: string[]; groups: string[] } {
   if (limit == null) return { positions: [], groups: [] };
-  const over = (rows: WeightRow[]) => rows.filter(row => row.weight > limit).sort((a, b) => b.weight - a.weight).map(row => `${row.name} is ${row.weight.toFixed(1)}% of priced holdings, above your ${limit}% limit.`);
+  const over = (rows: WeightRow[]) => rows.filter(row => Number(row.weight.toFixed(1)) > limit).sort((a, b) => b.weight - a.weight).map(row => `${row.name} is ${row.weight.toFixed(1)}% of priced holdings, above your ${limit}% limit.`);
   return { positions: over(positions), groups: over(groups) };
 }

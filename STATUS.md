@@ -1,3 +1,12 @@
+# December 4, 2026 — Earnings reactions use New York market hours; insider counts say what they cover
+
+- **Earnings reaction:** whether a report came before or after the 4:00 pm close, and which calendar day it belongs to, are now judged in New York time. They used your display timezone, so with Los Angeles or Tokyo selected a 4:30 pm ET report could be treated as pre-close and the reaction would leave out the after-hours move.
+- **Insider activity:** a note under the cards says how many Form 4 filings have no structured rows saved and how many rows beyond a filing's first 8 are not counted, so "Code P / S rows" is no longer read as a full count.
+- **Your positions in context** now reads the completed-daily-bar readings it is labelled with (it included the live quote's provisional bar).
+- **Concentration warning** no longer says "30.0% … above your 30% limit": a weight that rounds to the limit is not reported.
+- Checked: pytest 633 passed, node 409 pass, tsc clean, UI audit 120 screens with no problems.
+- Not checked: the earnings and insider notes on screen (audit data has no earnings events or Form 4 rows); no test for the New York-time change because that code lives in a component file. Left alone: the Financials quarterly cash-flow chart spaces points evenly although only first quarters are kept; positions-panel price dates.
+
 # December 4, 2026 — Holdings CSV download is dated
 
 - The "Export holdings CSV" button saves `folio-holdings-YYYY-MM-DD.csv` (it always saved `folio-holdings.csv`, ignoring the service's dated name). The date is the browser's UTC date.

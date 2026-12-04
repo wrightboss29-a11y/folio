@@ -28,3 +28,8 @@ test('warnings list only weights above the limit, largest first, and say nothing
   assert.deepEqual(concentrationWarnings(null, positions, groups), { positions: [], groups: [] });
   assert.deepEqual(concentrationWarnings(95, positions, groups), { positions: [], groups: [] });
 });
+
+test('a weight that rounds to the limit is not reported as above it', () => {
+  const rows = [{ name: 'AAA', weight: 30.04 }, { name: 'BBB', weight: 30.06 }];
+  assert.deepEqual(concentrationWarnings(30, rows, []).positions, ['BBB is 30.1% of priced holdings, above your 30% limit.']);
+});

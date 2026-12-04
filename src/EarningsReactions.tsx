@@ -16,10 +16,12 @@ function eventLocalMinutes(event: EventItem, timezone: string) {
   return Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : null;
 }
 
-function reactionAt(event: EventItem, bars: Bar[], sessions: number, timezone: string) {
+// US markets close at 16:00 New York time whatever zone the user displays; the user's timezone is for display only.
+const MARKET_ZONE = 'America/New_York';
+function reactionAt(event: EventItem, bars: Bar[], sessions: number) {
   if (!event.occurs_at) return null;
-  const day = calendarEventDateKey(event, timezone);
-  const localMinutes = eventLocalMinutes(event, timezone);
+  const day = calendarEventDateKey(event, MARKET_ZONE);
+  const localMinutes = eventLocalMinutes(event, MARKET_ZONE);
   // With an exact time, include the event-day close if it was before market close.
   // A date-only event starts with the next available session to avoid guessing its time.
   const includeEventDay = localMinutes !== null && localMinutes < 16 * 60;
@@ -45,7 +47,7 @@ function ReactionCard({ event, instrument, review, timezone, aiEnabled, busy, pr
     return () => { active = false; };
   }, [open, bars, loading, event.symbol]);
 
-  const windows = [1, 5, 20].map(sessions => ({ sessions, result: bars ? reactionAt(event, bars, sessions, timezone) : null }));
+  const windows = [1, 5, 20].map(sessions => ({ sessions, result: bars ? reactionAt(event, bars, sessions) : null }));
   const result = review?.result, reasoning = result?.reasoning[0];
   const citations = [...new Map((reasoning?.source_ids || []).map(id => result?.evidence.find(item => item.id === id)).filter((item): item is NonNullable<typeof result>['evidence'][number] => !!item && !!safeUrl(item.url)).map(item => [item.id, item])).values()];
   const analysisStatus = review?.status === 'queued' || review?.status === 'running' ? `AI event review ${review.status}.` : review?.status === 'error' ? `AI event review needs attention: ${displayAIError(review.error)}` : '';

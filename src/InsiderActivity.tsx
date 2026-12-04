@@ -4,7 +4,7 @@ import { ExternalLink, FileText, Search, Sparkles } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
 import './insider-activity.css';
 
-type Filing = EventItem & { transactions: string[]; period: string; owners: string; structured: boolean };
+type Filing = EventItem & { transactions: string[]; period: string; owners: string; structured: boolean; omitted: number };
 
 function safeSecUrl(value: string) {
   try {
@@ -22,6 +22,8 @@ function parsedFiling(item: EventItem): Filing {
     transactions: structured ? lines.filter(line => /^\d+\.\s/.test(line)) : [],
     period: structured ? lines.find(line => line.startsWith('Report period:'))?.replace(/^Report period:\s*/, '') || '' : '',
     owners: structured ? lines.find(line => /^Reporting owners?:/.test(line)) || '' : '',
+    // The saved excerpt lists at most 8 rows per filing and says so in a "Showing N of M" line.
+    omitted: structured ? Math.max(0, Number(lines.find(line => /^Showing \d+ of \d+ structured/.test(line))?.match(/of (\d+)/)?.[1] || 0) - lines.filter(line => /^\d+\.\s/.test(line)).length) : 0,
   };
 }
 
@@ -62,6 +64,7 @@ function InsiderActivity({ news, instruments, aiEnabled, busy, onAnalyze }: {
   const sales = rows.filter(row => row.code === 'S').length;
   const awards = rows.filter(row => row.code === 'A').length;
   const dateLabel = windowDays ? `Last ${windowDays} days` : 'All saved';
+  const unparsed = current.filter(item => !item.structured).length, omittedRows = current.reduce((sum, item) => sum + item.omitted, 0);
 
   return <div className="insider-activity">
     <section className="panel insider-hero">
@@ -75,6 +78,7 @@ function InsiderActivity({ news, instruments, aiEnabled, busy, onAnalyze }: {
       <article className="panel"><span>Code S rows</span><strong>{sales}</strong><small>Open-market or private sale</small></article>
       <article className="panel"><span>Code A rows</span><strong>{awards}</strong><small>Grant, award, or other acquisition</small></article>
     </div>
+    {(unparsed > 0 || omittedRows > 0) && <p className="form-note" role="note">Row counts cover saved transaction rows only: {unparsed > 0 ? `${unparsed} of ${current.length} filings have no structured rows saved` : ''}{unparsed > 0 && omittedRows > 0 ? ' and ' : ''}{omittedRows > 0 ? `${omittedRows} row${omittedRows === 1 ? '' : 's'} beyond the first 8 of a filing ${omittedRows === 1 ? 'is' : 'are'} not counted` : ''}. Open a filing for its full list.</p>}
 
     <section className="panel insider-list">
       <header className="insider-list-head"><div><h3>SEC Form 4 filings <span>{filtered.length}</span></h3><p>Transaction rows are issuer-reported. Open the filing for footnotes, ownership detail, and amendments.</p></div><label>Window<select aria-label="Form 4 date window" value={windowDays} onChange={event => setWindowDays(Number(event.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>1 year</option><option value={0}>All saved</option></select></label></header>

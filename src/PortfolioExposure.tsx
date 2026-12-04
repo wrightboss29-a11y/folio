@@ -44,9 +44,11 @@ function Scenario({ value, positions, priced, total }: { value: number; position
 }
 
 type ContextSort = 'symbol' | 'average' | 'range' | 'return21' | 'rsi' | 'drawdown';
+// "Completed daily bars": the service's `indicators` add a provisional bar from the live quote, `daily_indicators` do not.
+const completed = (item: Instrument) => item.daily_indicators ?? item.indicators;
 const CONTEXT_VALUE: Record<ContextSort, (item: Instrument) => number | string | null> = {
-  symbol: item => item.symbol, average: item => item.indicators.vs_sma252_pct, range: item => item.indicators.range52_pct,
-  return21: item => item.indicators.return21_pct, rsi: item => item.indicators.rsi14, drawdown: item => item.indicators.drawdown20,
+  symbol: item => item.symbol, average: item => completed(item).vs_sma252_pct, range: item => completed(item).range52_pct,
+  return21: item => completed(item).return21_pct, rsi: item => completed(item).rsi14, drawdown: item => completed(item).drawdown20,
 };
 
 function PositionContext({ instruments }: { instruments: Instrument[] }) {
@@ -56,9 +58,9 @@ function PositionContext({ instruments }: { instruments: Instrument[] }) {
   if (!held.length) return null;
   const th = (label: string, key: ContextSort, first: 'asc' | 'desc' = 'desc') => <SortableTh label={label} sortKey={key} sort={sort} onSort={setSort} first={first}/>;
   return <div className="exposure-position-context" ref={scope}><div className="exposure-groups-title"><h3><PieChart size={15}/> Your positions in context</h3><span>Completed daily bars</span><CopyTableButton scope={scope} label="Copy table"/></div><div className="exposure-context-scroll ux-scroll" role="region" aria-label="Your positions in context, scrollable table" tabIndex={0}><table><caption className="ux-sr-only">Your positions in context. Use the column buttons to sort; missing readings stay last.</caption><thead><tr>{th('Company', 'symbol', 'asc')}{th('Vs. 252-session average', 'average')}{th('52-week range', 'range')}{th('21-session return', 'return21')}{th('RSI (14)', 'rsi')}{th('20-session drawdown', 'drawdown')}</tr></thead><tbody>{held.map(item => {
-    const average = item.indicators.vs_sma252_pct;
+    const ind = completed(item), average = ind.vs_sma252_pct;
     const averageLabel = average == null ? 'Need 252 sessions' : `${average > 0 ? 'Above' : average < 0 ? 'Below' : 'At'} · ${percent(Math.abs(average))}`;
-    return <tr key={item.symbol}><th scope="row"><strong>{item.symbol}</strong><small>{item.name}</small></th><td className={average == null ? '' : average >= 0 ? 'positive' : 'negative'}>{averageLabel}</td><td>{item.indicators.range52_pct == null ? '—' : `${item.indicators.range52_pct.toFixed(0)}% of range`}</td><td className={item.indicators.return21_pct == null ? '' : item.indicators.return21_pct >= 0 ? 'positive' : 'negative'}>{percent(item.indicators.return21_pct)}</td><td>{item.indicators.rsi14?.toFixed(0) ?? '—'}</td><td className={item.indicators.drawdown20 == null ? '' : item.indicators.drawdown20 >= 0 ? 'positive' : 'negative'}>{percent(item.indicators.drawdown20)}</td></tr>;
+    return <tr key={item.symbol}><th scope="row"><strong>{item.symbol}</strong><small>{item.name}</small></th><td className={average == null ? '' : average >= 0 ? 'positive' : 'negative'}>{averageLabel}</td><td>{ind.range52_pct == null ? '—' : `${ind.range52_pct.toFixed(0)}% of range`}</td><td className={ind.return21_pct == null ? '' : ind.return21_pct >= 0 ? 'positive' : 'negative'}>{percent(ind.return21_pct)}</td><td>{ind.rsi14?.toFixed(0) ?? '—'}</td><td className={ind.drawdown20 == null ? '' : ind.drawdown20 >= 0 ? 'positive' : 'negative'}>{percent(ind.drawdown20)}</td></tr>;
   })}</tbody></table></div><small className="exposure-note">Average, range, RSI, return and drawdown readings are descriptive; they do not establish why a price moved or imply a trade.</small></div>;
 }
 
