@@ -16,16 +16,17 @@ export default function UndoToast({ notice, onClose }: { notice: UndoNotice | nu
     const timer = window.setTimeout(() => close.current(), 10_000);
     return () => window.clearTimeout(timer);
   }, [notice]);
-  if (!notice) return null;
+  // The live region stays mounted (empty) so screen readers announce the text when it appears.
+  if (!notice) return <div className="live-region" role="status" aria-live="polite"/>;
   const undo = async () => {
     setBusy(true); setError('');
     try { await notice.undo(); close.current(); }
     catch (e) { setError((e as Error).message || 'Could not undo.'); }
     finally { setBusy(false); }
   };
-  return <div className="toast undo-toast" role="status">
+  return <div className="live-region" role="status" aria-live="polite"><div className="toast undo-toast" role={error ? 'alert' : undefined}>
     <span>{error || notice.text}</span>
     {!error && <button type="button" className="text-button" disabled={busy} onClick={() => void undo()}>{busy ? 'Restoring…' : 'Undo'}</button>}
     <button type="button" aria-label="Dismiss message" onClick={onClose}><X size={14}/></button>
-  </div>;
+  </div></div>;
 }
