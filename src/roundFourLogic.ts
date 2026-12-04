@@ -28,5 +28,5 @@ export function groupsView(data: GroupPerfData | null | undefined) {
 export function privateNotesMarkdown(notes: Record<string, { text: string; updated: string }>): string {
   const rows = Object.entries(notes).sort((a, b) => b[1].updated.localeCompare(a[1].updated));
   if (!rows.length) return '# Private notes on this device\n\nNo private notes on this device.\n';
-  return '# Private notes on this device\n\n' + rows.map(([symbol, n]) => `## ${symbol}\n\n_Updated ${n.updated}_\n\n${n.text.trim()}\n`).join('\n');
+  return '# Private notes on this device\n\n' + rows.map(([symbol, n]) => `## ${symbol}\n\n_Updated ${n.updated}_\n\n${n.text.trim().split('\n').map(line => '> ' + line).join('\n')}\n`).join('\n');
 }

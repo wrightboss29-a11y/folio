@@ -24,5 +24,6 @@ test('private notes markdown lists newest first and has an empty state', async (
   assert.match(privateNotesMarkdown({}), /No private notes on this device/);
   const md = privateNotesMarkdown({ AAA: { text: 'old', updated: '2026-01-01' }, BBB: { text: ' new ', updated: '2026-02-01' } });
   assert.ok(md.indexOf('## BBB') < md.indexOf('## AAA'));
-  assert.match(md, /\nnew\n/);
+  assert.match(md, /\n> new\n/);
+  assert.match(privateNotesMarkdown({ CCC: { text: '# Fake\n## ZZZ', updated: '2026-03-01' } }), /\n> ## ZZZ\n/);
 });

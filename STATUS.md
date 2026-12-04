@@ -6,7 +6,8 @@
 - **Dates on notes and search rows** use your timezone instead of the UTC date (a note saved at 8:30 PM showed tomorrow's date).
 - **Notes export** quotes each note, so note text cannot create fake `## TICKER` sections, and shows a readable UTC time.
 - Checked: pytest 632 passed, node 403 pass, tsc clean, UI audit 116 screens with no problems; the new push test fails without the fix.
-- Not checked: real Web Push to a real device; the new badge and date states on screen (audit data does not trigger them). Left alone: the private-notes export from this browser still writes note text raw; Options Lab "same capital" copy when a position is over budget.
+- **Also:** the private-notes export from this browser quotes note text like the service export, and Options Lab says when an over-budget position makes the "pulls ahead" counts compare different dollar amounts.
+- Not checked: real Web Push to a real device; the new badge, date and over-budget states on screen (audit data does not trigger them).
 
 # December 4, 2026 — Countdown chips for FOMC/BLS dates, "5% or more" and movers say what they cut
 
