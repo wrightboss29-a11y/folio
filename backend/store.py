@@ -75,6 +75,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY,label TEXT,status TEXT,message TEXT,last_success TEXT,last_attempt TEXT);
             CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY,applied_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS feeds(id TEXT PRIMARY KEY,symbol TEXT,url TEXT UNIQUE,label TEXT,enabled INTEGER DEFAULT 1);
+            CREATE TABLE IF NOT EXISTS official_feed_suppressions(id TEXT PRIMARY KEY,url TEXT,removed_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS feed_polling(source_id TEXT PRIMARY KEY,etag TEXT,last_modified TEXT,failures INTEGER NOT NULL DEFAULT 0,next_attempt_at TEXT,last_published_at TEXT);
             CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY,subscription TEXT NOT NULL,created_at TEXT);
             CREATE TABLE IF NOT EXISTS push_deliveries(alert_id TEXT,endpoint TEXT,delivered_at TEXT,PRIMARY KEY(alert_id,endpoint));
@@ -117,8 +118,12 @@ class Store:
                 c.execute("ALTER TABLE intraday_bars ADD COLUMN feed TEXT NOT NULL DEFAULT 'iex'")
             # Add new built-in technical alerts to existing databases without
             # changing any rule the user has already edited or disabled.
+            # Seeded once only: a default the user deleted must not come back at the next start.
             for kind in ['bb_upper_cross','bb_lower_cross']:
-                c.execute('INSERT OR IGNORE INTO rules VALUES(?,?,?,?,?,?)',('wright:'+kind,kind,'all','',1,None))
+                marker='seed_rule_wright:'+kind
+                if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(marker,)).fetchone() is None:
+                    c.execute('INSERT OR IGNORE INTO rules VALUES(?,?,?,?,?,?)',('wright:'+kind,kind,'all','',1,None))
+                    c.execute('INSERT INTO schema_migrations VALUES(?,?)',(marker,now()))
             # Earlier collectors misclassified several 4xx forms as Form 4.
             # Preserve those filings and attempt timestamps, but resolve errors
             # unless the linked filing is exactly Form 4 or Form 4/A.
@@ -504,6 +509,13 @@ class Store:
     @staticmethod
     def rule_value(r,value):
         return r['threshold'] is None or value is not None and (value<=r['threshold'] if r['kind'] in ['rsi_below','price_below','drawdown'] else value>=r['threshold'])
+    def seed_rule_once(self,id,kind):
+        """Insert a built-in default rule the first time only; deleting it later is the user's choice and sticks."""
+        marker='seed_rule_'+id
+        with self.db() as c:
+            if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(marker,)).fetchone():return
+            c.execute('INSERT OR IGNORE INTO rules VALUES(?,?,?,?,?,?)',(id,kind,'all','',1,None))
+            c.execute('INSERT INTO schema_migrations VALUES(?,?)',(marker,now()))
     def save_rule(self,r):
         kind=r.get('kind');typ=r.get('target_type');target=str(r.get('target',''))
         if kind not in RULE_KINDS:raise ValueError('Unknown alert type')

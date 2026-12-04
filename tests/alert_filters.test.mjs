@@ -48,3 +48,8 @@ test('saved historical issuer headline hints are searchable without changing the
  assert.deepEqual(filterAlerts([old],'company_deals').map(a=>a.id),['historic']);
  assert.deepEqual(filterAlerts([old],'company_results'),[]);
 });
+
+test('the price and technical filter includes the Bollinger band alerts', () => {
+  const list = ['macd_bearish_cross', 'bb_upper_cross', 'bb_lower_cross', 'sma20_cross', 'company'].map((kind, n) => item(`k${n}`, kind));
+  assert.deepEqual(filterAlerts(list, 'technical').map(a => a.kind), ['macd_bearish_cross', 'bb_upper_cross', 'bb_lower_cross', 'sma20_cross']);
+});

@@ -110,6 +110,7 @@ def seed_official_feeds(store):
                     added+=1
             # Keep manually configured or previously connected feeds for the
             # same ticker. Only seed the official default when none exists.
+            if c.execute('SELECT 1 FROM official_feed_suppressions WHERE id=? OR url=?',(id,url)).fetchone():continue  # the user removed it
             if c.execute('SELECT 1 FROM feeds WHERE symbol=?',(symbol,)).fetchone():continue
             cursor=c.execute('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,?)',(id,symbol,url,label,1))
             added+=cursor.rowcount>0
@@ -121,6 +122,7 @@ def seed_official_feeds(store):
             if not instrument or not instrument['verified'] or instrument['status']!='watching':continue
             id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
             if c.execute('SELECT 1 FROM feeds WHERE id=? OR url=?',(id,url)).fetchone():continue
+            if c.execute('SELECT 1 FROM official_feed_suppressions WHERE id=? OR url=?',(id,url)).fetchone():continue
             added+=c.execute('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,1)',(id,symbol,url,label)).rowcount>0
     return added
 

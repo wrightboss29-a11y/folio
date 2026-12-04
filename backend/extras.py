@@ -151,7 +151,7 @@ def validate_import(store, payload):
             bad('instruments', n, 'Invalid ticker.', symbol or None)
             continue
         groups = item.get('groups', [])
-        if not str(item.get('name', '')).strip() or len(str(item.get('name'))) > 180:
+        if not isinstance(item.get('name'), str) or not item['name'].strip() or len(item['name']) > 180:
             bad('instruments', n, 'Provide a name of at most 180 characters.', symbol)
         elif not isinstance(groups, list) or len(groups) > 25 or any(not isinstance(g, str) or not g.strip() or len(g) > 90 for g in groups):
             bad('instruments', n, 'Invalid groups.', symbol)

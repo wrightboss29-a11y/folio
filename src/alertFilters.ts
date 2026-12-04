@@ -13,7 +13,7 @@ export const ALERT_FILTERS = [
 ] as const;
 
 export type AlertFilter = typeof ALERT_FILTERS[number]['value'];
-const technicalKinds = new Set(['rsi_below','rsi_above','daily_move','intraday_high','high52','low52','price_above','price_below','volume','drawdown','sma20_cross','sma50_cross','sma252_cross','macd_bullish_cross','macd_bearish_cross']);
+const technicalKinds = new Set(['rsi_below','rsi_above','daily_move','intraday_high','high52','low52','price_above','price_below','volume','drawdown','sma20_cross','sma50_cross','sma252_cross','macd_bullish_cross','macd_bearish_cross','bb_upper_cross','bb_lower_cross']);
 const keyTechnicalKinds = new Set(['high52','low52','sma252_cross']);
 
 function isKeyDevelopment(alert: Alert): boolean {

@@ -703,7 +703,7 @@ function SettingsView({ initialTab, data, save, busy, toast, toastError, refresh
     }
     catch (e) {
         toastError((e as Error).message);
-    } }}><Download size={15}/>Export records</button></div><p className="form-note">Export is a readable copy of your records. Use the service’s database backup command for a complete restorable backup.</p><div className="mini-divider"/><strong>Open research themes</strong><div className="topic-tags">{data.topics.map(t => <Tag key={t}>{t}</Tag>)}</div></div></section><section className="panel settings-panel"><div className="settings-shortcuts"><button className="button secondary" onClick={onOpenWatchlists}>Manage companies and groups</button></div></section></div></div></div>;
+    } }}><Download size={15}/>Export records</button></div><p className="form-note">Export is a readable copy of your records. It has the newest 500 alerts only and no settings. Use Back up now (Data & privacy) or the service’s database backup command for a complete restorable backup.</p><div className="mini-divider"/><strong>Open research themes</strong><div className="topic-tags">{data.topics.map(t => <Tag key={t}>{t}</Tag>)}</div></div></section><section className="panel settings-panel"><div className="settings-shortcuts"><button className="button secondary" onClick={onOpenWatchlists}>Manage companies and groups</button></div></section></div></div></div>;
 }
 
 function BackgroundSettings({toast,toastError}:{toast:(s:string)=>void;toastError:(s:string)=>void}) {

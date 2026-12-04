@@ -1,3 +1,13 @@
+# December 4, 2026 — deleted defaults stay deleted; stricter inputs; Bollinger in the technical filter
+
+- **Deleted defaults came back at every restart.** The two default Bollinger alert rules, the Macro and Nuclear-sector rules, and an official company feed you removed were all re-created at the next start. A default rule is now added only the first time (a `schema_migrations` marker); a removed feed's id and URL are remembered in a new small table `official_feed_suppressions` (additive) and not re-seeded. One-time effect on an existing install: a default rule you had already deleted before this update is added back once, then your next deletion sticks. Disabling a rule always persisted.
+- **Import** refused no names that were not text: `name: null` was saved as a company called "None". The validator now rejects it, like saving does.
+- **Alerts filter** "Price and technical alerts" now includes Bollinger-band alerts.
+- **Alert actions** (`/api/alerts/action`) now return an error for an unknown action or a missing/non-text id instead of "success"; `/api/alerts/stats?days=abc` gives a plain message.
+- **Export records** note now says it holds only the newest 500 alerts and no settings (holdings are in the instruments list).
+- Files: `backend/store.py`, `backend/server.py`, `backend/tracking.py`, `backend/extras.py`, `src/alertFilters.ts`, `src/App.tsx`; tests `tests/test_deleted_defaults_and_inputs.py` and one case in `tests/alert_filters.test.mjs`.
+- Checked: 602 Python and 396 JS tests, tsc, UI audit 116 screens no problems. Not changed: an unknown alert id still reports success (so bulk actions on alerts removed in the meantime keep working).
+
 # December 4, 2026 — four correctness fixes (stale 5D/1M movers, imported Bollinger choices, "-0.00", held-but-unverified)
 
 - **Movers 5D / 1M:** a company whose saved daily history stopped before the newest session (failed refresh, delisted) was listed as a current mover with its old change. It is now counted as "unpriced", like the 1D view already did.

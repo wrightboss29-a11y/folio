@@ -50,10 +50,8 @@ class App:
         try:self.directory.chmod(0o700)
         except OSError:pass
         self.store=Store(self.directory/'folio.sqlite3')
-        if not self.store.rows("SELECT 1 FROM rules WHERE id='macro'"):
-            self.store.save_rule(dict(id='macro',kind='macro',target_type='all',target='',threshold=None,enabled=True))
-        if not self.store.rows("SELECT 1 FROM rules WHERE id='nuclear-sector-milestones'"):
-            self.store.save_rule(dict(id='nuclear-sector-milestones',kind='sector_nuclear',target_type='all',target='',threshold=None,enabled=True))
+        self.store.seed_rule_once('macro','macro')
+        self.store.seed_rule_once('nuclear-sector-milestones','sector_nuclear')
         seed_official_feeds(self.store)
         rounds.daily_backup(self.directory,self.store)
         if network:
@@ -389,7 +387,9 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/alerts/stats':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)-{'days'} or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid alert statistics window')
-                    return self.send(200,rounds.alert_stats(store,int(query.get('days',['30'])[0])))
+                    try:days=int(query.get('days',['30'])[0])
+                    except ValueError:raise ValueError('Invalid alert statistics window') from None
+                    return self.send(200,rounds.alert_stats(store,days))
                 if path.startswith('/api/instruments/') and path.endswith('/returns'):
                     symbol=urllib.parse.unquote(path.removeprefix('/api/instruments/').removesuffix('/returns')).upper()
                     if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
@@ -503,7 +503,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200,{'ok':True,'result':store.mark_stories_read(data.get('story_ids'))})
             elif path=='/api/alerts/action':
                 action=data.get('action');ids=data.get('ids',[data.get('id')])
-                if not isinstance(ids,list) or len(ids)>500:raise ValueError('Invalid alert selection')
+                if action not in ('read','unread','snooze','unsnooze'):raise ValueError('Unknown alert action')
+                if not isinstance(ids,list) or len(ids)>500 or any(not isinstance(i,str) or not i for i in ids):raise ValueError('Invalid alert selection')
                 for id in ids:store.mark_alert(str(id),action,data.get('hours',1))
                 result=True
             elif path=='/api/feeds':
@@ -571,6 +572,7 @@ class Handler(BaseHTTPRequestHandler):
                 if path.startswith(prefix):
                     id=urllib.parse.unquote(path.removeprefix(prefix))
                     with self.app.store.db() as c:
+                        if table=='feeds':c.execute('INSERT OR REPLACE INTO official_feed_suppressions SELECT id,url,? FROM feeds WHERE id=?',(now(),id))  # before the delete: remembers the url so a default feed is not re-seeded
                         c.execute(f'DELETE FROM {table} WHERE {key}=?',(id,))
                         if table=='events':c.execute('DELETE FROM alerts WHERE event_id=?',(id,))
                         if table=='feeds':c.execute('DELETE FROM sources WHERE id=?',('feed:'+id,))
