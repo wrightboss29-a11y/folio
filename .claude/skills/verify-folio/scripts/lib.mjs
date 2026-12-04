@@ -17,7 +17,7 @@ export function renderMarkdown(summary) {
   const ui = summary.steps.find(s => s.problems);
   if (ui?.problems?.length) {
     out.push('', '**UI problems**');
-    for (const p of ui.problems) out.push(`- ${p.at}: ${[p.overflowX > 0 && `sideways overflow ${p.overflowX}px`, p.bright?.length && `bright surfaces ${p.bright.join(', ')}`, p.errors?.length && `page errors ${p.errors.join('; ')}`].filter(Boolean).join('; ')}`);
+    for (const p of ui.problems) out.push(`- ${p.at}: ${[p.overflowX > 0 && `sideways overflow ${p.overflowX}px`, p.bright?.length && `bright surfaces ${p.bright.join(', ')}`, p.clipped?.length && `dialog content clipped at its edge ${p.clipped.join(', ')}`, p.errors?.length && `page errors ${p.errors.join('; ')}`].filter(Boolean).join('; ')}`);
   }
   if (ui?.lowContrastByScreen?.length) out.push('', `Low-contrast text counts (compare with the previous run): ${ui.lowContrastByScreen.join(', ')}`);
   if (summary.scope) out.push('', `Scope: ${summary.scope}`);
