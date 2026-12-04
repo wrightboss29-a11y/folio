@@ -58,13 +58,18 @@ with `--experimental-strip-types`, so no build step. Python tests go in `tests/t
 
 `node .claude/skills/verify-folio/scripts/verify.mjs [flags]` (or the `pnpm run verify*` scripts) runs the
 Python and frontend suites, the type check, a production build, then audits each screen at 1280px and 380px,
-dark and light, against an isolated service on spare ports with a temporary data folder.
+dark and light (76 screens in the last runs; `summary.json` has the count), against an isolated service on
+spare ports with a temporary data folder. That folder is seeded through the API with clearly labelled sample
+data: three holdings `ZZTEST1` to `ZZTEST3` ("Test company N (sample data)", group "Sample (test data)") with
+about 260 daily bars whose source is `sample (test data)`, so the panels have something to draw. It exists only
+in the temp folder; never copy it elsewhere.
 
 | Flag | Meaning |
 |---|---|
 | `--quick` | Tests and type check only |
 | `--ui-only` | Build and UI audit only |
 | `--changed [BASE]` | Pick the checks from the files changed since BASE (default `origin/main`) and uncommitted files |
+| `--no-sample` | Skip the sample data and audit the empty state |
 | `--out DIR` | Keep screenshots, `audit.json`, `summary.json`, `summary.md` in DIR |
 | `--api-port N --ui-port N` | Needed when several runs happen at once (parallel agents); defaults 18766 and 14173 |
 
@@ -87,12 +92,24 @@ goes light, hues stay (gains green, losses red). It skips rules that already men
 
 - Colors set outside CSS (inline `style={{ color }}`, SVG `fill`/`stroke` attributes) are not reached: use a CSS
   class, or add an override to `src/dark-mode.css`.
+- Markers and bars that are an empty element filled with a color (allocation bars, range marker, alert strip)
+  use `color: X; background: currentColor`. The dark twin remaps `color`, and `currentColor` follows it; a bare
+  `background: X` on a tiny element may be skipped or left bright. See `src/insight-panels.css`.
 - Never bring back a `filter: invert()` theme. `claude-desktop/check-bundle.mjs` fails a bundle that has one.
 - Check both themes at 1280px and 380px; `verify` flags sideways overflow, bright surfaces in dark mode and
   page errors, and counts low-contrast text per screen (compare with the previous run; light mode has known
   low-contrast labels).
 - `src/style.css`, `src/ui-simplify.css` and `src/App.tsx` have a few enormous lines; add a new CSS or
   component file instead of editing them unless you own them.
+
+## Device-only settings
+
+UI preferences are saved in `localStorage` (`folio-*-vN` keys) and synced between devices through
+`/api/ui-presets` (`src/presetSync.ts`). Keys that must stay on one device are never synced: ticker notes,
+pinned and muted market items, the concentration limit, recent quick searches and the presets-restored flag.
+The list is `PRESET_PRIVATE` in `backend/migrate.py` (the service neither stores nor returns them) and
+`PRIVATE_RE` in `src/presetSync.ts`; keep the two in step. Keys that look like secrets or addresses (token, key,
+password, session, server, url, origin, host) are also never synced. Add a new device-only key to both lists.
 
 ## Line endings
 

@@ -113,6 +113,11 @@ Schema changes are additive only (AGENTS.md). Back up with `python -m backend.se
 | `publisher_reader.py`, `issuer_articles.py`, `source_url_identity.py`, `documents.py` | Public article reading (robots-aware), issuer pages, URL identity, uploaded reports |
 | `web_discovery.py`, `local_semantic.py` | Background search leads; local semantic/BM25 news index |
 | `research/` | `engine.py` (scheduler, jobs, reports), `ai.py` (model calls and validation), `evidence_history.py`, `issuer_monitor.py`, `news_priority.py`, `related_coverage.py`, `report_evidence.py`, `news_connections.py`, `schedules.py`, `worker.py` |
+| `rounds.py` | Read-only summaries: allocation, 52-week range, alert stats, market breadth, holdings CSV, daily database snapshots (`daily_backup`, kept 7) and `list_backups` |
+| `rounds2.py` | Read-only: watchlist movers by window, week calendar, service diagnostics, backup integrity check (`check_backup`) |
+| `rounds3.py` | Read-only: per-symbol returns (1w/1m/3m/1y, only with enough saved history), normalized comparison of 2 to 5 symbols, upcoming events for held names |
+| `rounds4.py` | Day change by group and the notes Markdown export |
+| `insights.py`, `extras.py`, `migrate.py` | Additive features from saved rows (notes, saved searches, search, alert digest, portfolio value history, watchlist CSV import, source health, freshness, bulk archive, alert cooldowns); capabilities, full export, import dry-run, backup rotation, state ETag; UI presets and import of a JSON export or old database |
 | `credentials.py`, `push.py`, `local_runtime.py`, `reflexio_bridge.py`, `insider.py`, `financials.py` | Key storage, Web Push, model runtime, read-only Reflexio bridge (port 8765), Form 4 parsing, SEC facts |
 
 ## API
@@ -126,11 +131,27 @@ Bearer`, or the `folio_session` cookie).
   `/api/history/<symbol>`, `/api/intraday/<symbol>`, `/api/iex-prices/history`, `/api/financials/<symbol>`,
   `/api/market-screen/{moves,charts,news}`, `/api/market-data/history-audit`, `/api/portfolio/correlation`,
   `/api/research` and `/api/research/*` (jobs, news, coverage, discovery, reports), `/api/integrations/reflexio*`,
-  `/api/export`.
+  `/api/export`, `/api/export/full`.
+- Read, added in rounds 1 to 14 (all GET):
+  - Portfolio and market: `/api/portfolio/allocation`, `/api/portfolio/upcoming?days=` (events of held names,
+    1 to 90 days), `/api/portfolio/history`, `/api/market/breadth`, `/api/market/session`,
+    `/api/watchlist/movers?window=`, `/api/groups/performance`, `/api/calendar/week`.
+  - Per symbol: `/api/instruments/<SYM>/range` (52-week range), `/api/instruments/<SYM>/returns`,
+    `/api/compare?symbols=A,B&days=` (2 to 5 known symbols), `/api/instruments/archived`,
+    `/api/positions/removed`.
+  - Alerts and events: `/api/alerts/stats?days=`, `/api/alerts/digest`, `/api/alert-cooldowns`,
+    `/api/events/history` (paged), `/api/search`, `/api/saved-searches`, `/api/notes`.
+  - Service: `/api/diagnostics`, `/api/health/details`, `/api/capabilities`, `/api/sources/health`,
+    `/api/freshness`, `/api/backups`, `/api/backups/<name>/check`, `/api/ui-presets`.
+  - Downloads: `/api/export/holdings.csv`, `/api/notes/export.md`.
 - Write (POST JSON, bodies capped at 200 kB; 1 MB and 7 MB for research documents and PDFs):
   `/api/instruments`, `/api/positions`, `/api/settings`, `/api/rules`, `/api/events`, `/api/alerts/action`,
   `/api/feeds`, `/api/feeds/discover`, `/api/refresh`, `/api/connections/{market,alpaca}`,
   `/api/push/{subscribe,test}`, `/api/research/*`, `/api/logout`; `DELETE` for removable records.
+- Write, added in rounds 1 to 14: `POST /api/notes`, `/api/saved-searches` (at most 50), `/api/alert-cooldowns`,
+  `/api/instruments/bulk`, `/api/positions/restore`, `/api/import/{validate,apply,from-database,watchlist-csv}`
+  (`validate` is a dry run; apply/from-database take up to 8 MB), `PUT /api/ui-presets`;
+  `DELETE /api/saved-searches/<id>` (and rules, feeds, events by id).
 - Anything else under `/` is a static file from `dist/` (unknown paths without a dot fall back to
   `index.html`, which makes client-side views work). Responses carry a CSP and `nosniff`/`no-referrer`.
 - Binding and origins: `127.0.0.1:8766` by default; cross-origin requests are allowed only for the same host,
@@ -144,6 +165,22 @@ Bearer`, or the `folio_session` cookie).
 Portfolio, News, Analysis, Events, Alerts, Updates, Technicals, Options Lab, Financials, Reports, Settings)
 and loads heavy views lazily. `api.ts` talks to the service (`base` is empty for same-origin, the saved
 server for the Tauri app). The market screen is a second entry (`?view=screen`, or `#market-screen` inside Claude).
+Panels added in rounds 1 to 14 (each has a `*Logic.ts` twin with the pure parts, covered by `tests/*.test.mjs`;
+`panelFormat.ts` holds shared number/date formatting):
+
+| File | Panels (logic file) |
+|---|---|
+| `InsightPanels.tsx` (`insightsLogic.ts`) | Portfolio allocation, 52-week range, alert activity strip, breadth chip, local backups; lazy-loaded from `App.tsx` via `LazyPanel` |
+| `RoundTwoPanels.tsx` (`roundTwoLogic.ts`) | Watchlist movers, week ahead, copy diagnostics, backup check; imported directly |
+| `RoundThreePanels.tsx` (`roundThreeLogic.ts`) | Returns, compare, upcoming holding events; lazy |
+| `RoundFourPanels.tsx` (`roundFourLogic.ts`) | Groups today, notes export; imported directly |
+| `RoundFivePanels.tsx` (`roundFiveLogic.ts`) | Portfolio value history, watchlist CSV import, archived tickers; lazy |
+| `RoundSixSearch.tsx` (`roundSixLogic.ts`) | Search, saved searches and ticker notes (`FolioNote`); imported directly |
+| `AlertsHealthPanels.tsx` (`alertsHealthLogic.ts`) | Alert digest, alert cooldowns, source health and freshness; lazy |
+| `HistoryPanels.tsx` (`historyPanelsLogic.ts`) | Removed holdings (restore) and event history; lazy |
+| `ServiceStatusPanels.tsx` (`serviceStatusLogic.ts`) | Market-session chip, service capabilities; imported directly |
+| `SinceLastVisit.tsx` (`sinceLastVisitLogic.ts`) | "Since your last visit" summary; imported directly |
+
 Pure logic lives in plain `.ts` modules (`calendar.ts`, `alertFilters.ts`, `optionsAnalytics.ts`, ...) so
 `tests/*.test.mjs` can import them with `node --experimental-strip-types`.
 
