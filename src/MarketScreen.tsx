@@ -193,6 +193,15 @@ export default function MarketScreen() {
     } catch(reason){setRefreshStatus((reason as Error).message);}
     finally{setRefreshing(false);}
   }
+  const moreRef=useRef<HTMLDetailsElement>(null);
+  const [moreOpen,setMoreOpen]=useState(false);
+  useEffect(()=>{
+    // Escape and a tap outside close the More menu; Escape returns focus to its button.
+    const onKey=(event:KeyboardEvent)=>{const more=moreRef.current;if(event.key!=='Escape'||!more?.open)return;more.open=false;more.querySelector('summary')?.focus();};
+    const onPointer=(event:Event)=>{const more=moreRef.current;if(more?.open&&!more.contains(event.target as Node))more.open=false;};
+    document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onPointer);
+    return()=>{document.removeEventListener('keydown',onKey);document.removeEventListener('pointerdown',onPointer);};
+  },[]);
   const moverSearchRef=useRef<HTMLInputElement>(null);
   const newsSearchRef=useRef<HTMLInputElement>(null);
   const viewRef=useRef(view);viewRef.current=view;
@@ -563,7 +572,7 @@ export default function MarketScreen() {
         <button type="button" aria-pressed={fullscreen} onClick={()=>void toggleFullscreen()} title="Full screen (F)"><Maximize size={16}/>{fullscreen?'Exit full screen':'Full screen'}</button>
         <button type="button" aria-expanded={showNotifications} aria-label={`Notifications, ${alerts.length} unread`} onClick={()=>setShowNotifications(value=>!value)}><Bell size={16}/> {alerts.length}</button>
         <button type="button" aria-expanded={showShortcuts} onClick={()=>setShowShortcuts(value=>!value)} title="Keyboard shortcuts (?)"><Keyboard size={16}/>Shortcuts</button>
-        <details className="ms-more"><summary>More</summary><div>
+        <details className="ms-more" ref={moreRef} onToggle={event=>setMoreOpen(event.currentTarget.open)}><summary aria-expanded={moreOpen}>More</summary><div>
           <button type="button" onClick={exportCsv} title="Save your tracked prices, daily changes, hourly moves, and benchmarks as a CSV file"><Download size={16}/>Export CSV</button>
           {view==='all'&&<button type="button" aria-pressed={editingLayout} onClick={() => setEditingLayout(!editingLayout)}>{editingLayout ? 'Done arranging' : 'Arrange panels'}</button>}
           {arranging && <button type="button" onClick={() => applyLayoutPreset('default')}>Reset layout</button>}

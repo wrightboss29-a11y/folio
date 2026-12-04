@@ -172,4 +172,89 @@ html:not(#m) .quick-search-result-copy small,
 html:not(#m) .market-benchmark-heading p,
 html:not(#m) .market-benchmark-note{font-size:11px}
 
+/* Market Screen at phone width: Pinned tickers controls and the More menu stay inside the viewport. */
+html:not(#m) .ms-pinned-edit label,
+html:not(#m) .ms-muted-publishers label{min-width:0;max-width:100%}
+html:not(#m) .ms-pinned-edit select,
+html:not(#m) .ms-muted-publishers select{min-width:0;max-width:100%;flex:1 1 0}
+html:not(#m) .market-screen .market-screen-header nav{position:relative}
+html:not(#m) .ms-more{position:static}
+html:not(#m) .ms-more>div{left:auto;right:0;min-width:0;width:min(240px,100%);box-sizing:border-box}
+
+/* Updates: the filter selects fill their cell instead of sizing to the longest option. */
+html:not(#m) .updates-controls label{min-width:0;flex:1 1 130px;grid-template-columns:minmax(0,1fr)}
+html:not(#m) .updates-controls select,
+html:not(#m) .updates-search{width:100%;min-width:0;box-sizing:border-box}
+
+/* Links that sit on their own line get a 32px tap target. */
+html:not(#m) .document-row>div>a,
+html:not(#m) .market-screen-box>header>a,
+html:not(#m) .market-screen-coming>header>a,
+html:not(#m) .screen-news-actions a,
+html:not(#m) .research-inline a,
+html:not(#m) a.earnings-source{display:inline-flex;align-items:center;justify-self:start;min-height:32px;box-sizing:border-box}
+
+/* Text that was 7-10px, raised to 11px (named selectors only). */
+html:not(#m) .updates-metric span,
+html:not(#m) .updates-metric small,
+html:not(#m) .updates-controls label,
+html:not(#m) .updates-empty span,
+html:not(#m) .updates-note,
+html:not(#m) .updates-mover small,
+html:not(#m) .updates-source small,
+html:not(#m) .updates-source b,
+html:not(#m) .updates-source p,
+html:not(#m) .updates-agenda>span,
+html:not(#m) .updates-agenda b,
+html:not(#m) .updates-agenda small,
+html:not(#m) .updates-alert-callout small,
+html:not(#m) .ticker-logo,
+html:not(#m) .pulse-asof,
+html:not(#m) .pulse-card-top,
+html:not(#m) .pulse-card small,
+html:not(#m) .pulse-foot,
+html:not(#m) .group-trend-map>header p,
+html:not(#m) .group-trend-map>header>span,
+html:not(#m) .group-trend-note,
+html:not(#m) .group-trend-scroll th,
+html:not(#m) .group-trend-scroll td,
+html:not(#m) .group-trend-scroll tbody th strong,
+html:not(#m) .group-trend-scroll tbody th small,
+html:not(#m) .group-trend-scroll tbody td small,
+html:not(#m) .breadth-cell strong,
+html:not(#m) .options-warning,
+html:not(#m) .options-field small,
+html:not(#m) .options-inline-note,
+html:not(#m) .options-inline-warning,
+html:not(#m) .options-method-note strong,
+html:not(#m) .options-method-note p,
+html:not(#m) .options-table-wrap th,
+html:not(#m) .options-table-wrap td,
+html:not(#m) .options-table-wrap td small,
+html:not(#m) .exposure-context-scroll th,
+html:not(#m) .exposure-context-scroll td,
+html:not(#m) .exposure-context-scroll tbody th small,
+html:not(#m) .market-benchmark-card small,
+html:not(#m) .web-discovery form>label,
+html:not(#m) .web-discovery-note,
+html:not(#m) .web-discovery-message,
+html:not(#m) .web-review-summary .web-review-disclosure,
+html:not(#m) .web-background>summary,
+html:not(#m) .web-background-heading p,
+html:not(#m) .web-background-heading button,
+html:not(#m) .web-next-run,
+html:not(#m) .web-background-error,
+html:not(#m) .web-background-limit,
+html:not(#m) .web-background-empty,
+html:not(#m) .mover-peer-context,
+html:not(#m) .mover-time,
+html:not(#m) .movers-foot,
+html:not(#m) .mover-timeline-empty,
+html:not(#m) .mover-timeline-note,
+html:not(#m) .mover-timeline-filters button,
+html:not(#m) .mover-timeline-list strong,
+html:not(#m) .mover-timeline-list small,
+html:not(#m) .earnings-history-note,
+html:not(#m) .earnings-search{font-size:11px}
+
 }

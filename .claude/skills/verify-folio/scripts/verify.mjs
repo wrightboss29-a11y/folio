@@ -144,7 +144,7 @@ function pageAudit(theme) {
 
 async function uiAudit(playwright) {
   mkdirSync(OUT, { recursive: true });
-  const NAV = ['Overview', 'Watchlists', 'Portfolio', 'Events', 'Alerts', 'Analysis', 'News', 'Settings'];
+  const NAV = ['Overview', 'Watchlists', 'Portfolio', 'Events', 'Alerts', 'Updates', 'Analysis', 'News', 'Settings'];
   const SETTINGS_TABS = ['General & alerts', 'Market data', 'News & sources', 'Devices', 'Reports & AI', 'Data & privacy'];
   const browser = await playwright.chromium.launch(existsSync('/opt/pw-browsers/chromium') ? {} : {});
   const results = [];
@@ -164,6 +164,8 @@ async function uiAudit(playwright) {
     for (const name of NAV) {
       await openMenu();
       const btn = name === 'Settings' ? page.locator('.settings-nav').first() : page.locator('nav button', { hasText: new RegExp('^' + name) }).first();
+      // Updates sits under the collapsed "More tools" group.
+      if (!(await btn.isVisible().catch(() => false))) await page.locator('.sidebar-disclosure > summary').first().click({ timeout: 2000 }).catch(() => {});
       if (!(await btn.count())) continue;
       await btn.click({ timeout: 4000 }).catch(() => {});
       await page.waitForLoadState('networkidle').catch(() => {});
@@ -203,6 +205,16 @@ async function uiAudit(playwright) {
     }
     await page.goto(`http://127.0.0.1:${UI_PORT}/?view=screen`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
     await shoot('market-screen');
+    // Pinned tickers and the More menu open: the phone-width overflow and off-screen menu regressions only show with them open.
+    const pinned = page.locator('.ms-pinned > summary').first();
+    if (!(await pinned.count())) missing('Market screen "Pinned tickers"');
+    else { await pinned.click(); await shoot('market-screen-pinned'); await pinned.click(); }
+    const more = page.locator('.ms-more > summary').first();
+    if (!(await more.count())) missing('Market screen "More" menu');
+    else {
+      await more.click(); await shoot('market-screen-more'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+      if (await page.locator('.ms-more[open]').count()) missing('Market screen More menu did not close on Escape');
+    }
     if (errors.length) results.push({ theme, width, screen: 'page-errors', errors });
     await ctx.close();
   }
