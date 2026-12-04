@@ -10,3 +10,10 @@ main:focus{outline:0}
 .pulse-search input:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 /* company-news-preview.css used an undefined --accent, which cancelled the global ring. */
 :root .company-detail-story-open:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+/* Open dialog: page behind stays put (scrollbar-gutter keeps the layout from jumping), modal does not chain scroll. */
+html[data-modals]{overflow:hidden;scrollbar-gutter:stable}
+.modal,.modal-backdrop{overscroll-behavior:contain}
+/* Phone: the dialog scrolls, so its title and Close button stay pinned to the top of it. */
+@media (max-width:760px){.modal-head{position:sticky;top:-22px;z-index:3;background:#fff;margin:-22px -22px 14px;padding:22px 22px 10px}}
+/* Phone tables: keep the sticky company column to under half the width and scroll focused cells clear of it. */
+@media (max-width:620px){.table-scroll{scroll-padding-left:45%}.table-scroll table th:first-child,.table-scroll table td:first-child{max-width:45vw}}
