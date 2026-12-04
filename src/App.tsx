@@ -42,6 +42,7 @@ import './alert-tools.css';
 import { SNOOZE_PRESETS, alertsToCsv, dateInputValue, groupAlertsByDay, isTypingTarget, moveSelection, pushTestMessage, snoozeHours, snoozeHoursUntilDate, toggleDay, unreadByFilter, visibleAlertIds, type PushTestReport, type SnoozePreset } from './alertTools';
 import { downloadBlob } from './chartExport';
 import './touch-targets.css';
+import './mobile-touch.css';
 import './a11y-keyboard.css';
 import { IntradayPriceContext, PriceTape, QuoteValue } from './PriceDesk';
 import { filterInboxEvents, INBOX_FILTERS, type InboxFilter } from './eventInbox';

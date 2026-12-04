@@ -1,3 +1,15 @@
+# December 4, 2026 — phone-width (380px) fixes
+
+A phone-width audit found eight real problems; the fixes:
+- **Company window and Add company:** the title bar and Close button now stay at the top while you scroll, and the page behind no longer scrolls with the dialog.
+- **Mobile menu drawer:** closed, its links are no longer reachable by Tab; open, focus moves into it, Tab stays inside, and Escape closes it and returns focus to the menu button.
+- **Tables:** the sticky Company column is capped at 45% of the width and focused cells scroll clear of it.
+- **Events calendar:** tap anywhere in a day to select it (not only the small number); event chips become colour bars on a phone (the 8px text did not fit); weekday labels are 11px.
+- **Touch targets:** the alert on/off switch, section headers (summary rows), sort headers, chart range buttons and checkbox rows have at least a 32px tap area.
+- **Text:** about 150 labels that were 7-10px are now 11px on a phone. Inputs are 16px so iOS Safari does not zoom in on focus.
+
+Checked: 591 pytest, 384 node tests, tsc, build, 80-screen UI audit with no problems; drawer and dialog behaviour confirmed with Playwright at 380px in light and dark; Events seen at 380px. Not checked: a real iPhone or Android device, resizing across 760px with the drawer open, Market Screen, Reports, Updates, Technicals, Financials. Still small by design: inline text links, chart axis text, ticker-logo initials.
+
 # December 4, 2026 — Settings errors now show the warning icon too
 
 Errors raised on the Settings screens (push, background checks, feeds) went through the plain toast and showed the green check. They now use the same alert path as other errors: warning icon, alert role. Checked: tsc, 591 pytest, 381 node tests, 80-screen audit (no problems). Not checked: triggering a real Settings error on screen.
