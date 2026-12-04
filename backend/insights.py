@@ -283,6 +283,8 @@ def classify_source(row, stale_hours=24):
         return 'degraded', 2, 'Some data arrived but not all of it.' + (f' Reported: {message}' if message else '')
     if status == 'ok' and worked is not None and worked > stale_hours * 3600:
         return 'stale', 2, f'Marked healthy, but its last success was {_ago(worked)}.'
+    if status == 'ok' and worked is None:
+        return 'unknown', 1, 'Marked working, but no successful check is recorded yet.'
     if status == 'ok':
         return 'healthy', 0, f'Working. Last success {_ago(worked)}.'
     if status == 'setup':
