@@ -58,7 +58,7 @@ with `--experimental-strip-types`, so no build step. Python tests go in `tests/t
 
 `node .claude/skills/verify-folio/scripts/verify.mjs [flags]` (or the `pnpm run verify*` scripts) runs the
 Python and frontend suites, the type check, a production build, then audits each screen at 1280px and 380px,
-dark and light (80 screens in the last run, including the company detail modal for ZZTEST1; `summary.json` has the count), against an isolated service on
+dark and light (92 screens in the last run, including the company detail modal for ZZTEST1, Updates, and Market screen with Pinned tickers and More open; `summary.json` has the count), against an isolated service on
 spare ports with a temporary data folder. That folder is seeded through the API with clearly labelled sample
 data: three holdings `ZZTEST1` to `ZZTEST3` ("Test company N (sample data)", group "Sample (test data)") with
 about 260 daily bars whose source is `sample (test data)`, so the panels have something to draw. It exists only
