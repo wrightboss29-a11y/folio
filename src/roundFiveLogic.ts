@@ -6,8 +6,7 @@ export type Pt = { x: number; y: number; date: string; value: number };
 
 export const HISTORY_RANGES = [{ label: '1M', days: 30 }, { label: '3M', days: 90 }, { label: '6M', days: 180 }, { label: '1Y', days: 365 }, { label: '2Y', days: 730 }];
 
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const usd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(v);
+import { isNum as num, usd } from './panelFormat.ts';
 
 /** Split the series into runs of saved values. A null value (a date the service reports as a gap) ends a run, so lines are never joined across it. */
 export function historyChart(data: HistoryData | null | undefined, width: number, height: number) {

@@ -5,12 +5,11 @@ export type ReturnsData = { symbol?: string; as_of?: string | null; last?: numbe
 export type CompareData = { days?: number; series?: { symbol?: string; points?: { date?: string; value?: number | null }[] }[] };
 export type UpcomingData = { days?: number; items?: { date?: string; symbol?: string | null; title?: string; kind?: string }[] };
 
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+import { isNum as num, signedPercent } from './panelFormat.ts';
 const ISO = /^(\d{4})-(\d{2})-(\d{2})/;
 const dayNumber = (d: string) => { const m = ISO.exec(d); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : null; };
 // UTC avoids a one-day shift in zones behind UTC.
 const shortDate = (d: string) => { const n = dayNumber(d); return n === null ? d : new Date(n * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
-export const signedPercent = (v: unknown) => num(v) ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '—';
 
 export const RETURN_KEYS = [['1w', '1W'], ['1m', '1M'], ['3m', '3M'], ['ytd', 'YTD'], ['1y', '1Y']] as const;
 export function returnsView(data: ReturnsData | null | undefined) {
