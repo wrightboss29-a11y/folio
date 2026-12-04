@@ -1,3 +1,8 @@
+# December 4, 2026 — Financials chart says what the cash-flow trend plots
+
+- For operating cash flow and capital expenditures the quarterly trend only has first-quarter points (later 10-Q figures are year-to-date). The chart caption now says that, instead of "Latest N reported quarters".
+- Checked: tsc clean. Not checked: on screen (audit data has no SEC facts); not yet published to the desktop artifact or built as an installer.
+
 # December 4, 2026 — Earnings reactions use New York market hours; insider counts say what they cover
 
 - **Earnings reaction:** whether a report came before or after the 4:00 pm close, and which calendar day it belongs to, are now judged in New York time. They used your display timezone, so with Los Angeles or Tokyo selected a 4:30 pm ET report could be treated as pre-close and the reaction would leave out the after-hours move.
