@@ -1,3 +1,9 @@
+# December 4, 2026 — Removed feeds can be undone; each feed shows when it was last checked
+
+- Settings › News & sources: removing a feed now shows "Feed removed. Undo" (same toast as rules and events). Undo re-adds the feed with its saved label; a feed that was paused comes back enabled. The old stories already saved from the feed were never deleted.
+- Every working feed shows "Last checked …" (or "Not checked yet"), not only paused ones.
+- Checked: tsc, build, full suites and the 116-screen UI audit pass. Not checked by clicking: the remove-then-undo flow in a browser (the add-feed call it reuses is the same one "Try again" uses).
+
 # December 4, 2026 — Small clarity fixes: holdings without a price, 52-week basis, backup times, document list
 
 - **Allocation** now names the holdings that have no price ("2 holdings have no price and are not counted (ABC, XYZ)") and shows the oldest price date.
