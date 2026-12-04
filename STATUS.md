@@ -1,3 +1,9 @@
+# December 4, 2026 — wide tables fade out while more columns are hidden
+
+Holdings, watchlist and other scrolling tables now fade on the right edge while columns are still off-screen, so it is clear they scroll sideways (pure CSS, no colours, so dark mode is unaffected; browsers without scroll-driven animations scroll as before).
+
+Checked: 581 Python tests, node tests, tsc, build, UI audit of 76 screens with test holdings, 380 px screenshot. Not checked: macOS desktop webview (older WebKit scrolls as before without the fade).
+
 # December 4, 2026 — sign-in lockout can't block this computer; UI check with test holdings
 
 Ten wrong access keys from a phone on the tailnet (which reaches the service through 127.0.0.1) or from a DNS-rebinding web page used to lock this computer's own desktop app and browser out of signing in for five minutes; the local sign-in is now exempt from that lockout (other devices still are locked out after ten wrong keys). The /verify-folio screen check now seeds three clearly labelled test companies (ZZTEST1-3, "sample data") with holdings and daily bars into its throwaway data folder, so portfolio panels are checked with data, not only empty (--no-sample turns it off).

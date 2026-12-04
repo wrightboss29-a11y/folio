@@ -66,3 +66,12 @@ html[data-theme="dark"] :is(.table-scroll, .financial-table-wrap, .exposure-cont
   :is(button, .button, .icon-button, select, input:not([type="checkbox"], [type="radio"]), textarea, summary) { border: 1px solid ButtonText; }
   :is(.active, .selected, [aria-pressed="true"], [aria-selected="true"], [aria-current]) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* Wide tables fade out on the right while more columns are off-screen (browsers without scroll-driven animations just scroll as before). */
+@supports (animation-timeline: scroll()) {
+  .table-scroll { animation: table-scroll-fade linear both; animation-timeline: scroll(self inline); }
+  @keyframes table-scroll-fade {
+    0%, 96% { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+    100% { mask-image: none; }
+  }
+}
