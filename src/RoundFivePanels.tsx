@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Archive, RotateCcw, Upload } from 'lucide-react';
 import { request } from './api';
 import { useFolioJson } from './useFolioJson';
-import { archiveCandidates, HISTORY_RANGES, historyChart, pathOf, type HistoryData } from './roundFiveLogic';
+import { archiveCandidates, gapCauses, HISTORY_RANGES, historyChart, historyCsv, pathOf, type HistoryData } from './roundFiveLogic';
+import { downloadText } from './chartExport';
 import type { Instrument } from './types';
 import './insight-panels.css';
 import './round-five-panels.css';
@@ -13,6 +14,7 @@ export function PortfolioValueHistory() {
   const [days, setDays] = useState(90);
   const { data, loading } = useFolioJson<HistoryData>(`/api/portfolio/history?days=${days}`);
   const chart = historyChart(data, W, H);
+  const causes = gapCauses(data);
   return <section className="panel insight-panel r5-history" aria-label="Value over time">
     <div className="insight-head"><div><h2>Value over time</h2><p>Today's quantities at each saved daily close. Dates missing a close are left as gaps.</p></div>
       <div className="r5-ranges" role="group" aria-label="Range">{HISTORY_RANGES.map(r =>
@@ -28,6 +30,8 @@ export function PortfolioValueHistory() {
                   : <circle key={i} cx={run[0].x} cy={run[0].y} r={3} />)}
               </svg>
               <p className="r5-summary">{chart.summary}</p>
+              {causes.length > 0 && <p className="r5-summary">No close on those dates for: {causes.slice(0, 3).map(c => `${c.symbol} (${c.dates} date${c.dates === 1 ? '' : 's'})`).join(', ')}{causes.length > 3 ? ` and ${causes.length - 3} more` : ''}.</p>}
+              <button type="button" className="text-button" onClick={() => downloadText(historyCsv(data), `folio-value-history-${days}d.csv`)}>Export this range as CSV</button>
             </>}
     {data?.note && <p className="insight-note">{data.note}</p>}
   </section>;

@@ -32,6 +32,22 @@ export function historyChart(data: HistoryData | null | undefined, width: number
   return { segments, gaps, summary, min, max, tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat' };
 }
 
+/** Which holdings lack a close on the gap dates, most dates first. Only what the service reports in `missing`. */
+export function gapCauses(data: HistoryData | null | undefined): { symbol: string; dates: number }[] {
+  const counts = new Map<string, number>();
+  for (const p of data?.points ?? []) for (const s of Array.isArray(p?.missing) ? p.missing : []) counts.set(s, (counts.get(s) ?? 0) + 1);
+  return [...counts].map(([symbol, dates]) => ({ symbol, dates })).sort((a, b) => b.dates - a.dates || a.symbol.localeCompare(b.symbol));
+}
+
+/** The plotted series as CSV. A gap date keeps an empty value cell; nothing is filled in. */
+export function historyCsv(data: HistoryData | null | undefined): string {
+  const rows = (data?.points ?? []).filter(p => p && typeof p.date === 'string')
+    .map(p => [p.date, num(p.value) ? String(p.value) : '', (p.missing ?? []).join(';')].map(cell).join(','));
+  return ['Date,Portfolio value,Holdings without a close', ...rows].join('\r\n') + '\r\n';
+}
+
+const cell = (text: string) => /^[\s]*[=+\-@]/.test(text) ? `"'${text.replaceAll('"', '""')}"` : /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+
 export const pathOf = (run: Pt[]) => run.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('');
 
 type Inst = { symbol: string; name: string; status: string; position: { quantity: number } | null };

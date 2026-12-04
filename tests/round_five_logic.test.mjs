@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { archiveCandidates, historyChart, pathOf } from '../src/roundFiveLogic.ts';
+import { archiveCandidates, gapCauses, historyChart, historyCsv, pathOf } from '../src/roundFiveLogic.ts';
 
 test('value history: a null value breaks the line, never joined or filled', () => {
   const c = historyChart({ points: [
@@ -37,4 +37,16 @@ test('archive candidates skip archived and held tickers', () => {
   ]);
   assert.deepEqual(v.map(i => i.symbol), ['AAA', 'ZZZ']);
   assert.deepEqual(archiveCandidates(null), []);
+});
+
+test('value history: gap causes are counted per holding and the CSV keeps gaps empty', () => {
+  const data = { points: [
+    { date: '2026-11-02', value: 100 },
+    { date: '2026-11-03', value: null, missing: ['BBB', 'AAA'] },
+    { date: '2026-11-04', value: null, missing: ['AAA'] },
+  ] };
+  assert.deepEqual(gapCauses(data), [{ symbol: 'AAA', dates: 2 }, { symbol: 'BBB', dates: 1 }]);
+  assert.deepEqual(gapCauses({ points: [{ date: '2026-11-02', value: 1 }] }), []);
+  assert.deepEqual(gapCauses(null), []);
+  assert.equal(historyCsv(data), 'Date,Portfolio value,Holdings without a close\r\n2026-11-02,100,\r\n2026-11-03,,BBB;AAA\r\n2026-11-04,,AAA\r\n');
 });

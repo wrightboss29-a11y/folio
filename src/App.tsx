@@ -18,6 +18,7 @@ import IEXHistoryChart from './IEXHistoryChart';
 import QuickSearch from './QuickSearch';
 import { FOCUSABLE, reachable, wrapTarget } from './focusTrap';
 import ShortcutHelp from './ShortcutHelp';
+import { GO_TO_KEYS } from './shortcutKeys';
 import SortHead from './SortHead';
 import './move-your-data.css'; // .preset-banner is used by main.tsx
 import { HOLDING_SORT_KEYS, coverageLabel, filterHoldings, nextSort, signedMoney, sortHoldings, todayLabel, type HoldingFilter, type HoldingSort, type HoldingSortKey } from './portfolioTable';
@@ -388,7 +389,7 @@ export default function App() {
             if (event.key === '?' && data && !modal && !event.ctrlKey && !event.metaKey && !event.altKey && !target?.isContentEditable && !target?.closest('input, textarea, select, [role="dialog"]')) { event.preventDefault(); setModal('shortcuts'); return; }
             if (!data || modal || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat ||
                 target?.isContentEditable || target?.closest('input, textarea, select, button, a, [role="dialog"]')) return;
-            const shortcuts: Record<string, View> = {o:'Overview', w:'Watchlists', p:'Portfolio', e:'Events', a:'Alerts', n:'News', r:'Reports', i:'Analysis'};
+            const shortcuts = GO_TO_KEYS as Record<string, View>;
             const destination = shortcuts[event.key.toLowerCase()];
             if (destination) { event.preventDefault(); navigate(destination); }
         };

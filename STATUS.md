@@ -1,3 +1,10 @@
+# December 4, 2026 — Value-over-time names the holdings behind gaps and exports CSV; T / U / F go-to keys
+
+- **Value over time:** under the chart, a line names which holdings have no saved close on the gap dates (top 3, most dates first), taken from what the service already reports. A new "Export this range as CSV" button writes date, value and the holdings without a close; gap dates keep an empty value, nothing is filled in.
+- **Keyboard:** T opens Technicals, U Updates and F Financials (when no field is focused). The key list and the shortcut help now share one list (`src/shortcutKeys.ts`), so they cannot drift apart.
+- Checked: pytest 633 passed, node 406 pass, tsc clean, UI audit 116 screens with no problems.
+- Not checked: the gap line and CSV button on screen (the audit data has no gap dates, so the line does not render there); pressing the new keys in a real browser.
+
 # December 4, 2026 — Heatmap CSV, access-key, quiet-hours and holdings-export hardening
 
 - **Heatmap CSV export** now neutralises company names and groups that start with `=`, `+`, `-` or `@` (it was the one export without the guard); it shares `cell()` with the market-screen export.
