@@ -1,3 +1,13 @@
+# December 4, 2026 — populated-screen layout fixes (long titles, filters, contrast)
+
+The UI audit now seeds more labelled test data in its throwaway folder only (saved alerts, headlines with very long and unbroken titles, a sold sample company, extra alert rules, notes and documents), so populated screens are audited too (108 screens). It found real phone-width problems, now fixed:
+- **Company window:** a source link in "Saved source context" stuck out 6px past the dialog.
+- **Alerts and Updates:** very long or unbroken titles ran past the card edge; they now wrap. The Updates "Source type" select and "Full News archive" button no longer squash, News filters stack full width, and "Mark shown read" no longer breaks into three lines.
+- **Headings:** "Alerts by company" and Events "Company event inbox" match the other panel headings.
+- **Contrast:** the Reports "Offline" badge text is darker (about 6.6:1).
+
+Checked: 591 pytest, 384 node tests, tsc, build, 108-screen UI audit with no problems; Alerts (all) seen at 380px. Not checked: report runs (not seeded), the 1280px populated screens by eye, a real phone, real data.
+
 # December 4, 2026 — more phone-width fixes (Market Screen, Updates, text sizes)
 
 - **Market Screen:** opening Pinned tickers no longer makes the page scroll sideways; the More menu now stays inside the screen and closes with Escape or a tap outside (focus returns to the button).
