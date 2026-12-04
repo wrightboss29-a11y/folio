@@ -21,15 +21,23 @@ def _as_of(items, oldest=False):
     return (min if oldest else max)(stamps) if stamps else None
 
 
+def _day(value):
+    """Session day of a quote date: a date-only string as is, a timestamp converted to its New York day (as the UI does)."""
+    s = str(value or '')
+    if len(s) <= 10:return s
+    try:return parse_time(s).astimezone(ZoneInfo('America/New_York')).date().isoformat()
+    except ValueError:return s[:10]
+
+
 def _latest_day(items):
-    days = [str(i['quote'].get('date') or '')[:10] for i in items if i.get('quote')]
+    days = [_day(i['quote'].get('date')) for i in items if i.get('quote')]
     return max(days, default=None) or None
 
 
 def day_pct(item, day):
     """daily_pct only when this ticker's quote is from the newest session day; an old bar's move is not today's."""
     quote = item.get('quote')
-    if not day or not quote or str(quote.get('date') or '')[:10] != day:return None
+    if not day or not quote or _day(quote.get('date')) != day:return None
     return (item['indicators'] or {}).get('daily_pct')
 
 

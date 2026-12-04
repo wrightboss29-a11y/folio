@@ -1,3 +1,10 @@
+# December 4, 2026 — late-evening quotes counted in movers; bad input returns 400
+
+- **Movers, breadth and group performance** compared a live quote's UTC date with daily bars' New York dates, so a ticker whose last price printed after 7pm ET (winter) was counted as "unpriced" and dropped from averages. They now use the New York session day, as the screens already did.
+- **Bad input:** an event with a missing or non-text date, or an instrument with a non-text symbol or name, now gets a clear 400 instead of a 500 or a junk "NONE" ticker.
+
+Checked: full pytest (new tests cover both). Not checked: the UI (no frontend change), real data. Not fixed: other optional text fields (feed labels, rule ids) still accept non-text values; low impact since the app never sends them.
+
 # December 4, 2026 — alert rules show their last alert, and why a rule can't fire
 
 Each alert rule now has a line under it: "Last <type> alert for <target>: <date>", or "No alert of this type in your latest 500 saved alerts". If the rule's company is sold, archived or unverified (the service skips those), an amber "Skipped: ..." line says so. It says "last alert of this type", not "last time this rule fired", because alerts don't record the rule's threshold. The "price from <date>" label adds the year when the price is over 300 days older than the newest session.

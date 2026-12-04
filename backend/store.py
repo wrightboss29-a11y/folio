@@ -18,6 +18,7 @@ from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, REFERENCE_SYMBOL
 UTC=dt.timezone.utc
 def now():return dt.datetime.now(UTC).isoformat()
 def parse_time(value):
+    if not isinstance(value,str):raise ValueError('Send the date as text with a timezone')
     result=dt.datetime.fromisoformat(value.replace('Z','+00:00'))
     if result.tzinfo is None:raise ValueError('Include a timezone in the date')
     return result
@@ -180,6 +181,7 @@ class Store:
         return x
     def save_instrument(self,payload):
         import re
+        if not isinstance(payload.get('symbol',''),str) or not isinstance(payload.get('name',''),str):raise ValueError('Symbol and name must be text')
         symbol=str(payload.get('symbol','')).strip().upper()
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Use a ticker or a short unresolved identifier')
         name=str(payload.get('name','')).strip()
