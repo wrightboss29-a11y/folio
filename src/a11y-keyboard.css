@@ -1,8 +1,8 @@
 /* Keyboard access: skip link, focus rings that were cancelled elsewhere, live-region wrapper. */
 .skip-link{position:fixed;top:8px;left:8px;z-index:1000;padding:10px 16px;border-radius:8px;background:#284632;color:#fff;font-size:13px;font-weight:600;text-decoration:none;transform:translateY(-200%)}
 .skip-link:focus,.skip-link:focus-visible{transform:none;outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 5px #fff}
-html[data-theme="dark"] .skip-link{background:#e0eacb;color:#17251b}
-html[data-theme="dark"] .skip-link:focus,html[data-theme="dark"] .skip-link:focus-visible{box-shadow:0 0 0 5px #17251b}
+html[data-theme="dark"] .skip-link{background:#1f3a2a;color:#e0eacb;border:1px solid #4b6b57}
+html[data-theme="dark"] .skip-link:focus,html[data-theme="dark"] .skip-link:focus-visible{box-shadow:0 0 0 5px #0f1a14}
 main:focus{outline:0}
 /* Wrapper that keeps the toast live regions mounted without taking part in layout. */
 .live-region{position:absolute;width:0;height:0}
