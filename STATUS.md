@@ -2,7 +2,7 @@
 
 - **Technicals:** "Export readings CSV" saves the companies currently shown (your search, group and sort applied) with every reading: RSI, MACD and signal, SMA 20/50, 52-week average and distance, range, 21/63-session returns, volatility, ATR, Bollinger %B and width, ADX with +DI/-DI, drawdown. A reading the service could not compute stays an empty cell; names that start with `=`, `+`, `-` or `@` are neutralised.
 - Checked: pytest 633 passed, node 408 pass, tsc clean, UI audit 120 screens with no problems (it asserts the button is there).
-- Not checked: opening the file in Excel or Sheets; the layout of the two buttons beside the heading at 380px was covered by the audit's overflow check only, not looked at by eye.
+- Not checked: opening the file in Excel or Sheets; the layout at 380px was looked at in the audit screenshot (the two buttons sit side by side under the heading without overflow).
 
 # December 4, 2026 — Technicals table columns sort
 
