@@ -176,6 +176,7 @@ async function uiAudit(playwright) {
       await shoot(name.toLowerCase());
       // The default Alerts filter shows few rows and Reports opens on the schedule: also audit the populated inbox and the library / documents tabs.
       if (name === 'Alerts') { const all = page.locator('select:has(option[value="all"])').first(); if (await all.count()) { await all.selectOption('all').catch(() => {}); await shoot('alerts-all'); } else missing('Alerts filter "All alerts"'); }
+      if (name === 'Alerts') { const edit = page.locator('.rule-edit-open').first(); if (await edit.count()) { await edit.click(); await shoot('rule-edit'); await page.keyboard.press('Escape'); } else if (!flag('--no-sample')) missing('Alert rule "Edit" button'); }
       if (name === 'Reports') for (const tab of ['Report library', 'Documents & diary']) {
         const t = page.locator('[role="tab"]', { hasText: tab }).first();
         if (!(await t.count())) { missing(`Reports tab "${tab}"`); continue; }

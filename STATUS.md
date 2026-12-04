@@ -1,3 +1,10 @@
+# December 4, 2026 — edit an alert rule's threshold, block exact duplicate rules
+
+- Alert rules with a number (price, RSI, daily move, volume, drawdown) now have an **Edit** button: change the threshold in place instead of deleting and re-creating the rule. The number is checked against the same ranges the service enforces; the service still validates it.
+- Creating a rule that exactly matches an existing one (same signal, target and number) now shows "You already have this alert rule." and saves nothing.
+- Files: `src/RuleThresholdEdit.tsx`, `src/ruleEditLogic.ts`, `src/rule-edit.css`, mount lines in `src/App.tsx`; `tests/rule_edit.test.mjs`. No backend or schema change (`/api/rules` already upserts by id).
+- Checked: 591 Python and 386 JS tests, tsc, build, UI audit 112 screens at 1280/380 dark and light with no problems (the audit now opens the editor). Not checked: with real rules on a real device. Not yet in the published bundle or installers.
+
 # December 4, 2026 — populated-screen layout fixes (long titles, filters, contrast)
 
 The UI audit now seeds more labelled test data in its throwaway folder only (saved alerts, headlines with very long and unbroken titles, a sold sample company, extra alert rules, notes and documents), so populated screens are audited too (108 screens). It found real phone-width problems, now fixed:
