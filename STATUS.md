@@ -1,3 +1,9 @@
+# December 4, 2026 — UI check covers Settings tabs and quick search
+
+The /verify-folio screen check now also opens every Settings tab and both quick-search tabs (76 screens instead of 44, each at 1280 and 380 px in dark and light), and fails if one of them is missing. It found one problem: the grey detail line under quick-search results was just below readable contrast in light mode; it is now darker.
+
+Checked: 579 Python tests, node tests, tsc, build, UI audit of 76 screens with no problems.
+
 # December 4, 2026 — dark-mode chart colours, phone top bar, tidier panels
 
 In dark mode the allocation and alert bars, the 52-week marker and the Compare legend swatches are now bright and match their chart lines (they were nearly invisible). On phones the top bar no longer squeezes the page name to one letter (the page title below still names it), header buttons such as the digest range toggle stay compact, the Compare ticker list scrolls instead of growing to 1,500px, and the cooldown hour fields match other inputs. The alert strip is hidden when there were no alerts. Shared number, money and percent formatters replace five copies.
