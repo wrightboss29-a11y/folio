@@ -232,6 +232,26 @@ async function uiAudit(playwright) {
       await more.click(); await shoot('market-screen-more'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
       if (await page.locator('.ms-more[open]').count()) missing('Market screen More menu did not close on Escape');
     }
+    // Real round trip of "Save to file" / "Restore from file" for browser-only data. Last in the pass: the restore reloads the app.
+    await page.goto(`http://127.0.0.1:${UI_PORT}/`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
+    await openMenu(); await page.locator('.settings-nav').first().click().catch(() => {});
+    await page.locator('.settings-tabs [role="tab"]', { hasText: 'Data & privacy' }).first().click({ timeout: 4000 }).catch(() => {});
+    if (await page.getByRole('button', { name: 'Save to file' }).count()) {
+          await page.evaluate(() => localStorage.setItem('folio-pinned-symbols-v1', JSON.stringify(['ZZTEST1'])));
+          const [download] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.getByRole('button', { name: 'Save to file' }).click()]);
+          if (!download) missing('"Save to file" did not download a file');
+          else {
+            const saved = await download.path();
+            await page.evaluate(() => localStorage.removeItem('folio-pinned-symbols-v1'));
+            page.once('dialog', d => void d.accept());
+            const loaded = page.waitForEvent('load', { timeout: 8000 }).catch(() => null);
+            await page.locator('input[type="file"][aria-label="Choose a browser data file"]').setInputFiles(saved);
+            await loaded; await page.waitForLoadState('networkidle').catch(() => {}); await page.waitForTimeout(2000); // let the reloaded app finish drawing before the next screens
+            const back = await page.evaluate(() => localStorage.getItem('folio-pinned-symbols-v1'));
+            if (back !== JSON.stringify(['ZZTEST1'])) missing(`Browser data restore did not bring the pin back (got ${back})`);
+            await page.evaluate(() => localStorage.removeItem('folio-pinned-symbols-v1'));
+          }
+    } else missing('Settings "Save to file" for the round trip');
     if (errors.length) results.push({ theme, width, screen: 'page-errors', errors });
     await ctx.close();
   }
