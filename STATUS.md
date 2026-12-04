@@ -4,7 +4,7 @@
 - Market Screen Winners/Losers header: on phones the longer "older price, not ranked" sentence gets its own line instead of a 60px column.
 - The Up/Down/Flat chip now shows its "as of" date as text (not only a hover tooltip).
 - Empty-state wording no longer says "form on the left" (on a phone it is above).
-- Checked: tsc, build, suites and the 116-screen UI audit pass. Not checked on screen: the new notes themselves (audit data has no older-priced names or document links).
+- Checked: tsc, build, suites and the 116-screen UI audit pass. The UI audit now also asserts that the "Open original source" link and the "older price … not ranked" note actually render (test data has both); their look at 380px was not inspected by eye.
 
 # December 4, 2026 — Review follow-ups: Treasury keeps good rows, FOMC rollover is stricter, a date-proof test
 

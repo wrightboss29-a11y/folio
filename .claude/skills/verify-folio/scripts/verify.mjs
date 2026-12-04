@@ -181,6 +181,7 @@ async function uiAudit(playwright) {
         const t = page.locator('[role="tab"]', { hasText: tab }).first();
         if (!(await t.count())) { missing(`Reports tab "${tab}"`); continue; }
         await t.click({ timeout: 4000 }).catch(() => {}); await page.waitForLoadState('networkidle').catch(() => {}); await shoot('reports-' + tab.toLowerCase().replace(/\W+/g, '-'));
+        if (tab === 'Documents & diary' && !flag('--no-sample') && !(await page.getByRole('link', { name: 'Open original source' }).count())) missing('Saved documents "Open original source" link');
       }
     }
     // The NAV loop ends on Settings: audit every sub-tab; a missing one is a problem, not a skip.
@@ -238,6 +239,7 @@ async function uiAudit(playwright) {
     }
     await page.goto(`http://127.0.0.1:${UI_PORT}/?view=screen`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
     await shoot('market-screen');
+    if (!flag('--no-sample') && !(await page.getByText(/older price and (is|are) not ranked/).count())) missing('Market screen note about names with an older price (ZZTEST3 stops 4 sessions early)');
     // Pinned tickers and the More menu open: the phone-width overflow and off-screen menu regressions only show with them open.
     const pinned = page.locator('.ms-pinned > summary').first();
     if (!(await pinned.count())) missing('Market screen "Pinned tickers"');
