@@ -9,7 +9,7 @@ export type HoldingSortKey = 'symbol' | 'value' | 'day_change' | 'unrealized' | 
 export type HoldingSort = { key: HoldingSortKey; dir: 'asc' | 'desc' };
 export type HoldingFilter = 'all' | 'priced' | 'unpriced';
 export const HOLDING_SORT_KEYS: readonly HoldingSortKey[] = ['symbol', 'value', 'day_change', 'unrealized', 'weight'];
-export type PortfolioTotals = { value: number | null; unrealized: number | null; day_change: number | null; priced: number; stale_priced?: number; positions: number; complete: boolean; day_complete: boolean };
+export type PortfolioTotals = { value: number | null; unrealized: number | null; day_change: number | null; priced: number; stale_priced?: number; oldest_price_at?: string | null; newest_price_at?: string | null; positions: number; complete: boolean; day_complete: boolean };
 
 const sortValue = (row: HoldingRow, key: HoldingSortKey): number | string | null =>
   key === 'symbol' ? row.symbol : row.metrics?.[key] ?? null;
@@ -40,10 +40,14 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD',
 export const signedMoney = (v: number | null | undefined) => v == null ? '—' : `${v >= 0.005 ? '+' : v <= -0.005 ? '−' : ''}${usd.format(Math.abs(v))}`;
 
 /** One line saying how much of the portfolio the totals cover. Empty when there are no holdings. */
-export function coverageLabel(p: Pick<PortfolioTotals, 'priced' | 'positions' | 'complete' | 'stale_priced'>): string {
+export function coverageLabel(p: Pick<PortfolioTotals, 'priced' | 'positions' | 'complete' | 'stale_priced' | 'oldest_price_at' | 'newest_price_at'>): string {
   if (!p.positions) return '';
   const stale = p.stale_priced ? ` · ${p.stale_priced} priced from a quote that is no longer current` : '';
-  return `${p.priced} of ${p.positions} holding${p.positions === 1 ? '' : 's'} priced${p.complete ? '' : ' · totals leave out unpriced holdings'}${stale}`;
+  // Prices from different sessions are summed together; say so when the oldest is two or more days behind the newest.
+  const day = (stamp?: string | null) => stamp ? Date.parse(stamp.slice(0, 10)) : NaN;
+  const spread = (day(p.newest_price_at) - day(p.oldest_price_at)) / 86_400_000;
+  const mixed = spread >= 2 ? ` · oldest price is from ${p.oldest_price_at!.slice(0, 10)}, so totals mix sessions` : '';
+  return `${p.priced} of ${p.positions} holding${p.positions === 1 ? '' : 's'} priced${p.complete ? '' : ' · totals leave out unpriced holdings'}${stale}${mixed}`;
 }
 
 /** Today's change for the summary strip: the amount, plus a note when it is partial or missing. */

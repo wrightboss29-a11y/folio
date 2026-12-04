@@ -38,6 +38,9 @@ test('labels never guess missing data', () => {
   assert.equal(coverageLabel({ priced: 0, positions: 0, complete: false }), '');
   assert.equal(coverageLabel({ priced: 2, positions: 3, complete: false }), '2 of 3 holdings priced · totals leave out unpriced holdings');
   assert.equal(coverageLabel({ priced: 1, positions: 1, complete: true }), '1 of 1 holding priced');
+  const mixed = { priced: 2, positions: 2, complete: true, oldest_price_at: '2026-11-21', newest_price_at: '2026-12-03' };
+  assert.equal(coverageLabel(mixed), '2 of 2 holdings priced · oldest price is from 2026-11-21, so totals mix sessions');
+  assert.equal(coverageLabel({ ...mixed, oldest_price_at: '2026-12-02' }), '2 of 2 holdings priced'); // one session apart is normal
   assert.equal(todayLabel({ day_change: null, day_complete: false, positions: 2 }).value, '—');
   assert.match(todayLabel({ day_change: 4, day_complete: false, positions: 2 }).note, /Partial/);
   assert.equal(todayLabel({ day_change: 4, day_complete: true, positions: 2 }).value, '+$4.00');

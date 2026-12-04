@@ -57,6 +57,7 @@ class StoreImprovements(unittest.TestCase):
         self.s.put_bars('AAPL', [{'date': '2026-03-03', 'close': 11, 'volume': 1}])
         self.s.put_bars('MSFT', [{'date': '2026-03-02', 'close': 12, 'volume': 1}])
         self.assertEqual(self.s.snapshot()['portfolio']['oldest_price_at'], '2026-03-02')
+        self.assertEqual(self.s.snapshot()['portfolio']['newest_price_at'], '2026-03-03')
 
     def test_portfolio_without_prices_has_no_oldest_price(self):
         self.assertIsNone(self.s.snapshot()['portfolio']['oldest_price_at'])

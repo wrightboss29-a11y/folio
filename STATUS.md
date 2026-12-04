@@ -1,3 +1,11 @@
+# December 4, 2026 — Portfolio and market pulse: mixed-session prices flagged, date and sign fixes
+
+- Portfolio coverage line: when the oldest holding price is two or more days older than the newest, it now adds "oldest price is from YYYY-MM-DD, so totals mix sessions". Before, "Today's change" could net a week-old move against yesterday's and show "2 of 2 priced" with no warning. The service also returns `newest_price_at` (additive).
+- Market pulse "Latest close" no longer shows the next day when the browser and the Settings time zone differ (a calendar date is now formatted as a date, not as a moment).
+- A change under half a cent of a percent no longer prints "+0.00%" or "-0.00%"; it prints "0.00%", matching the dollar cell beside it.
+- Not changed: a holding priced from an old daily bar is still not counted in "N priced from a quote that is no longer current" (that count is for live quotes only).
+- Checked: tsc, build, 630 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the mixed-session note (test data prices are all recent).
+
 # December 4, 2026 — Company readings: stray "?" fixed, ADX wording, chart readout, honest technicals copy
 
 - The MACD readings showed "$0.40 ? above signal" (company detail) and "Above signal ? hist $0.25" (Technicals table): the lost "·" separator is back.

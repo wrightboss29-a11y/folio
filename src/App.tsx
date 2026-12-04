@@ -157,7 +157,7 @@ const SEARCH_SECTIONS: readonly View[] = [...NAV.map(item => item.name), 'Settin
 const kinds = ALERT_KIND_LABELS;
 function money(v: number | null | undefined, compact = false) { return v == null ? '—' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2, ...(compact ? { notation: 'compact' as const } : {}) }).format(v); }
 function num(v: number | null | undefined, d = 2) { return v == null ? '—' : new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(v); }
-function pct(v: number | null | undefined) { return v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(2)}%`; }
+function pct(v: number | null | undefined) { return v == null ? '—' : `${v >= 0.005 ? '+' : ''}${(Math.abs(v) < 0.005 ? 0 : v).toFixed(2)}%`; }
 function when(s: string | null | undefined) { return s ? new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not checked yet'; }
 function shortDate(s: string) { return new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 function liveQuoteTime(s: string, feed:'iex'|'delayed_sip'|'massive_delayed'|'sip'='iex', fresh?: boolean) { const date = new Date(s), age = Date.now() - date.getTime(), limit=marketPriceFeedInfo(feed).freshnessMinutes, stale = typeof fresh === 'boolean' ? !fresh : age > limit * 60 * 1000; const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); const label=marketPriceFeedInfo(feed).clockLabel; return `${label} ${stale ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' : ''}${time}${stale ? ' · stale' : ''}`; }
