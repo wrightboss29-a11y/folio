@@ -347,11 +347,15 @@ EVENT_DATES=(
     re.compile(r'\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s*(20\d{2})\b',re.I),
     re.compile(r'\b(20\d{2})-(\d{2})-(\d{2})\b'),
 )
-EVENT_TIME=re.compile(r'\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\s*(ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT|Eastern(?:\s+Time)?|Central(?:\s+Time)?|Mountain(?:\s+Time)?|Pacific(?:\s+Time)?)\b',re.I)
+EVENT_TIME=re.compile(r'\b(?:at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(a\.?m\.?|p\.?m\.?)\s*(ET|EST|EDT|CT|CST|CDT|MT|MST|MDT|PT|PST|PDT|UTC|GMT|Eastern(?:\s+Time)?|Central(?:\s+Time)?|Mountain(?:\s+Time)?|Pacific(?:\s+Time)?)\b',re.I)
 EVENT_ZONES={'ET':'America/New_York','EST':'America/New_York','EDT':'America/New_York','EASTERN':'America/New_York','EASTERN TIME':'America/New_York',
  'CT':'America/Chicago','CST':'America/Chicago','CDT':'America/Chicago','CENTRAL':'America/Chicago','CENTRAL TIME':'America/Chicago',
  'MT':'America/Denver','MST':'America/Denver','MDT':'America/Denver','MOUNTAIN':'America/Denver','MOUNTAIN TIME':'America/Denver',
  'PT':'America/Los_Angeles','PST':'America/Los_Angeles','PDT':'America/Los_Angeles','PACIFIC':'America/Los_Angeles','PACIFIC TIME':'America/Los_Angeles','UTC':'UTC','GMT':'UTC'}
+
+# BLS publishes TZID=US-Eastern, which is not an IANA key; unknown names still fail loudly.
+ICAL_ZONE_ALIASES={'US-EASTERN':'America/New_York','US-CENTRAL':'America/Chicago','US-MOUNTAIN':'America/Denver','US-PACIFIC':'America/Los_Angeles'}
+def ical_zone(name):return ZoneInfo(ICAL_ZONE_ALIASES.get(str(name).upper(),name))
 
 def announced_earnings_event(item,timezone='America/New_York'):
     """Extract only a future, year-specific earnings date explicitly announced by an issuer."""
@@ -526,7 +530,7 @@ def bls_schedule_events(document,moment=None):
         day=dt.datetime.strptime(match.group(1)+match.group(2),'%Y%m%d%H%M%S')
         if match.group(3):return day.replace(tzinfo=UTC),False
         zone=params.get('TZID','America/New_York')
-        try:tz=ZoneInfo(zone)
+        try:tz=ical_zone(zone)
         except Exception:raise ValueError('Unsupported BLS time zone')
         return day.replace(tzinfo=tz),False
     def finish(props):
@@ -916,7 +920,7 @@ def issuer_ical_events(document,source_url,symbol,issuer,timezone='America/New_Y
             scheduled=dt.datetime.strptime(match.group(1)+match.group(2),'%Y%m%d%H%M%S')
             if match.group(3):scheduled=scheduled.replace(tzinfo=UTC)
             else:
-                try:event_tz=ZoneInfo(params.get('TZID',timezone))
+                try:event_tz=ical_zone(params.get('TZID',timezone))
                 except Exception:raise ValueError('Unsupported issuer event time zone')
                 scheduled=scheduled.replace(tzinfo=event_tz)
         occurs=scheduled.astimezone(UTC)
@@ -2065,15 +2069,15 @@ class Collector:
 def news_events(data,symbol):
     """Keep publisher excerpts and original links; never download/paywall-bypass articles."""
     result=[]
-    for article in data.get('results',[])[:1000]:
-        if symbol not in article.get('tickers',[]):continue
+    for article in (data.get('results') or [])[:1000]:
+        if not isinstance(article,dict) or symbol not in (article.get('tickers') or []):continue
         try:
             url=public_url(article.get('article_url',''));date=dt.datetime.fromisoformat(article['published_utc'].replace('Z','+00:00'))
             if date.tzinfo is None or date>dt.datetime.now(UTC):continue
         except (ValueError,KeyError,TypeError):continue
         title=re.sub('<[^>]*>','',str(article.get('title',''))).strip()[:400]
         if not title:continue
-        result.append({'id':'news:'+hashlib.sha256((symbol+url).encode()).hexdigest(),'symbol':symbol,'kind':'news','title':title,'url':url,'published_at':date.astimezone(UTC).isoformat(),'occurs_at':None,'source':str((article.get('publisher') or {}).get('name','Publisher via Massive'))[:160],'summary':re.sub('<[^>]*>','',str(article.get('description') or '')).strip()[:2500]})
+        result.append({'id':'news:'+hashlib.sha256((symbol+url).encode()).hexdigest(),'symbol':symbol,'kind':'news','title':title,'url':url,'published_at':date.astimezone(UTC).isoformat(),'occurs_at':None,'source':str((article.get('publisher') if isinstance(article.get('publisher'),dict) else {}).get('name','Publisher via Massive'))[:160],'summary':re.sub('<[^>]*>','',str(article.get('description') or '')).strip()[:2500]})
     return result
 
 

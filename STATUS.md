@@ -1,3 +1,11 @@
+# December 4, 2026 — BLS calendar was empty; bad times and null news fields no longer abort a poll
+
+- **BLS release calendar**: the live feed labels its times `TZID=US-Eastern`, which is not a standard zone name, so every release (CPI, jobs, …) was silently dropped and the source showed "unavailable". `US-Eastern/Central/Mountain/Pacific` now map to the real zones (issuer iCal feeds too); other unknown zones are still refused. Checked on a copy of the live BLS file: 0 → 135 upcoming events.
+- **Announced times** like "8:75 a.m." no longer crash the feed poll (and block every item after it); the event is kept date-only.
+- **Massive news** with null `results`, `tickers` or a text `publisher` no longer loses the whole hourly batch.
+- Checked: new `tests/test_ical_zone_and_times.py` fails on the old code and passes now. Full suites: 609 pytest, 396 node, tsc, build and the 116-screen UI audit all pass.
+- Found but NOT changed: Treasury yield-curve page now renders its table with JavaScript (parser sees no rows; needs the site's `/api/rates` feed, unverified); "EST/PST" text in summer is read as local Eastern/Pacific time (issuers often mean that, so left); calendar poll rewrites `published_at` each cycle; notes search on non-ASCII tags; FOMC "Jan/Feb"-style month cells skipped.
+
 # December 4, 2026 — Updates "Up next" dates, shared feed addresses, unread count beyond 500, CSV row numbers
 
 - **Updates → Up next / Confirmed dates** formatted every event as a clock time in the device's zone and dropped a date-only event once midnight New York passed. A date-only event (FOMC, "(date only)" issuer dates) could show the previous day with an invented time. It now uses the same date logic as the Calendar: date-only events show "· date only" on the right day, and stay listed all day. Timed events use your Settings time zone.
