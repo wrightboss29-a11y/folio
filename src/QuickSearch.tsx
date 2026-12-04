@@ -29,12 +29,14 @@ function readRecent(): RecentSearch[] {
   }
 }
 
-export default function QuickSearch({ instruments, sections, actions = [], onCompany, onSection, everything }: {
+export default function QuickSearch({ instruments, sections, actions = [], pinned = [], onCompany, onSection, everything }: {
   instruments: Instrument[];
   /** Optional second tab, "Everything": the service-wide search. Without it no tab row is shown. */
   everything?: ReactNode;
   sections: readonly string[];
   actions?: readonly QuickAction[];
+  /** The user's pinned symbols: offered first when nothing is typed. */
+  pinned?: readonly string[];
   onCompany: (symbol: string) => void;
   onSection: (section: string) => void;
 }) {
@@ -60,12 +62,14 @@ export default function QuickSearch({ instruments, sections, actions = [], onCom
       const result = item.kind === 'company' ? companyBySymbol.get(item.id) : sectionByName.get(item.id);
       return result ? [{ ...result, detail: `Recent · ${result.detail}` }] : [];
     });
+    const pinnedItems = pinned.flatMap(symbol => { const result = companyBySymbol.get(symbol); return result ? [{ ...result, detail: `Pinned · ${result.detail}` }] : []; });
+    const pinnedIds = new Set(pinnedItems.map(item => item.id));
     const recentIds = new Set(recentItems.map(item => `${item.kind}:${item.id}`));
     const allItems = term
       ? [...companyItems.slice(0, 12), ...pageItems, ...actionItems]
-      : [...recentItems, ...pageItems.filter(item => !recentIds.has(`${item.kind}:${item.id}`)), ...actionItems];
+      : [...pinnedItems, ...recentItems.filter(item => item.kind !== 'company' || !pinnedIds.has(item.id)), ...pageItems.filter(item => !recentIds.has(`${item.kind}:${item.id}`)), ...actionItems];
     return { companyItems, pageItems, recentItems, actionItems, allItems };
-  }, [instruments, sections, actions, query, recent, onCompany, onSection]);
+  }, [instruments, sections, actions, pinned, query, recent, onCompany, onSection]);
 
   const results = scope === 'company' ? groups.companyItems.slice(0, 24)
     : scope === 'section' ? groups.pageItems

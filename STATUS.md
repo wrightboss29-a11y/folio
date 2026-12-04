@@ -1,3 +1,11 @@
+# December 4, 2026 — Overview watchlist follows your groups; pinned in search; News keys in the help
+
+- **Overview "Your watchlist":** the tabs were fixed seed names (Compute / Power / Nuclear) and the order favoured fixed seed tickers, so anyone whose groups differ saw dead tabs. The tabs now come from your own groups (first four, plus the active one) and the six rows are held positions first, then pinned companies, then your list order. The Watchlists page already used your groups.
+- **Ctrl-K search:** with nothing typed, your pinned companies are now offered first (marked "Pinned").
+- **Keyboard help (`?`):** lists the News list keys (J/K, O, S, M) that already worked.
+- Files: `src/overviewWatchlist.ts` (+ `tests/overview_watchlist.test.mjs`), `src/QuickSearch.tsx`, `src/ShortcutHelp.tsx`, mounts in `src/App.tsx`. No backend or schema change.
+- Checked: 595 Python and 390 JS tests, tsc, UI audit 112 screens no problems; the Overview screenshot shows the test data's own group tabs. Not checked: the pinned entries in Ctrl-K (no pins in the audit data), a real device.
+
 # December 4, 2026 — "Back up now" in Settings
 
 - Settings → Data & privacy → Local backups has a **Back up now** button. It saves one more snapshot beside the daily ones, named `folio-YYYYMMDD-HHMMSS-manual.sqlite3`, so you can take one before a bulk action or import. The newest 5 manual snapshots are kept; the daily ones (newest 7) are never touched by it.
