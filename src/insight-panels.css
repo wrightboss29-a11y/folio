@@ -26,3 +26,5 @@
 .backup-list span{color:#5c675a}
 .breadth-chip{display:inline-block;font-size:11px;color:#53664f;background:#f1f4ee;border-radius:10px;padding:3px 9px;margin-top:6px;max-width:100%;overflow-wrap:anywhere}
 @media (max-width:480px){.insight-panel{padding:14px}.insight-head > .button{width:100%}}
+
+.range-basis{display:block;font-size:11px;color:#5c675a;margin:6px 0 0}

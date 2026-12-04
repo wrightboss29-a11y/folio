@@ -1,3 +1,12 @@
+# December 4, 2026 — Small clarity fixes: holdings without a price, 52-week basis, backup times, document list
+
+- **Allocation** now names the holdings that have no price ("2 holdings have no price and are not counted (ABC, XYZ)") and shows the oldest price date.
+- **52-week range** says what it is based on ("Based on 25 saved daily bars · as of Dec 3, 2026"), so a short history is not mistaken for a full year.
+- **Local backups** list times in the Settings timezone like the rest of the app.
+- **Saved documents** (Research › Documents & diary) show an empty message, "General" when no ticker was given, and an "Open original source" link when a secure link was saved.
+- **Events › Calendar coverage** uses plain words ("Connected", "Partly available") instead of raw status codes.
+- Checked: new node tests; full suites (615 pytest, 399 node, tsc, build) and the 116-screen UI audit pass. Not checked: appearance with a real long history of backups or documents.
+
 # December 4, 2026 — Feed items dated only with dc:date are kept
 
 - RSS items that carry their date only as `<dc:date>` (common on older publishers) were skipped without any message. They are now read. Items with no readable date at all are still skipped, never given a made-up date.

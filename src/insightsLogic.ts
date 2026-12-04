@@ -9,6 +9,9 @@ export type BackupData = { name: string; bytes: number; created: string };
 
 import { isNum as num, signedFixed, usd as money } from './panelFormat.ts';
 import { formatBytes } from './serviceDetailsLogic.ts';
+import { shortDate } from './roundThreeLogic.ts';
+
+const asOfText = (v: unknown) => typeof v === 'string' && v ? shortDate(v) : '';
 
 export function unpricedNote(n: number): string {
   return n <= 0 ? '' : n === 1 ? '1 holding has no price and is not counted' : `${n} holdings have no price and are not counted`;
@@ -22,7 +25,8 @@ export function allocationView(data: AllocationData | null | undefined) {
     return { name: g.name, count: num(g.count) ? g.count : null, value: money(g.value), percent: weight == null ? '—' : `${(weight * 100).toFixed(1)}%`, width: weight == null ? 0 : Math.max(0, Math.min(100, weight * 100)) };
   });
   const unpriced = Array.isArray(data.unpriced) ? data.unpriced.length : 0;
-  return { rows, total: total == null ? '—' : money(total), unpriced, unpricedNote: unpricedNote(unpriced) };
+  const names = Array.isArray(data.unpriced) ? data.unpriced.filter(s => typeof s === 'string' && s).join(', ') : '';
+  return { rows, total: total == null ? '—' : money(total), unpriced, unpricedNote: unpricedNote(unpriced), unpricedNames: names, asOf: asOfText(data.as_of) };
 }
 
 export function rangeView(data: RangeData | null | undefined) {
@@ -34,6 +38,7 @@ export function rangeView(data: RangeData | null | undefined) {
     ready: true as const, low: money(low), high: money(high), last: money(last),
     position: Math.max(0, Math.min(100, (last - low) / (high - low) * 100)),
     fromHigh: pct(data.from_high_pct), fromLow: pct(data.from_low_pct),
+    basis: `${num(data.bars) ? `Based on ${data.bars} saved daily bars` : 'Based on saved daily bars'}${asOfText(data.as_of) ? ` · as of ${asOfText(data.as_of)}` : ''}`,
     summary: `Last ${money(last)}; 52-week low ${money(low)}, high ${money(high)}; ${pct(data.from_high_pct)} from high and ${pct(data.from_low_pct)} from low.`,
   };
 }
@@ -54,10 +59,15 @@ export function breadthLabel(data: BreadthData | null | undefined): string | nul
   return `Up ${data.up} · Down ${data.down} · Flat ${data.flat}` + (num(data.unpriced) && data.unpriced > 0 ? ` · ${data.unpriced} unpriced` : '');
 }
 
+function localTime(d: Date, timeZone?: string) {
+  try { return d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone }); }
+  catch { return d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); } // unknown zone name: browser zone
+}
+
 export function backupRows(list: BackupData[] | null | undefined, timeZone?: string) {
   if (!Array.isArray(list)) return null;
   return list.filter(b => b && typeof b.name === 'string').map(b => {
     const d = new Date(b.created);
-    return { name: b.name, size: num(b.bytes) ? formatBytes(b.bytes) : '—', date: Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone }) };
+    return { name: b.name, size: num(b.bytes) ? formatBytes(b.bytes) : '—', date: Number.isNaN(d.getTime()) ? '—' : localTime(d, timeZone) };
   });
 }

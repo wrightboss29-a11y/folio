@@ -52,3 +52,19 @@ test('backup rows', () => {
   assert.equal(backupRows(undefined), null);
   assert.deepEqual(backupRows([]), []);
 });
+
+test('allocation names unpriced holdings and range states its basis', () => {
+  const a = allocationView({ total_value: 10, groups: [{ name: 'X', value: 10, weight: 1, count: 1 }], unpriced: ['ABC', 'XYZ'], as_of: '2026-12-02' });
+  assert.equal(a.unpricedNames, 'ABC, XYZ');
+  assert.match(a.asOf, /Dec 2, 2026/);
+  assert.equal(allocationView({ total_value: 10, groups: [] }).asOf, '');
+  const r = rangeView({ high_52w: 200, low_52w: 100, last: 150, bars: 25, as_of: '2026-12-03' });
+  assert.equal(r.basis, 'Based on 25 saved daily bars · as of Dec 3, 2026');
+  assert.equal(rangeView({ high_52w: 200, low_52w: 100, last: 150 }).basis, 'Based on saved daily bars');
+});
+
+test('backup times use the settings zone and survive an unknown one', () => {
+  const list = [{ name: 'a', bytes: 10, created: '2026-12-03T03:30:00Z' }];
+  assert.match(backupRows(list, 'America/New_York')[0].date, /Dec 2, 2026/);
+  assert.match(backupRows(list, 'Not/AZone')[0].date, /2026/);
+});

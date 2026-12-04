@@ -18,14 +18,14 @@ export function PortfolioAllocation() {
     } catch { setStatus('The holdings export is unavailable right now.'); }
   };
   return <section className="panel insight-panel" aria-label="Allocation">
-    <div className="insight-head"><div><h2>Allocation by group</h2><p>{view ? `Priced holdings only · total ${view.total}` : 'Share of priced holdings in each group.'}</p></div>
+    <div className="insight-head"><div><h2>Allocation by group</h2><p>{view ? `Priced holdings only · total ${view.total}${view.asOf ? ` · oldest price ${view.asOf}` : ''}` : 'Share of priced holdings in each group.'}</p></div>
       <button type="button" className="button secondary" onClick={() => void exportCsv()}><Download size={15} />Export holdings CSV</button></div>
     {loading ? <p className="insight-empty" role="status">Loading allocation…</p>
       : !view || !view.rows.length ? <p className="insight-empty">No allocation to show — add holdings with saved prices.</p>
         : <ul className="alloc-list">{view.rows.map(row => <li key={row.name}>
           <div className="alloc-label"><strong>{row.name}</strong><span>{row.percent} · {row.value}{row.count != null ? ` · ${row.count} holding${row.count === 1 ? '' : 's'}` : ''}</span></div>
           <div className="alloc-track" aria-hidden="true"><i style={{ width: `${row.width}%` }} /></div></li>)}</ul>}
-    {view?.unpriced ? <p className="insight-note">{view.unpricedNote}.</p> : null}
+    {view?.unpriced ? <p className="insight-note">{view.unpricedNote}{view.unpricedNames ? ` (${view.unpricedNames})` : ''}.</p> : null}
     {status && <p className="insight-note" role="alert">{status}</p>}
   </section>;
 }
@@ -40,7 +40,8 @@ export function Range52Week({ symbol }: { symbol: string }) {
         : !view.ready ? <span className="insight-empty">{view.message}</span>
           : <><div className="range-track" role="img" aria-label={view.summary}><i className="range-marker" style={{ left: `${view.position}%` }} /></div>
             <div className="range-ends"><span>Low {view.low}</span><span>Last {view.last}</span><span>High {view.high}</span></div>
-            <div className="range-ends"><span>{view.fromLow} from low</span><span>{view.fromHigh} from high</span></div></>}
+            <div className="range-ends"><span>{view.fromLow} from low</span><span>{view.fromHigh} from high</span></div>
+            <small className="range-basis">{view.basis}</small></>}
   </div>;
 }
 
@@ -61,10 +62,10 @@ export function BreadthChip() {
   return label ? <span className="breadth-chip" title="Saved daily changes across tracked companies">{label}</span> : null;
 }
 
-export function LocalBackups() {
+export function LocalBackups({ timezone }: { timezone?: string }) {
   const [refreshed, setRefreshed] = useState(0), [making, setMaking] = useState(false), [note, setNote] = useState('');
   const { data, loading } = useFolioJson<BackupData[]>(`/api/backups?n=${refreshed}`);
-  const rows = backupRows(data);
+  const rows = backupRows(data, timezone);
   const backUpNow = async () => {
     setMaking(true); setNote('');
     try { await request('/api/backups/now', {}); setNote('Backup saved.'); setRefreshed(n => n + 1); }
