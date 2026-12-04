@@ -1,4 +1,5 @@
 /** Pure helpers for service-wide search, saved searches and Folio-saved notes (see backend/insights.py). */
+import { dateKeyInTimeZone } from './calendar.ts';
 export const SEARCH_SCOPES = ['all', 'tickers', 'notes', 'events', 'alerts'] as const;
 export type SearchScope = typeof SEARCH_SCOPES[number];
 export const MIN_QUERY = 2;
@@ -39,16 +40,17 @@ export function tagProblem(tags: string[]): string {
   return long ? `Tag "${long.slice(0, 12)}…" is longer than ${MAX_TAG_LENGTH} characters.` : '';
 }
 
-const day = (value: string | null | undefined) => value ? value.slice(0, 10) : null;
+/** Timestamps (with a time part) are shown as the date in the user's timezone; date-only values pass through. */
+const day = (value: string | null | undefined, timezone?: string) => !value ? null : timezone && value.includes('T') && !Number.isNaN(Date.parse(value)) ? dateKeyInTimeZone(new Date(value), timezone) : value.slice(0, 10);
 
 /** Non-empty result groups in display order. Missing event/alert dates stay null (shown as "—"), never guessed. */
-export function groupResults(result: SearchResult | null): ResultGroup[] {
+export function groupResults(result: SearchResult | null, timezone?: string): ResultGroup[] {
   if (!result) return [];
   const groups: ResultGroup[] = [
     { label: 'Tickers', rows: (result.tickers || []).map(t => ({ key: `t:${t.symbol}`, title: t.symbol, detail: `${t.name}${t.status === 'watching' ? '' : ` · ${t.status}`}`, symbol: t.symbol })) },
-    { label: 'Folio notes', rows: (result.notes || []).map(n => ({ key: `n:${n.symbol}`, title: n.symbol, detail: [n.note.slice(0, 140), n.tags.length ? `Tags: ${n.tags.join(', ')}` : ''].filter(Boolean).join(' · '), symbol: n.symbol, date: day(n.updated_at) })) },
-    { label: 'Events', rows: (result.events || []).map(e => ({ key: `e:${e.id}`, title: e.title, detail: [e.symbol, e.kind].filter(Boolean).join(' · '), symbol: e.symbol, date: day(e.occurs_at || e.published_at) })) },
-    { label: 'Alerts', rows: (result.alerts || []).map(a => ({ key: `a:${a.id}`, title: a.title, detail: [a.symbol, a.kind, a.read_at ? 'read' : 'unread'].filter(Boolean).join(' · '), symbol: a.symbol, date: day(a.created_at) })) },
+    { label: 'Folio notes', rows: (result.notes || []).map(n => ({ key: `n:${n.symbol}`, title: n.symbol, detail: [n.note.slice(0, 140), n.tags.length ? `Tags: ${n.tags.join(', ')}` : ''].filter(Boolean).join(' · '), symbol: n.symbol, date: day(n.updated_at, timezone) })) },
+    { label: 'Events', rows: (result.events || []).map(e => ({ key: `e:${e.id}`, title: e.title, detail: [e.symbol, e.kind].filter(Boolean).join(' · '), symbol: e.symbol, date: day(e.occurs_at || e.published_at, timezone) })) },
+    { label: 'Alerts', rows: (result.alerts || []).map(a => ({ key: `a:${a.id}`, title: a.title, detail: [a.symbol, a.kind, a.read_at ? 'read' : 'unread'].filter(Boolean).join(' · '), symbol: a.symbol, date: day(a.created_at, timezone) })) },
   ];
   return groups.filter(group => group.rows.length);
 }

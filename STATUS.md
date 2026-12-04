@@ -1,3 +1,13 @@
+# December 4, 2026 — Web Push no longer stalls behind old alerts; notes and Technicals say what they show
+
+- **Web Push:** delivery took the 100 oldest unread alerts and only then skipped ones already sent. A new device marks every existing alert as sent but leaves them unread, so with 100+ unread alerts new ones were never pushed. The "already sent" filter is now in the query.
+- **Folio note badge** says "Saved" only for what the service holds, not for text you have typed.
+- **Technicals table headers** now say "20d volatility (annualized)", "ATR (14) / price" and "20-session drawdown", matching the company window.
+- **Dates on notes and search rows** use your timezone instead of the UTC date (a note saved at 8:30 PM showed tomorrow's date).
+- **Notes export** quotes each note, so note text cannot create fake `## TICKER` sections, and shows a readable UTC time.
+- Checked: pytest 632 passed, node 403 pass, tsc clean, UI audit 116 screens with no problems; the new push test fails without the fix.
+- Not checked: real Web Push to a real device; the new badge and date states on screen (audit data does not trigger them). Left alone: the private-notes export from this browser still writes note text raw; Options Lab "same capital" copy when a position is over budget.
+
 # December 4, 2026 — Countdown chips for FOMC/BLS dates, "5% or more" and movers say what they cut
 
 - Event countdown chips for date-only events (FOMC, BLS, featured dates) now count to the event's own calendar date. For a Los Angeles time zone the chip said "Today" the day before the event.

@@ -28,3 +28,10 @@ test('results are grouped, empty groups dropped, missing dates kept null', () =>
   assert.equal(groups[1].rows[0].symbol, null);
   assert.equal(groups[2].rows[0].date, '2026-12-01');
 });
+
+test('timestamp rows show the date in the user timezone, not the UTC date', () => {
+  const result = { query: 'ac', tickers: [], events: [], notes: [{ symbol: 'ACME', note: 'x', tags: [], updated_at: '2026-12-05T01:30:00+00:00' }] };
+  const row = groupResults(result, 'America/New_York').find(g => g.label === 'Folio notes').rows[0];
+  assert.equal(row.date, '2026-12-04');
+  assert.equal(groupResults(result).find(g => g.label === 'Folio notes').rows[0].date, '2026-12-05');
+});

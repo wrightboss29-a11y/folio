@@ -7,7 +7,7 @@ import './round-six.css';
 const SCOPE_LABEL: Record<SearchScope, string> = { all: 'Everything', tickers: 'Tickers', notes: 'Notes', events: 'Events', alerts: 'Alerts' };
 
 /** "Search everything": service-wide search over saved tickers, Folio notes, events and alerts, plus saved searches. */
-export default function RoundSixSearch({ onCompany, isTracked }: { onCompany: (symbol: string) => void; isTracked: (symbol: string) => boolean }) {
+export default function RoundSixSearch({ onCompany, isTracked, timezone }: { onCompany: (symbol: string) => void; isTracked: (symbol: string) => boolean; timezone: string }) {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
   const [result, setResult] = useState<{ path: string; data: SearchResult | null; error: string } | null>(null);
@@ -30,7 +30,7 @@ export default function RoundSixSearch({ onCompany, isTracked }: { onCompany: (s
   useEffect(() => { void loadSaved(); }, [loadSaved]);
 
   const current = result && result.path === path ? result : null;
-  const groups = groupResults(current?.data ?? null);
+  const groups = groupResults(current?.data ?? null, timezone);
 
   async function save() {
     const q = query.trim();
@@ -93,12 +93,13 @@ export function FolioNote({ symbol }: { symbol: string }) {
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [stored, setStored] = useState(false);
 
   useEffect(() => {
     let live = true;
     request<{ notes: { note: string; tags: string[] }[] }>(`/api/notes?symbol=${encodeURIComponent(symbol)}`).then(d => {
       if (!live) return;
-      setNote(d.notes[0]?.note ?? ''); setTags((d.notes[0]?.tags ?? []).join(', ')); setState('ready');
+      setStored(d.notes.length > 0); setNote(d.notes[0]?.note ?? ''); setTags((d.notes[0]?.tags ?? []).join(', ')); setState('ready');
     }, () => live && setState('unavailable'));
     return () => { live = false; };
   }, [symbol]);
@@ -108,13 +109,13 @@ export function FolioNote({ symbol }: { symbol: string }) {
   async function save() {
     if (problem) { setMessage(problem); return; }
     setSaving(true);
-    try { const r = await request<{ removed: boolean }>('/api/notes', { symbol, note, tags: parsed }); setMessage(r.removed ? 'Cleared in Folio.' : 'Saved in Folio.'); }
+    try { const r = await request<{ removed: boolean }>('/api/notes', { symbol, note, tags: parsed }); setStored(!r.removed); setMessage(r.removed ? 'Cleared in Folio.' : 'Saved in Folio.'); }
     catch (error) { setMessage((error as Error).message || 'Could not save. Your text is still here.'); }
     finally { setSaving(false); }
   }
 
   return <section className="r6-note" aria-label={`Folio note and tags for ${symbol}`}>
-    <h4><span>Saved in Folio (backed up and exported)</span><small>{state === 'loading' ? 'Loading…' : state === 'unavailable' ? 'Unavailable' : note || tags ? 'Saved' : 'None yet'}</small></h4>
+    <h4><span>Saved in Folio (backed up and exported)</span><small>{state === 'loading' ? 'Loading…' : state === 'unavailable' ? 'Unavailable' : stored ? 'Saved' : 'None yet'}</small></h4>
     {state === 'unavailable' ? <p className="r6-error">The service did not answer, so the Folio note cannot be shown right now.</p> : <>
       <textarea aria-label={`Folio note for ${symbol}`} rows={3} maxLength={5000} value={note} disabled={state !== 'ready'} placeholder="Saved by the service, included in backups and the notes export" onChange={event => { setNote(event.target.value); setMessage(''); }}/>
       <input aria-label={`Tags for ${symbol}, separated by commas`} placeholder="Tags, separated by commas" value={tags} disabled={state !== 'ready'} onChange={event => { setTags(event.target.value); setMessage(''); }}/>

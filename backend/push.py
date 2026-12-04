@@ -48,10 +48,10 @@ class PushService:
         if not subject.startswith(('mailto:','https://')) or subject in ['https://localhost','mailto:']:
             self.store.source('push','Push notifications','setup','Set VAPID_SUBJECT to a real mailto contact, or add your SEC contact email.');return
         subscriptions=self.store.rows('SELECT * FROM push_subscriptions')
-        pending=self.store.rows('SELECT * FROM alerts WHERE read_at IS NULL AND (snoozed_until IS NULL OR snoozed_until<=?) ORDER BY created_at LIMIT 100',(now(),))
         for sub in subscriptions:
+            # Filter delivered rows in SQL: baselined old alerts must not fill the 100 slots and hide new ones.
+            pending=self.store.rows('SELECT * FROM alerts WHERE read_at IS NULL AND (snoozed_until IS NULL OR snoozed_until<=?) AND id NOT IN (SELECT alert_id FROM push_deliveries WHERE endpoint=?) ORDER BY created_at LIMIT 100',(now(),sub['endpoint']))
             for a in pending:
-                if self.store.rows('SELECT 1 FROM push_deliveries WHERE alert_id=? AND endpoint=?',(a['id'],sub['endpoint'])):continue
                 try:
                     self.webpush(subscription_info=json.loads(sub['subscription']),data=json.dumps({'id':a['id'],'title':a['title'],'body':a['body'][:160],'url':'/?view=alerts'}),vapid_private_key=self.private,vapid_claims={'sub':subject},ttl=3600,timeout=10)
                     with self.store.db() as c:c.execute('INSERT OR IGNORE INTO push_deliveries VALUES(?,?,?)',(a['id'],sub['endpoint'],now()))

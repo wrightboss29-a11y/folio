@@ -28,7 +28,7 @@ def notes_markdown(store):
     parts = ['# Folio notes\n']
     for r in rows:
         tags = json.loads(r['tags_json'])
-        parts.append(f"## {r['symbol']}\n\n_Updated {r['updated_at']}_\n")
+        parts.append(f"## {r['symbol']}\n\n_Updated {r['updated_at'][:16].replace('T',' ')} UTC_\n")
         if tags:parts.append('Tags: ' + ', '.join(tags) + '\n')
-        if r['note']:parts.append(r['note'] + '\n')
+        if r['note']:parts.append('\n'.join('> ' + line for line in r['note'].splitlines()) + '\n')  # quoted so note text cannot forge headings
     return '\n'.join(parts)

@@ -86,6 +86,15 @@ class Round4Endpoints(unittest.TestCase):
         self.assertIn('first note', body)
         self.assertNotIn('No notes saved.', body)
 
+    def test_notes_export_quotes_note_text(self):
+        self.add('NTC')
+        insights.save_note(self.store, {'symbol': 'NTC', 'note': '# Heading\n## NTZ\nbody', 'tags': []})
+        with self.store.db() as c:c.execute("UPDATE ticker_notes SET updated_at='2026-12-05T01:30:00.123456+00:00' WHERE symbol='NTC'")
+        body = self.get('/api/notes/export.md')[2]
+        self.assertEqual([l for l in body.splitlines() if l.startswith('#')], ['# Folio notes', '## NTC'])
+        self.assertIn('> ## NTZ', body)
+        self.assertIn('_Updated 2026-12-05 01:30 UTC_', body)
+
 
 if __name__ == '__main__':
     unittest.main()
