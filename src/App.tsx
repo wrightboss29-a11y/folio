@@ -61,6 +61,7 @@ import './event-countdown.css';
 import { CopyDiagnostics, WeekAhead } from './RoundTwoPanels';
 import { ExportNotes, GroupsToday } from './RoundFourPanels';
 import { ALERT_KIND_LABELS } from './alertsHealthLogic';
+import { RuleActivity } from './RuleActivity';
 import { MarketSessionChip, ServiceCapabilities } from './ServiceStatusPanels';
 import './price-test.css';
 // Panels that never render on the Overview first paint load on demand.
@@ -523,7 +524,7 @@ function Rules({ data, onAdd, onToggle, onDelete }: {
     onAdd: () => void;
     onToggle: (r: Rule) => void;
     onDelete: (r: Rule) => void;
-}) { return <section className="panel"><div className="panel-heading"><div><h2>Alert rules</h2><p>Only confirmed, active instruments notify. Focused company rules match headline topics and can miss relevant releases. The all-releases rule also alerts on every connected issuer release while enabled.</p></div><button className="button secondary" onClick={onAdd}><Plus size={14}/>Add rule</button></div>{data.rules.slice().sort((a,b) => alertRuleOrder(a) - alertRuleOrder(b)).map(r => <div className="rule-row" key={r.id}><button className={cn('switch', !!r.enabled && 'on')} role="switch" aria-checked={!!r.enabled} aria-label={`Enable ${ruleLabel(r)}`} onClick={() => onToggle(r)}><span /></button><div><strong>{kinds[r.kind]}{r.threshold !== null ? ` · ${r.threshold}` : ''}</strong><small>{r.target_type === 'all' ? 'All confirmed companies' : r.target}</small></div><button className="icon-button" aria-label={`Delete ${ruleLabel(r)}`} onClick={() => onDelete(r)}><Trash2 size={14}/></button></div>)}</section>; }
+}) { return <section className="panel"><div className="panel-heading"><div><h2>Alert rules</h2><p>Only confirmed, active instruments notify. Focused company rules match headline topics and can miss relevant releases. The all-releases rule also alerts on every connected issuer release while enabled.</p></div><button className="button secondary" onClick={onAdd}><Plus size={14}/>Add rule</button></div>{data.rules.slice().sort((a,b) => alertRuleOrder(a) - alertRuleOrder(b)).map(r => <div className="rule-row" key={r.id}><button className={cn('switch', !!r.enabled && 'on')} role="switch" aria-checked={!!r.enabled} aria-label={`Enable ${ruleLabel(r)}`} onClick={() => onToggle(r)}><span /></button><div><strong>{kinds[r.kind]}{r.threshold !== null ? ` · ${r.threshold}` : ''}</strong><small>{r.target_type === 'all' ? 'All confirmed companies' : r.target}</small><RuleActivity rule={r} alerts={data.alerts} instruments={data.instruments} timeZone={data.settings?.timezone} /></div><button className="icon-button" aria-label={`Delete ${ruleLabel(r)}`} onClick={() => onDelete(r)}><Trash2 size={14}/></button></div>)}</section>; }
 function Login({ onReady, initialError }: {
     onReady: () => Promise<void>;
     initialError: string;
