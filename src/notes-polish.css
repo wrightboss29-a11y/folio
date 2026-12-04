@@ -1,0 +1,8 @@
+/* Links inside small print must still look like links. */
+.document-row small a{color:#3f5f3a;text-decoration:underline;text-underline-offset:2px}
+@media (max-width:600px){
+  .document-row small a{display:inline-block;padding:9px 2px}
+  /* Winners/Losers header: let the longer status sentence take its own line instead of a 60px column. */
+  .market-screen-prices > header{flex-wrap:wrap}
+  .market-screen-prices > header > small{flex:1 1 100%;order:3}
+}

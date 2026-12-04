@@ -1,3 +1,11 @@
+# December 4, 2026 — UI review follow-ups: links, phone header, visible breadth date
+
+- "Open original source" in Saved documents is now underlined and green like other links, with a larger tap area on phones.
+- Market Screen Winners/Losers header: on phones the longer "older price, not ranked" sentence gets its own line instead of a 60px column.
+- The Up/Down/Flat chip now shows its "as of" date as text (not only a hover tooltip).
+- Empty-state wording no longer says "form on the left" (on a phone it is above).
+- Checked: tsc, build, suites and the 116-screen UI audit pass. Not checked on screen: the new notes themselves (audit data has no older-priced names or document links).
+
 # December 4, 2026 — Review follow-ups: Treasury keeps good rows, FOMC rollover is stricter, a date-proof test
 
 - Treasury yield poll: if this year's CSV has data but last year's fetch fails (early January), the good rows are kept instead of falling back to the page that shows no rows.

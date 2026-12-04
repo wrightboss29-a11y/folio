@@ -59,7 +59,7 @@ export function AlertStrip() {
 export function BreadthChip() {
   const { data } = useFolioJson<BreadthData>('/api/market/breadth');
   const label = breadthLabel(data);
-  return label ? <span className="breadth-chip" title={`Saved daily changes across tracked companies${breadthAsOf(data) ? ` · as of ${breadthAsOf(data)}` : ''}`}>{label}</span> : null;
+  return label ? <span className="breadth-chip" title="Saved daily changes across tracked companies">{label}{breadthAsOf(data) ? ` · as of ${breadthAsOf(data)}` : ''}</span> : null;
 }
 
 export function LocalBackups({ timezone }: { timezone?: string }) {

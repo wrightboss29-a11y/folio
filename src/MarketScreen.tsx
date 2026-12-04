@@ -41,6 +41,7 @@ import './market-screen.css';
 import './market-screen-ui.css';
 import './market-density.css';
 import './market-pinned.css';
+import './notes-polish.css';
 
 const InteractiveProChart = lazy(() => import('./InteractiveProChart'));
 
