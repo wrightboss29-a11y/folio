@@ -8,6 +8,7 @@ export type BreadthData = { up?: number | null; down?: number | null; flat?: num
 export type BackupData = { name: string; bytes: number; created: string };
 
 import { isNum as num, usd as money } from './panelFormat.ts';
+import { formatBytes } from './serviceDetailsLogic.ts';
 
 export function unpricedNote(n: number): string {
   return n <= 0 ? '' : n === 1 ? '1 holding has no price and is not counted' : `${n} holdings have no price and are not counted`;
@@ -51,12 +52,6 @@ export function alertStripView(data: AlertStatsData | null | undefined) {
 export function breadthLabel(data: BreadthData | null | undefined): string | null {
   if (!data || !num(data.up) || !num(data.down) || !num(data.flat)) return null;
   return `Up ${data.up} · Down ${data.down} · Flat ${data.flat}` + (num(data.unpriced) && data.unpriced > 0 ? ` · ${data.unpriced} unpriced` : '');
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function backupRows(list: BackupData[] | null | undefined, timeZone?: string) {
