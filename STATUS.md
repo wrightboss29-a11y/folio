@@ -1,3 +1,12 @@
+# December 4, 2026 — Honest labels on Market Screen, Options Lab, Financials and Geopolitics
+
+- **Market Screen**: a move that rounds to zero shows as "0.00%" instead of "+0.00%" / "-0.00%" (same as the sector breakdown). Winners/Losers now say how many tracked names have an older price and are not ranked.
+- **Options Lab**: when the reference price comes from a live snapshot it reads "Latest saved price · Dec 4, 10:59 AM" instead of "Daily close · 2026-12-04T15:59:48…".
+- **Financials**: if the last SEC refresh failed the pill says so, instead of "Awaiting first SEC refresh" (which suggested nothing had ever loaded).
+- **Geopolitics & policy**: when more than 40 stories match, it says "Showing the newest 40 of N"; the empty message differs between "nothing saved yet" and "nothing matches the filters".
+- Checked: tsc, build, full suites and the UI audit pass. Not checked on screen: the new notes themselves (the audit data has no older-priced names, failed SEC refresh, or more than 40 stories).
+- Reported but not changed: quarterly cash-flow rows are blank after Q1 because SEC 10-Q cash-flow facts are year-to-date and Folio will not invent quarters; a one-line explanation there would help.
+
 # December 4, 2026 — Timezone box suggests real zone names
 
 - Settings › Timezone is still a free-text box, but now offers the browser's list of real zone names (for example America/New_York) as you type, so a typo is less likely. The box still accepts anything the service accepts.

@@ -18,7 +18,7 @@ function GeopoliticsDesk({news,evidence,instruments,timezone}:{
   const [symbol,setSymbol]=useState('');
   const [days,setDays]=useState(7);
   const companies=instruments.filter(item=>item.verified&&item.status==='watching');
-  const rows=useMemo(()=>{
+  const {rows,total}=useMemo(()=>{
     const tracked=new Set(instruments.filter(item=>item.verified&&item.status==='watching').map(item=>item.symbol));
     const now=Date.now();
     const rows=[...news.map(item=>({...item,text:item.summary,symbol:mergeStorySymbols(item.symbol,...(item.mentioned_tickers||[]).map(match=>match.symbol))})),...evidence]
@@ -26,7 +26,8 @@ function GeopoliticsDesk({news,evidence,instruments,timezone}:{
       .map(item=>({...item,symbol:trackedStorySymbols(item.symbol,tracked).join(', '),tags:topics.filter(group=>group.pattern.test(item.title+' '+item.text)).map(group=>group.label)}))
       .filter(item=>item.tags.length&&(!topic||item.tags.includes(topic)))
       .sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at));
-    return groupSavedArticles(rows).filter(item=>!symbol||item.linkedSymbols.split(', ').includes(symbol)).slice(0,40);
+    const all=groupSavedArticles(rows).filter(item=>!symbol||item.linkedSymbols.split(', ').includes(symbol));
+    return {rows:all.slice(0,40),total:all.length};
   },[news,evidence,instruments,topic,symbol,days]);
   return <section className="panel research-pad">
     <div className="panel-heading"><div><h2>Geopolitics & policy</h2><p>Follow trade policy, regulation, and conflicts in saved company and market coverage. Tickers show recorded links and mentions.</p></div></div>
@@ -39,7 +40,8 @@ function GeopoliticsDesk({news,evidence,instruments,timezone}:{
       <div className="research-inline">{item.linkedSymbols.split(', ').filter(Boolean).map(ticker=><a className="research-badge" key={ticker} href={`/?view=news&symbol=${encodeURIComponent(ticker)}`}>{ticker}</a>)}
         {/^https?:\/\//i.test(item.url)&&<a href={item.url} target="_blank" rel="noreferrer">Original source <ExternalLink size={13}/></a>}</div>
     </article>)}
-    {!rows.length&&<p>No saved stories match these filters.</p>}
+    {total>rows.length&&<p>Showing the newest {rows.length} of {total} matching stories. Narrow the topic, company or dates to see the rest.</p>}
+    {!rows.length&&<p>{news.length+evidence.length?'No saved stories match these filters.':'No saved stories yet.'}</p>}
   </section>;
 }
 export default withPanelBoundary(GeopoliticsDesk, 'Geopolitics');

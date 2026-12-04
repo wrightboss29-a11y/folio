@@ -417,7 +417,7 @@ export default function MarketScreen() {
     const prices=(snapshot?.instruments||[]).filter(item=>item.verified&&item.status==='watching'&&(item.quote||item.market_quote));
     const latest=prices.map(item=>quoteSessionKey(item.market_quote?.timestamp||item.quote?.date||'')).sort().at(-1);
     const ranked=prices.filter(item=>quoteSessionKey(item.market_quote?.timestamp||item.quote?.date||'')===latest&&Number.isFinite(item.indicators.daily_pct));
-    return {prices,latest,ranked};
+    return {prices,latest,ranked,older:prices.filter(item=>quoteSessionKey(item.market_quote?.timestamp||item.quote?.date||'')!==latest).length};
   },[snapshot?.instruments]);
   const moverGroups=useMemo(()=>[...new Set((snapshot?.instruments||[]).filter(item=>item.verified&&item.status==='watching').flatMap(item=>item.groups))].sort(),[snapshot?.instruments]);
   const selectedFeed=snapshot?.settings.alpaca_price_feed||'iex';
@@ -509,7 +509,7 @@ export default function MarketScreen() {
     .sort((a,b)=>newsOrder==='latest'?Date.parse(b.published_at)-Date.parse(a.published_at):Date.parse(a.published_at)-Date.parse(b.published_at));
   const selected = snapshot.instruments.find(item => item.symbol === selectedSymbol);
   const relativeMoves=selected?.market_quote?marketBenchmarkComparisons(selected.market_quote,snapshot.market_benchmarks||[],snapshot.settings.timezone):[];
-  const percent = (value?:number|null) => value == null || !Number.isFinite(value) ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
+  const percent = (value?:number|null) => { if (value == null || !Number.isFinite(value)) return '—'; const rounded = Math.round(value * 100) / 100 + 0; return `${rounded > 0 ? '+' : ''}${rounded.toFixed(2)}%`; }; // a move that rounds to 0.00 is shown unsigned, like the sector breakdown
   const price = (item:Instrument) => item.market_quote?.close ?? item.quote?.close;
   const priceButton = (item:Instrument) => {
     const quote=item.market_quote;
@@ -646,7 +646,7 @@ export default function MarketScreen() {
         </div>}
         {id==='active' ? <MostActivePanel instruments={snapshot.instruments} timeZone={snapshot.settings.timezone} feed={selectedFeed} limit={moverFilters.limit} onOpen={setSelectedSymbol} refreshToken={refreshRevision}/>
         : id==='breakdown' ? <MarketBreakdown quietSource instruments={snapshot.instruments} sectorBenchmarks={snapshot.sector_benchmarks} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
-        : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown</small>{!wall&&<button type="button" className="text-button" disabled={!(id==='winners'?winners:losers).length} onClick={()=>void copyMovers(id,id==='winners'?winners:losers)} title="Copy this list as CSV text for a spreadsheet">Copy CSV</button>}</header>
+        : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown{moverUniverse.older>0&&` · ${moverUniverse.older} tracked ${moverUniverse.older===1?'name has':'names have'} an older price and ${moverUniverse.older===1?'is':'are'} not ranked`}</small>{!wall&&<button type="button" className="text-button" disabled={!(id==='winners'?winners:losers).length} onClick={()=>void copyMovers(id,id==='winners'?winners:losers)} title="Copy this list as CSV text for a spreadsheet">Copy CSV</button>}</header>
           {copyNote?.id===id&&<small role="status">{copyNote.text}</small>}
           <div className="market-screen-tiles">{(id==='winners'?winners:losers).map(priceButton)}</div>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
         </section> : id==='heatmap' ? <section className="market-screen-map"><MarketHeatmap instruments={snapshot.instruments} onCompany={setSelectedSymbol} defaultOpen/></section>
