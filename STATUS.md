@@ -1,3 +1,8 @@
+# December 4, 2026 — Calendar filter: saved categories that no longer exist no longer blank the calendar
+
+- If this browser's saved calendar category filter held only ids Folio no longer has, every event was hidden. It now falls back to all categories. A deliberately empty filter (everything unchecked) is still respected.
+- Checked: tsc, build, 617 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the stale-id case (no audit data stores one).
+
 # December 4, 2026 — Saved views, reading list and sidebar pins: no more silent limits
 
 - Sidebar "Pinned companies" no longer counts or blocks on pins for companies that were removed or renamed (a "12/12" badge with no rows).

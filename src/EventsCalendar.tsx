@@ -24,7 +24,10 @@ function savedCalendarPreferences() {
 function readVisibleCategories(): CalendarCategory[] {
   try {
     const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || 'null');
-    if (Array.isArray(saved)) return calendarCategories.map(category => category.id).filter(id => saved.includes(id));
+    if (Array.isArray(saved)) {
+      const valid = calendarCategories.map(category => category.id).filter(id => saved.includes(id));
+      if (valid.length || !saved.length) return valid; // an empty list is the user's choice; only unknown ids fall back to all
+    }
   } catch { /* Keep the useful default if browser storage is unavailable. */ }
   return calendarCategories.map(category => category.id);
 }
