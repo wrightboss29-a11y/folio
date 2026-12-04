@@ -11,17 +11,4 @@
 .quick-search-result-kind{flex:none;padding:3px 7px;border:1px solid #dbe5d5;border-radius:99px;color:#53634f;font-size:10px}
 .quick-search-status:empty{display:none}
 .quick-search-status{min-height:0;margin:4px 0 0;font-size:11px;color:#49604b}
-html[data-theme="dark"] .quick-search-field{background:#111c2b;border-color:#4a6079;color:#c9d7e7}
-html[data-theme="dark"] .quick-search-field input{color:#f1f5fb}
-html[data-theme="dark"] .quick-search-field input::placeholder{color:#9eb0c7}
-html[data-theme="dark"] .quick-search-toolbar{border-color:#34455b}
-html[data-theme="dark"] .quick-search-toolbar button{color:#d1dced}
-html[data-theme="dark"] .quick-search-toolbar button.selected{border-bottom-color:#71d9aa;color:#91e7bb}
-html[data-theme="dark"] .quick-search-toolbar button span{background:#27384f;color:#d7e4f2}
-html[data-theme="dark"] .quick-search-toolbar button.quick-search-clear{border-color:#50647d;color:#d9e5f2}
-html[data-theme="dark"] .quick-search-results button{color:#eaf1fa}
-html[data-theme="dark"] .quick-search-results button.active,html[data-theme="dark"] .quick-search-results button:hover,html[data-theme="dark"] .quick-search-results button:focus-visible{background:#263a53;color:#fff}
-html[data-theme="dark"] .quick-search-results small,html[data-theme="dark"] .quick-search-results p,html[data-theme="dark"] .quick-search-hint{color:#b8c7d9}
-html[data-theme="dark"] .quick-search-result-kind{border-color:#536984;color:#cedbeb}
-html[data-theme="dark"] .quick-search-status{color:#b9d9c9}
 @media(max-width:520px){.quick-search-toolbar{gap:2px}.quick-search-toolbar button{padding-inline:6px;font-size:11px}.quick-search-toolbar button.quick-search-clear{margin-left:0}.quick-search-result-kind{display:none}.quick-search-results button .quick-search-result-copy small{white-space:normal}}

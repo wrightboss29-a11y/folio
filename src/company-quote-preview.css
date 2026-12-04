@@ -15,9 +15,3 @@
 }
 .company-quote-preview small { display: block; opacity: .92; }
 .company-quote-preview svg { width: 100%; height: 34px; color: #166080; }
-html[data-theme="dark"] .company-quote-preview {
-  background: #172537;
-  color: #f3f7ff;
-  border-color: #47607e;
-}
-html[data-theme="dark"] .company-quote-preview svg { color: #8de5ef; }

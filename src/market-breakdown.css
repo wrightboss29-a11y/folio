@@ -19,7 +19,7 @@ details.market-breakdown[open] > summary { margin-bottom: 10px; }
 .market-breakdown-legend i { width: 14px; height: 8px; border-radius: 2px; background: #b9bfb5; }
 .market-breakdown-legend i.gain { background: #3f9565; }
 .market-breakdown-legend i.loss { background: #c15d55; }
-.market-breakdown-legend i.axis { width: 2px; height: 12px; background: #7d8a79; }
+.market-breakdown-legend i.axis { width: 2px; height: 12px; color:#7d8a79;background:currentColor; }
 .market-breakdown-rows { display: grid; gap: 4px; }
 .market-breakdown-rows > [role="listitem"] { min-width: 0; }
 .market-breakdown-row { display: grid; grid-template-columns: minmax(104px, 150px) minmax(120px, 1fr) 78px 96px minmax(0, 150px); align-items: center; gap: 4px 12px; width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid #e8ece3; border-radius: 7px; background: #fff; color: inherit; font: inherit; text-align: left; }

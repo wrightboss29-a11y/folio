@@ -13,3 +13,6 @@ html[data-theme="dark"] .folio-theme-switch { background: #1b231e; border-color:
 html[data-theme="dark"] .options-chart-wrap line[stroke="#e8ebe5"] { stroke: #2f3832; }
 html[data-theme="dark"] .options-chart-wrap line[stroke="#9aa59c"] { stroke: #7d887f; }
 html[data-theme="dark"] .options-chart-wrap text { fill: #a9b4ab; }
+html[data-theme="dark"] .options-chart-wrap polyline[stroke="#276149"] { stroke: #6fc398; }
+/* React serialises the inline legend colour #276149 as rgb(). */
+html[data-theme="dark"] .options-legend i[style*="39, 97, 73"] { background: #6fc398 !important; }

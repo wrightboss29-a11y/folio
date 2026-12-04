@@ -96,7 +96,6 @@ html[data-screen="true"][data-theme="dark"] .market-screen {
   .ms-wall { zoom: 1; }
 }
 html .market-screen .session-sparkline-empty { background: none !important; border: 0 !important; }
-.market-breakdown-spark:has(.session-sparkline-empty) { display: none; }
 @media (max-width: 520px) {
   .market-benchmark-card > div small { display: none; }
   .market-benchmark-grid { gap: 6px; }

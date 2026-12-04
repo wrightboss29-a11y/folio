@@ -1,3 +1,9 @@
+# December 4, 2026 — private data stays on the device, imports keep your alert choices, dark-mode markers
+
+Preference sync no longer uploads things the app says stay on this device (private ticker notes, market pins, muted publishers, concentration limit, recent searches); copies an older build uploaded are no longer served or exported (left in the database, not deleted). Preferences are restored from the service once per device, so a setting you clear stays cleared. Importing an old Folio now keeps a default alert type you had switched off. In dark mode, status dots, bars and markers across News, Analysis, Updates, Portfolio exposure and the sidebar are visible again; quick search, saved news views, pinned companies and the quote preview use the same dark palette as the rest of the app; the Options lab line is readable. The watchlist "Today" empty text wraps inside its cell, and the market breakdown shows "No intraday data" again.
+
+Checked: 581 Python tests, node tests, tsc, build, UI audit of 76 screens with no problems, generated dark CSS for the changed rules. Not checked: exposure bars with real holdings; a preference changed on one device no longer reaches a device that has already synced once.
+
 # December 4, 2026 — UI check covers Settings tabs and quick search
 
 The /verify-folio screen check now also opens every Settings tab and both quick-search tabs (76 screens instead of 44, each at 1280 and 380 px in dark and light), and fails if one of them is missing. It found one problem: the grey detail line under quick-search results was just below readable contrast in light mode; it is now darker.
