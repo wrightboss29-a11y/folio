@@ -9,14 +9,14 @@
 .alloc-label{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#40563a}
 .alloc-label span{color:#5c675a;font-size:11px}
 .alloc-track{height:8px;border-radius:4px;background:#edf0e9;overflow:hidden;margin-top:4px}
-.alloc-track i{display:block;height:100%;background:#6f8f66;border-radius:4px}
+.alloc-track i{display:block;height:100%;color:#6f8f66;background:currentColor;border-radius:4px}
 .range-52w{margin:14px 0;padding:12px 14px;border:1px solid #edf0e9;border-radius:6px;background:#f8f9f6;min-width:0}
 .range-52w>strong{display:block;font-size:12px;color:#40563a;margin-bottom:8px}
 .range-track{position:relative;height:8px;border-radius:4px;background:#dfe5da;margin:6px 6px 8px}
-.range-marker{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:#40563a}
+.range-marker{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;border-radius:2px;color:#40563a;background:currentColor}
 .range-ends{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:#5c675a}
 .alert-strip{display:flex;align-items:flex-end;gap:2px;height:48px;margin-top:12px}
-.alert-strip i{flex:1 1 0;min-width:2px;background:#6f8f66;border-radius:2px 2px 0 0}
+.alert-strip i{flex:1 1 0;min-width:2px;color:#6f8f66;background:currentColor;border-radius:2px 2px 0 0}
 .alert-strip i[data-empty]{height:2px!important;background:#dfe5da}
 .alert-kinds{display:flex;flex-wrap:wrap;gap:6px}
 .alert-kinds li{font-size:11px;color:#53664f;background:#f1f4ee;border-radius:10px;padding:3px 9px}
@@ -25,4 +25,4 @@
 .backup-list strong{overflow-wrap:anywhere;min-width:0}
 .backup-list span{color:#5c675a}
 .breadth-chip{display:inline-block;font-size:11px;color:#53664f;background:#f1f4ee;border-radius:10px;padding:3px 9px;margin-top:6px;max-width:100%;overflow-wrap:anywhere}
-@media (max-width:480px){.insight-panel{padding:14px}.insight-head .button{width:100%}}
+@media (max-width:480px){.insight-panel{padding:14px}.insight-head > .button{width:100%}}

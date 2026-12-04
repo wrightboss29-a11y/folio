@@ -4,7 +4,8 @@
   .topbar { gap: 8px; }
   .topbar .breadcrumbs { min-width: 0; gap: 6px; }
   .topbar .breadcrumbs > span, .topbar .breadcrumbs > svg { display: none; }
-  .topbar .breadcrumbs > strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The page h1 below already names the page; the session chip needs the room. */
+  .topbar .breadcrumbs > strong { display: none; }
   .topbar .top-actions { gap: 6px; flex-shrink: 0; }
   /* Market screen stays reachable from the navigation menu. */
   .topbar .top-actions > a.button, .topbar .private-pill { display: none; }

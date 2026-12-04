@@ -1,3 +1,9 @@
+# December 4, 2026 — dark-mode chart colours, phone top bar, tidier panels
+
+In dark mode the allocation and alert bars, the 52-week marker and the Compare legend swatches are now bright and match their chart lines (they were nearly invisible). On phones the top bar no longer squeezes the page name to one letter (the page title below still names it), header buttons such as the digest range toggle stay compact, the Compare ticker list scrolls instead of growing to 1,500px, and the cooldown hour fields match other inputs. The alert strip is hidden when there were no alerts. Shared number, money and percent formatters replace five copies.
+
+Checked: 579 Python tests, node tests, tsc, build, UI audit of 44 screens with no problems, dark CSS output for the new colours. Not checked: Quick search Everything tab and Settings sub-tabs at 380px by eye.
+
 # December 3, 2026 — honest day moves, safer restore, backups shown correctly, screen-reader fixes
 
 A data review of rounds 1–8 found and fixed: Movers 1D, breadth and Groups today no longer count a ticker whose last price is older than the newest session as moving today, and portfolio allocation's "as of" is now its oldest price; year-to-date needs a late-December close from last year; restoring a removed holding keeps older archived rows; Settings now says backups are taken at each start (it said Off), and the Local backups panel lists and checks the dated daily copies too; history dates show your local day. Status messages such as Saved, Copied and Backup check passed are now announced by screen readers.

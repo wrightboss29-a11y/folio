@@ -50,7 +50,7 @@ export function AlertStrip() {
   if (!view) return null;
   return <section className="panel insight-panel" aria-label="Alerts in the last 30 days">
     <div className="insight-head"><div><h2>Last 30 days</h2><p>{view.summary}</p></div></div>
-    {view.bars.length > 0 && <div className="alert-strip" role="img" aria-label={view.summary}>{view.bars.map(b => <i key={b.date} title={`${b.date}: ${b.count}`} style={{ height: `${b.height}%` }} data-empty={b.count ? undefined : 'true'} />)}</div>}
+    {view.total > 0 && view.bars.length > 0 && <div className="alert-strip" role="img" aria-label={view.summary}>{view.bars.map(b => <i key={b.date} title={`${b.date}: ${b.count}`} style={{ height: `${b.height}%` }} data-empty={b.count ? undefined : 'true'} />)}</div>}
     {view.kinds.length > 0 && <ul className="alert-kinds">{view.kinds.map(k => <li key={k.kind}>{k.kind} <b>{k.count}</b></li>)}</ul>}
   </section>;
 }
