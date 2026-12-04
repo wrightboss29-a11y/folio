@@ -142,6 +142,15 @@ class InsightsCase(unittest.TestCase):
         self.assertIn('boom', result['sources'][0]['reason'])
         self.assertIn('3 days ago', next(r for r in result['sources'] if r['id'] == 'b')['reason'])
 
+    def test_source_ok_without_a_recorded_success_is_not_called_healthy(self):
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        with self.s.db() as c:
+            c.execute('INSERT INTO sources VALUES(?,?,?,?,?,?)', ('n', 'N', 'ok', '', None, now))
+        row = next(r for r in insights.source_health(self.s, '')['sources'] if r['id'] == 'n')
+        self.assertEqual((row['state'], row['severity']), ('unknown', 1))
+        self.assertIn('no successful check is recorded', row['reason'])
+        self.assertNotIn('never', row['reason'])
+
     def test_freshness_lists_missing_and_old_data_without_filling_it(self):
         old = (dt.date.today() - dt.timedelta(days=20)).isoformat()
         self.s.put_bars('AAPL', [{'date': old, 'close': 5, 'volume': 1}])

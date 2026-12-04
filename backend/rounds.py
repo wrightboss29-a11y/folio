@@ -49,8 +49,10 @@ def allocation(store):
     return {'total_value': total, 'groups': out, 'unpriced': unpriced, 'as_of': _as_of(priced, oldest=True)}
 
 
-def price_range(store, symbol):
-    cutoff = (dt.date.today() - dt.timedelta(days=365)).isoformat()
+def price_range(store, symbol, today=None):
+    # Market dates are New York dates, whatever time zone the service runs in.
+    today = today or dt.datetime.now(UTC).astimezone(ZoneInfo('America/New_York')).date()
+    cutoff = (today - dt.timedelta(days=365)).isoformat()
     bars = [b for b in store.bars(symbol) if b['date'] >= cutoff and b['close'] is not None]
     result = {'symbol': symbol, 'high_52w': None, 'low_52w': None, 'last': None, 'from_high_pct': None, 'from_low_pct': None, 'bars': len(bars), 'as_of': None}
     if len(bars) < 20:return result
