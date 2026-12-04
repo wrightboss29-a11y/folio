@@ -225,7 +225,9 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const missingStats = ([['Previous close', stats.previousClose], ['Open', stats.open], ['High', stats.high], ['Low', stats.low], ['Volume', stats.volume]] as [string, Stat][]).filter(([, item]) => item.value == null).map(([name]) => name);
   // Screen readers hear only keyboard moves and taps, not every pointer move.
   const liveBar = announce != null && announce < slice.length ? slice[announce] : undefined;
-  const liveVsRef = liveBar && refClose ? (liveBar.close / refClose - 1) * 100 : null;
+  // Same reference as the visible header: the prior day's close for minute bars, the previous bar for daily bars.
+  const liveRef = intraday ? refClose : announce != null && announce > 0 ? slice[announce - 1]?.close : null;
+  const liveVsRef = liveBar && liveRef ? (liveBar.close / liveRef - 1) * 100 : null;
   const readout = liveBar ? `${formatBarDate(liveBar.date, intraday, timeZone)}: open ${money(liveBar.open)}, high ${money(liveBar.high)}, low ${money(liveBar.low)}, close ${money(liveBar.close)}, volume ${volumeLabel(liveBar.volume)}${liveVsRef != null ? `, ${liveVsRef >= 0 ? '+' : ''}${liveVsRef.toFixed(2)} percent versus previous close` : ''}` : '';
   const pointAt = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();

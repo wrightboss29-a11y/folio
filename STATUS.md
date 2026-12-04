@@ -1,3 +1,12 @@
+# December 4, 2026 — Company readings: stray "?" fixed, ADX wording, chart readout, honest technicals copy
+
+- The MACD readings showed "$0.40 ? above signal" (company detail) and "Above signal ? hist $0.25" (Technicals table): the lost "·" separator is back.
+- "ADX needs 27+ sessions" is now 28+ (the indicator returns nothing below 28).
+- Chart screen-reader readout in daily ranges now compares each bar with the previous bar, like the visible header, instead of the newest bar's previous close.
+- The Technicals page said readings use "completed daily bars"; it now says a newer saved snapshot counts as today's bar, so readings can move during the session (that is what the service does).
+- Not changed: "52-week range" panel (365 calendar days, 20+ bars) vs the readings row (252 sessions); possible extended-hours bars in the 1D chart limit were not proven.
+- Checked: tsc, build, 630 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the chart readout (needs keyboard focus on a bar).
+
 # December 4, 2026 — Watchlist: archived names leave the counts and groups, tidier group names
 
 - Archived tickers no longer count in "Your watchlist N" / "Your companies N", no longer appear in the company lists, and a group whose only members are archived no longer shows in the sidebar or group dropdowns (they still appear under Settings → Archived tickers, and come back when restored).
