@@ -37,3 +37,12 @@ test('removed holdings read and format without inventing values', () => {
   assert.equal(fmtDay('2026-12-03', 'America/New_York'), '2026-12-03');
   assert.equal(fmtDay(''), '—');
 });
+
+test('signedPercent shows a rounded-to-zero move without a sign', async () => {
+  const { signedPercent } = await import('../src/panelFormat.ts');
+  assert.equal(signedPercent(-0.004), '0.00%');
+  assert.equal(signedPercent(0.004), '0.00%');
+  assert.equal(signedPercent(-0.006), '-0.01%');
+  assert.equal(signedPercent(1.234), '+1.23%');
+  assert.equal(signedPercent(null), '—');
+});
