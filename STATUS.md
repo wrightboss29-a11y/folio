@@ -1,3 +1,9 @@
+# December 4, 2026 — Data & privacy page now says what clearing browser data deletes
+
+- The "Where your data lives" panel said that clearing site data only resets view choices. Your private company notes, the News saved-stories reading list and saved news views are also stored only in the browser, so clearing site data deletes them. The text now says so and points to **Export notes** on the same page.
+- Not changed: the reading list and saved views still have no export of their own (only notes do). Say if you want one.
+- Checked: full audit (595 + 390 tests, 112 screens, no problems). Copy-only change in `src/DataPrivacySummary.tsx`.
+
 # December 4, 2026 — Overview watchlist follows your groups; pinned in search; News keys in the help
 
 - **Overview "Your watchlist":** the tabs were fixed seed names (Compute / Power / Nuclear) and the order favoured fixed seed tickers, so anyone whose groups differ saw dead tabs. The tabs now come from your own groups (first four, plus the active one) and the six rows are held positions first, then pinned companies, then your list order. The Watchlists page already used your groups.
