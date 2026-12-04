@@ -228,7 +228,7 @@ function EventsCalendar({ events, instruments, reminderHours, timezone, onAdd, o
         const key = calendarDateKey(date);
         const inMonth = date.getMonth() === month.getMonth();
         const dayEvents = byDay.get(key) || [];
-        return <div role="gridcell" aria-selected={selectedDay === key} key={key} className={`calendar-day ${inMonth ? '' : 'outside-month'} ${selectedDay === key ? 'selected' : ''} ${key === todayKey ? 'today' : ''}`}>
+        return <div role="gridcell" aria-selected={selectedDay === key} key={key} onClick={event => { if ((event.target as HTMLElement).closest('button')) return; setSelectedDay(key); if (!inMonth) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }} className={`calendar-day ${inMonth ? '' : 'outside-month'} ${selectedDay === key ? 'selected' : ''} ${key === todayKey ? 'today' : ''}`}>
           <button className="calendar-day-number" ref={element => { if (element) dayButtons.current.set(key, element); else dayButtons.current.delete(key); }} tabIndex={key === tabStop ? 0 : -1} aria-current={key === todayKey ? 'date' : undefined} aria-label={`Show events for ${date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`} onKeyDown={event => { const next = moveCalendarDay(key, event.key); if (!next) return; event.preventDefault(); focusDay.current = next; setSelectedDay(next); setMonth(new Date(`${next.slice(0, 7)}-01T12:00:00`)); }} onClick={() => { setSelectedDay(key); if (!inMonth) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}>{date.getDate()}</button>
           <div className="calendar-day-events">{dayEvents.slice(0, 2).map(event => {
             const category = calendarCategory(event);
