@@ -37,7 +37,7 @@ class CoverageGaps(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_none_first_then_oldest_then_symbol(self):
-        result = get_quiet(self.store, {'days': ['14']}, now=NOW)
+        result = get_quiet(self.store, 'days=14', now=NOW)
         self.assertEqual(result['days'], 14)
         self.assertEqual([c['symbol'] for c in result['companies']], ['CCC', 'EEE', 'DDD', 'BBB'])
         by = {c['symbol']: c for c in result['companies']}
@@ -47,18 +47,23 @@ class CoverageGaps(unittest.TestCase):
         self.assertEqual(by['DDD']['days_since'], 90)
 
     def test_window_and_inactive_instruments(self):
-        symbols = [c['symbol'] for c in get_quiet(self.store, {'days': ['30']}, now=NOW)['companies']]
+        symbols = [c['symbol'] for c in get_quiet(self.store, 'days=30', now=NOW)['companies']]
         self.assertEqual(symbols, ['CCC', 'EEE', 'DDD'])
         self.assertNotIn('AAA', symbols)
         for hidden in ('SLD', 'ARC', 'UNV'):
             self.assertNotIn(hidden, symbols)
 
     def test_days_validation_and_route(self):
-        for bad in (['0'], ['366'], ['x'], ['1.5'], ['-3'], ['7', '14'], []):
-            with self.assertRaises(ValueError):
-                get_quiet(self.store, {'days': bad}, now=NOW)
-        self.assertEqual(get_quiet(self.store, {}, now=NOW)['days'], 14)
+        for bad in ('days=0', 'days=366', 'days=x', 'days=1.5', 'days=-3', 'days=7&days=14', 'other=1'):
+            with self.assertRaises(ValueError, msg=bad):
+                get_quiet(self.store, bad, now=NOW)
+        self.assertEqual(get_quiet(self.store, '', now=NOW)['days'], 14)
         self.assertIs(GET_ROUTES['/api/coverage/quiet'], get_quiet)
+
+    def test_registered_route_takes_the_raw_query_string_the_server_passes(self):
+        from backend import insights
+        # the server hands routes the unparsed query string; a dict-shaped parser here once made every ?days=N a 500
+        self.assertEqual(insights.GET_ROUTES['/api/coverage/quiet'](self.store, 'days=30')['days'], 30)
 
 
 if __name__ == '__main__':

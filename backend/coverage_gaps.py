@@ -17,10 +17,8 @@ def _parse(value):
 
 
 def get_quiet(store, query, now=None):
-    raw = (query or {}).get('days', ['14'])
-    if len(raw) != 1 or not str(raw[0]).strip().isdigit() or not 1 <= int(raw[0]) <= 365:
-        raise ValueError('Invalid coverage window')
-    days = int(raw[0])
+    from .insights import _args, _int  # imported here: insights imports this module for its route table
+    days = _int(_args(query, {'days'}).get('days'), 'a coverage window', 14, 1, 365)
     now = now or dt.datetime.now(dt.timezone.utc)
     newest = {}
     # shortcut: newest is found in Python because published_at mixes dates and ISO times; move to SQL if events grow large.

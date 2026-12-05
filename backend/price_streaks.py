@@ -1,4 +1,5 @@
 """Read-only runs of consecutive higher or lower daily closes (GET /api/streaks)."""
+import datetime as dt
 import math
 from itertools import groupby
 
@@ -23,6 +24,10 @@ def get_streaks(store, query):
             c = r['close']
             if not isinstance(c, (int, float)) or not math.isfinite(c) or c <= 0:
                 break
+            # More than 4 calendar days between saved bars (a long weekend is 4) means sessions are missing: the run ends there.
+            if closes and (dt.date.fromisoformat(prev) - dt.date.fromisoformat(r['date'])).days > 4:
+                break
+            prev = r['date']
             closes.append(c)
         direction = 0
         length = 0

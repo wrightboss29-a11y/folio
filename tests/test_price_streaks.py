@@ -44,6 +44,12 @@ class StreaksCase(unittest.TestCase):
         self.assertEqual(r['up'], [{'symbol': 'UPP', 'name': 'UPP Inc', 'length': 4, 'from_close': 9, 'to_close': 13, 'pct': (13 / 9 - 1) * 100}])
         self.assertEqual([(x['symbol'], x['length'], x['from_close'], x['to_close']) for x in r['down']], [('DWN', 3, 11, 8)])
 
+    def test_unsaved_sessions_end_the_run(self):
+        seed(self.s, 'GAP', [6, 7, 8])
+        with self.s.db() as c:  # an older, lower close ten days before the run: sessions in between were never saved
+            c.execute('INSERT INTO bars(symbol,date,close) VALUES(?,?,?)', ('GAP', (LAST - dt.timedelta(days=12)).isoformat(), 1))
+        self.assertEqual(sides(price_streaks.get_streaks(self.s, '')), {'up': [('GAP', 2)], 'down': []})
+
     def test_run_exactly_at_the_minimum(self):
         seed(self.s, 'MIN', [5, 6, 7])
         self.assertEqual(sides(price_streaks.get_streaks(self.s, '')), {'up': [('MIN', 2)], 'down': []})
