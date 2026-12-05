@@ -70,7 +70,7 @@ Push is off by default and needs the optional `pywebpush` package, a VAPID conta
 ## 7. Export and import
 
 - The full export (`GET /api/export/full`, `backend/extras.py`) carries **rules** and **muted companies** (`alert_mutes`), plus watchlist, holdings, feeds and settings.
-- Import (`backend/migrate.py`) adds missing rules and only ever adds mutes: it never un-mutes a company, and skips mutes for tickers not on this monitor. Rules import by kind, scope and target; a rule already present is skipped.
+- Import (`backend/migrate.py`) adds missing rules and only ever adds mutes: it never un-mutes a company, and skips mutes for tickers not on this monitor. Rules import by kind, scope and target; a rule already present is skipped. The one exception: a built-in default rule you have not changed (id equal to its kind or `wright:<kind>`, scope all, on, no threshold) is updated to the file's on/off state and threshold, because your saved choice replaces an untouched default.
 - Not carried: alerts themselves, cooldowns and `alert_sources`. The import reads no alert rows.
 - `GET /api/export` ("folio-records.json") does include the newest 500 alerts, but it is a record download only; import does not read it.
 - Importing from an old Folio database file reads rules but not muted companies.
