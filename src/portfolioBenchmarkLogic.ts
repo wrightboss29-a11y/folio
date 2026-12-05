@@ -6,6 +6,7 @@ const date = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}
 const pct = (n: number) => `${n <= -0.005 ? '−' : n >= 0.005 ? '+' : ''}${Math.abs(n).toFixed(2)}%`;
 const REASONS: Record<string, string> = {
   no_holdings: 'Add holdings with saved daily closes to compare them with SPY.',
+  no_prices: 'Your holdings have no saved daily closes in this range yet. They are saved once a price source is connected.',
   no_benchmark: 'SPY has no saved daily closes yet. They are saved with your other daily prices once a price source is connected.',
   too_few_dates: 'Fewer than two dates in this range have a saved close for every holding and for SPY.',
 };

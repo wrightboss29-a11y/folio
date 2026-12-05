@@ -31,6 +31,7 @@ class VsBenchmarkCase(unittest.TestCase):
     def test_missing_pieces_give_a_reason_not_a_number(self):
         self.assertEqual(portfolio_benchmark.get_vs_benchmark(self.s, '')['reason'], 'no_holdings')
         self.s.save_position({'symbol': 'AAA', 'quantity': 1, 'avg_cost': 1})
+        self.assertEqual(portfolio_benchmark.get_vs_benchmark(self.s, '')['reason'], 'no_prices')
         self.bars('AAA', [10, 11, 12, 13])
         r = portfolio_benchmark.get_vs_benchmark(self.s, '')
         self.assertEqual((r['reason'], r['portfolio_pct'], r['benchmark_pct']), ('no_benchmark', None, None))

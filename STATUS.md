@@ -1,6 +1,6 @@
 # December 5, 2026 — Your holdings vs SPY
 
-- **Portfolio:** a new panel compares the price change of your current holdings with SPY over 1 month, 3 months or 1 year (`GET /api/portfolio/vs-benchmark`). Both numbers cover the same dates: the first and last dates in the range where every holding and SPY have a saved close. Price only (no dividends) and at today's share counts, as the panel says; it is not a record of past performance. Missing data shows a reason, never a number.
+- **Portfolio:** a new panel compares the price change of your current holdings with SPY over 1 month, 3 months or 1 year (`GET /api/portfolio/vs-benchmark`). Both numbers cover the same dates: the first and last dates in the range where every holding and SPY have a saved close. Closes are as your price source adjusts them (Alpaca: dividends and splits; Massive: splits only) and at today's share counts, as the panel says; it is not a record of past performance. Missing data shows a reason, never a number.
 - **Daily prices:** SPY now rides the existing paced daily-history queue after your own tickers and the sector funds, from the provider you already use. No new data source, schema change or dependency.
 - Checked: 3 backend tests (same-date window, reasons, validation and route) and 3 node tests; full suites and UI audit below. Not seen with real holdings or real SPY history.
 
