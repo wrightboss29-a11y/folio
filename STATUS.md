@@ -1,8 +1,9 @@
 # December 5, 2026 — Each holding vs SPY
 
 - **Portfolio:** the "Your holdings vs SPY" panel now lists each holding's change over the same first and last dates as the totals, with its gap to SPY in percentage points (shown when you hold two or more). Rows come only from saved closes on those two dates, which every holding has by construction; nothing is filled in.
+- **Largest fall:** the same panel shows the largest peak-to-trough fall for your holdings and for SPY between the shared closes in the range. Only those closes count, so a fall inside a gap is not seen.
 - **Audit:** the verify script now also seeds labelled test SPY closes in its temporary data folder, so the panel and table are seen populated.
-- Checked: 4 backend and 4 node tests; full suites and UI audit below. Not seen with real holdings or real SPY history.
+- Checked: 5 backend and 5 node tests; full suites and UI audit below. Not seen with real holdings or real SPY history.
 
 # December 5, 2026 — Your holdings vs SPY
 

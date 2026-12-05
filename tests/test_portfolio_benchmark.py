@@ -27,6 +27,16 @@ class VsBenchmarkCase(unittest.TestCase):
         self.assertEqual((r['start'], r['end'], r['sessions']), (self.d[1], self.d[3], 3))
         self.assertAlmostEqual(r['portfolio_pct'], 20.0)
         self.assertAlmostEqual(r['benchmark_pct'], 10.0)  # 500 -> 550, not 400 -> 550: SPY's first date has no portfolio value
+        self.assertEqual((r['portfolio_max_fall_pct'], r['benchmark_max_fall_pct']), (0.0, 0.0))  # both only rose over the shared dates
+
+    def test_largest_fall_on_shared_dates_only(self):
+        self.s.save_position({'symbol': 'AAA', 'quantity': 1, 'avg_cost': 1})
+        self.bars('AAA', [10, 12, 9, 11])
+        self.bars('SPY', [500, None, 450, 480])  # SPY's gap drops the 12 peak from both series
+        r = portfolio_benchmark.get_vs_benchmark(self.s, 'days=30')
+        self.assertAlmostEqual(r['portfolio_max_fall_pct'], -10.0)  # 10 -> 9, not 12 -> 9
+        self.assertAlmostEqual(r['benchmark_max_fall_pct'], -10.0)
+        self.assertEqual(portfolio_benchmark.max_fall([5, 4, 6, 3, 7]), -50.0)
 
     def test_each_holding_over_the_same_dates(self):
         self.s.save_instrument({'symbol': 'BBB', 'name': 'BBB Inc', 'groups': [], 'status': 'watching', 'verified': True})

@@ -8,7 +8,7 @@ test('an older service or garbage hides the panel', () => {
   for (const bad of [undefined, null, 'x', {}, { benchmark: 'SPY' }]) assert.equal(vsBenchmarkView(bad), null);
 });
 test('both returns, the gap in points and the shared dates', () => {
-  assert.deepEqual(vsBenchmarkView(ok), { ok: true, holdings: '+12.35%', benchmark: '+4.50%', gap: '7.85 points above SPY', range: '2026-09-01 to 2026-12-04 · 66 shared closes', note: 'Price only.', rows: [] });
+  assert.deepEqual(vsBenchmarkView(ok), { ok: true, holdings: '+12.35%', benchmark: '+4.50%', gap: '7.85 points above SPY', range: '2026-09-01 to 2026-12-04 · 66 shared closes', note: 'Price only.', rows: [], falls: '' });
   assert.equal(vsBenchmarkView({ ...ok, portfolio_pct: -3, benchmark_pct: 2 }).gap, '5.00 points below SPY');
   assert.equal(vsBenchmarkView({ ...ok, portfolio_pct: 2, benchmark_pct: 2 }).gap, 'The same as SPY');
 });
@@ -21,4 +21,8 @@ test('missing data explains itself and shows no numbers', () => {
 test('each holding with its gap to SPY in points; bad rows dropped', () => {
   const v = vsBenchmarkView({ ...ok, holdings: [{ symbol: 'BBB', pct: 10 }, { symbol: 'AAA', pct: 2 }, { symbol: 'CCC', pct: null }, null] });
   assert.deepEqual(v.rows, [{ symbol: 'BBB', change: '+10.00%', vs: '+5.50' }, { symbol: 'AAA', change: '+2.00%', vs: '−2.50' }]);
+});
+test('largest falls when the service sends them', () => {
+  assert.equal(vsBenchmarkView({ ...ok, portfolio_max_fall_pct: -8.123, benchmark_max_fall_pct: 0 }).falls,
+    'Largest fall between these closes: −8.12% for your holdings, 0.00% for SPY');
 });

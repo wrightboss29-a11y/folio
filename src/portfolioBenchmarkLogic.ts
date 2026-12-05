@@ -1,6 +1,6 @@
-export type VsBenchmark = { days: number; benchmark: string; start: string | null; end: string | null; sessions: number; portfolio_pct: number | null; benchmark_pct: number | null; note?: string; reason?: string; holdings?: { symbol: string; pct: number }[] };
+export type VsBenchmark = { days: number; benchmark: string; start: string | null; end: string | null; sessions: number; portfolio_pct: number | null; benchmark_pct: number | null; portfolio_max_fall_pct?: number | null; benchmark_max_fall_pct?: number | null; note?: string; reason?: string; holdings?: { symbol: string; pct: number }[] };
 export type VsRow = { symbol: string; change: string; vs: string };
-export type VsView = { ok: true; holdings: string; benchmark: string; gap: string; range: string; note: string; rows: VsRow[] } | { ok: false; message: string; note: string };
+export type VsView = { ok: true; holdings: string; benchmark: string; gap: string; range: string; note: string; rows: VsRow[]; falls: string } | { ok: false; message: string; note: string };
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const date = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -23,7 +23,10 @@ export function vsBenchmarkView(data: unknown): VsView | null {
   // Each holding over the same dates; its gap to SPY is in percentage points, signed.
   const rows = (Array.isArray(d.holdings) ? d.holdings : []).filter(h => h && typeof h.symbol === 'string' && num(h.pct))
     .map(h => ({ symbol: h.symbol, change: pct(h.pct), vs: pct(h.pct - spy).replace('%', '') }));
-  return { ok: true, holdings: pct(d.portfolio_pct), benchmark: pct(d.benchmark_pct), note, rows,
+  // Older services send no fall figures; then the line is left out.
+  const falls = num(d.portfolio_max_fall_pct) && num(d.benchmark_max_fall_pct)
+    ? `Largest fall between these closes: ${pct(d.portfolio_max_fall_pct)} for your holdings, ${pct(d.benchmark_max_fall_pct)} for SPY` : '';
+  return { ok: true, holdings: pct(d.portfolio_pct), benchmark: pct(d.benchmark_pct), note, rows, falls,
     gap: Math.abs(gap) < 0.005 ? 'The same as SPY' : `${Math.abs(gap).toFixed(2)} points ${gap > 0 ? 'above' : 'below'} SPY`,
     range: `${d.start} to ${d.end} · ${d.sessions} shared close${d.sessions === 1 ? '' : 's'}` };
 }
