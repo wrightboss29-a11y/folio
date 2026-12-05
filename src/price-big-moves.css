@@ -6,14 +6,15 @@ html:not(#m) .pbm-panel h2{font:400 19px/1.3 Georgia,serif;color:#40563a}
 .pbm-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .pbm-col{min-width:0}
 .pbm-scroll{overflow-x:auto;max-width:100%}
+.pbm-table td.pbm-num .pbm-sub{white-space:nowrap;overflow-wrap:normal}
 .pbm-table{width:100%;border-collapse:collapse;font-size:13px}
 .pbm-table th,.pbm-table td{padding:7px 10px 7px 0;text-align:left;border-top:1px solid #e6ebe2;font-variant-numeric:tabular-nums;vertical-align:baseline}
 .pbm-table thead th{border-top:0;font-size:12px;color:#5c675a;font-weight:600;white-space:nowrap}
-.pbm-table tbody th{font-weight:600;color:#26342c;white-space:normal}
+.pbm-table tbody th{font-size:inherit;font-weight:600;color:#26342c;white-space:normal}
 .pbm-table td.pbm-date{white-space:nowrap}
 .pbm-table td.pbm-num,.pbm-table th.pbm-num{text-align:right;white-space:nowrap;padding-right:0}
 .pbm-sub{display:block;white-space:normal;font-weight:400;font-size:12px;color:#5c675a;max-width:30ch;overflow-wrap:anywhere}
 .pbm-table .pbm-link{all:unset;display:inline-flex;align-items:center;line-height:1.4;cursor:pointer;font-weight:600;color:#26342c;text-decoration:underline}
-.pbm-table .pbm-link:focus-visible{outline:2px solid #26342c;outline-offset:2px}
+.pbm-table .pbm-link:focus-visible{outline:2px solid #26342c;outline-offset:-2px}
 @media (max-width:640px){.pbm-cols{grid-template-columns:minmax(0,1fr);gap:8px}}
 @media (max-width:480px){.pbm-panel{padding:14px}.pbm-table{font-size:12px}}
