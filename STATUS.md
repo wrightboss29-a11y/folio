@@ -1,3 +1,11 @@
+# December 5, 2026 — Move-your-data errors, Unicode saved search, macro alerts, numeric private URLs
+
+- **Move your data:** a refused import now lists the first few problems ("positions AAPL: …") instead of only "The import has problems". "That file was not found on this computer" no longer says the service is too old; only the router's own "Not found" does.
+- **Saved web search:** names with non-ASCII letters (Ørsted, Éxample) now match; SQLite's `lower()` only folds ASCII, so both sides use the same Unicode case-fold (new SQL function `folio_casefold`, no schema change).
+- **Alerts by company:** macro reminders (symbol `MACRO`) are counted as "no company" instead of a company row with a dead button.
+- **Source URLs:** `https://127.1/`, `https://2130706433/`, `https://0x7f.0.0.1/` and trailing-dot hosts (`localhost.`) are now refused as private.
+- Checked: pytest 633 passed, node 411 pass, tsc clean; new tests for each. Not checked: the import-problems text on screen with a real refused import; not yet published or built as an installer.
+
 # December 4, 2026 — Financials chart says what the cash-flow trend plots
 
 - For operating cash flow and capital expenditures the quarterly trend only has first-quarter points (later 10-Q figures are year-to-date). The chart caption now says that, instead of "Latest N reported quarters".

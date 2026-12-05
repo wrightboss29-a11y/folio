@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { request } from './api';
-import { databaseImportBody, exportFileName, fileImportBody, isMissingEndpoint, parseExportFile, skippedLine, summariseResult, validDatabasePath, type ImportResult } from './moveYourDataLogic';
+import { databaseImportBody, exportFileName, fileImportBody, importMessage, isMissingEndpoint, parseExportFile, skippedLine, summariseResult, validDatabasePath, type ImportResult } from './moveYourDataLogic';
 import './move-your-data.css';
 
 type Source = { kind: 'file'; data: unknown } | { kind: 'db'; path: string };
@@ -16,7 +16,7 @@ export default function MoveYourData() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const fail = (e: unknown) => setMsg(isMissingEndpoint(e) ? 'This Folio service is too old to move data. Update the service first.' : String((e as Error)?.message || e));
+  const fail = (e: unknown) => setMsg(isMissingEndpoint(e) ? 'This Folio service is too old to move data. Update the service first.' : importMessage(e));
   const guard = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const preview = (s: Source) => guard(async () => { setSource(s); setResult(null); setResult((await run(s, true, overwrite)).result); });
   const download = () => guard(async () => {

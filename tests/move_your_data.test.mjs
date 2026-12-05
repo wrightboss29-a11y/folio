@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseExportFile, summariseResult, fileImportBody, validDatabasePath, exportFileName } from '../src/moveYourDataLogic.ts';
+import { importMessage, isMissingEndpoint, parseExportFile, summariseResult, fileImportBody, validDatabasePath, exportFileName } from '../src/moveYourDataLogic.ts';
 
 test('parseExportFile validates size and JSON', () => {
   assert.equal(parseExportFile(10, 'nope').ok, false);
@@ -18,4 +18,11 @@ test('request bodies and helpers', () => {
   assert.deepEqual(fileImportBody({ a: 1 }, true, false), { export: { a: 1 }, dry_run: true, overwrite_positions: false });
   assert.equal(validDatabasePath('  '), false);
   assert.match(exportFileName(new Date('2026-01-02T00:00:00Z')), /2026-01-02\.json$/);
+});
+test("only the router's own Not found means an old service; import problems are listed", () => {
+  assert.equal(isMissingEndpoint(new Error('Not found')), true);
+  assert.equal(isMissingEndpoint(new Error('That file was not found on this computer')), false);
+  const e = Object.assign(new Error('The import has problems; nothing was changed.'), { problems: [{ section: 'positions', symbol: 'AAPL', message: 'Shares must be positive' }] });
+  assert.deepEqual(importMessage(e).split('\n'), ['The import has problems; nothing was changed.', 'positions AAPL: Shares must be positive']);
+  assert.equal(importMessage(new Error('x')), 'x');
 });

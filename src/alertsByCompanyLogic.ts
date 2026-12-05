@@ -23,7 +23,7 @@ export function tallyByCompany(alerts: Alert[], timezone: string, limit = TOP_CO
     const ms = Date.parse(a.created_at);
     if (!Number.isNaN(ms) && ms < oldestMs) oldestMs = ms;
     const symbol = (a.symbol || '').trim().toUpperCase();
-    if (!symbol) { noSymbol++; continue; }
+    if (!symbol || symbol === 'MACRO') { noSymbol++; continue; } // MACRO marks a macro-event reminder, not a company
     const r = by.get(symbol) ?? { symbol, total: 0, unread: 0, last: null, lastMs: -Infinity };
     r.total++;
     if (!a.read_at) r.unread++;

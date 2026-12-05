@@ -72,7 +72,11 @@ def material_news_title(title):
 def public_url(value):
     value=str(value).strip();u=urllib.parse.urlsplit(value)
     if u.scheme!='https' or not u.hostname or u.username or u.password or u.port not in (None,443):raise ValueError('Use a public HTTPS source URL')
-    hostname=u.hostname.lower()
+    hostname=u.hostname.lower().rstrip('.')
+    if re.fullmatch(r'(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*',hostname):  # 127.1, 2130706433, 0x7f.0.0.1: no real domain is all numbers
+        try:hostname=socket.inet_ntoa(socket.inet_aton(hostname))
+        except OSError:raise ValueError('Use a public HTTPS source URL') from None
+        if not ipaddress.ip_address(hostname).is_global:raise ValueError('Private source addresses are not allowed')
     if hostname=='localhost' or hostname.endswith(('.localhost','.local','.internal','.ts.net')):raise ValueError('Source must be a public website')
     try:
         if not ipaddress.ip_address(hostname).is_global:raise ValueError('Private source addresses are not allowed')

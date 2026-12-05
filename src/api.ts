@@ -20,7 +20,7 @@ export async function request<T = unknown>(path: string, body?: unknown, method?
     const response = await fetch(base + path, { method: method || (body === undefined ? 'GET' : 'POST'), credentials: 'include', headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(25000) });
     const data = await response.json();
     if (!response.ok)
-        throw new Error(data.error || 'The monitor is unavailable');
+        throw Object.assign(new Error(data.error || 'The monitor is unavailable'), { problems: data.problems });
     return data;
 }
 export async function requestBlob(path: string): Promise<Blob> {

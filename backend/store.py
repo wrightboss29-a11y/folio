@@ -139,6 +139,7 @@ class Store:
         with self.lock:
             c=sqlite3.connect(self.path,timeout=20);c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');c.execute('PRAGMA synchronous=NORMAL') # safe with WAL and much cheaper per commit than FULL
             c.create_function('folio_source_url_identity',1,source_url_identity,deterministic=True)
+            c.create_function('folio_casefold',1,lambda s:'' if s is None else str(s).casefold(),deterministic=True)
             try:
                 if self._url_identity_ready and c.execute('SELECT 1 FROM event_url_identities WHERE needs_normalization=1 LIMIT 1').fetchone():
                     c.execute('UPDATE event_url_identities SET identity=COALESCE(folio_source_url_identity(identity),identity),needs_normalization=0 WHERE needs_normalization=1')

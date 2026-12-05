@@ -982,8 +982,8 @@ class LocalWebDiscovery:
         """Search saved lead metadata locally without contacting a provider."""
         if not isinstance(query, str) or not query.strip() or len(query) > 120:
             raise ValueError('Enter a saved-lead search of 1–120 characters')
-        term = query.strip().lower()
-        where = " OR ".join(f"instr(lower(COALESCE({column},'')), ?) > 0" for column in
+        term = query.strip().casefold()  # SQLite lower() only folds ASCII, so fold both sides with the same Unicode rule
+        where = " OR ".join(f"instr(folio_casefold({column}), ?) > 0" for column in
                             ('title', 'snippet', 'site', 'symbols', 'themes', 'queries', 'engines'))
         args = (term,) * 7
         count = self.store.rows(f'SELECT count(*) AS count FROM web_discovery_leads WHERE {where}', args)[0]['count']

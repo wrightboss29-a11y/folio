@@ -27,4 +27,10 @@ export function summariseResult(r: ImportResult): string[] {
   return lines;
 }
 export const skippedLine = (s: { section?: string; symbol?: string; reason?: string }) => [s.section, s.symbol].filter(Boolean).join(' ') + (s.reason ? `: ${s.reason}` : '');
-export const isMissingEndpoint = (e: unknown) => /not found|404/i.test(String((e as Error)?.message || e));
+// The service answers a refused import with `problems`; show the first few so the cause is visible.
+export const importMessage = (e: unknown) => {
+  const problems = ((e as { problems?: { section?: string; symbol?: string; message?: string }[] })?.problems || []).slice(0, 5);
+  const lines = problems.map(p => [p.section, p.symbol].filter(Boolean).join(' ') + (p.message ? `: ${p.message}` : ''));
+  return [String((e as Error)?.message || e), ...lines].join('\n');
+};
+export const isMissingEndpoint = (e: unknown) => /^not found$|^404\b/i.test(String((e as Error)?.message || e));

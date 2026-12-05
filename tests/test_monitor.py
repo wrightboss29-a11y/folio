@@ -312,7 +312,7 @@ class StoreCase(unittest.TestCase):
         event=feed_events(atom,'NVDA','IR')[0]
         self.assertIn('manufacturing agreement',event['summary'])
     def test_private_source_rejected(self):
-        for u in ['http://example.com','https://localhost/x','https://127.0.0.1/x','https://192.168.1.1','https://[::1]','https://user:pass@example.com','https://pc.ts.net']:
+        for u in ['http://example.com','https://localhost/x','https://127.0.0.1/x','https://192.168.1.1','https://[::1]','https://user:pass@example.com','https://pc.ts.net','https://127.1/','https://2130706433/','https://0x7f.0.0.1/','https://localhost./']:
             with self.assertRaises(ValueError,msg=u):public_url(u)
     def test_dns_private_rejected(self):
         with patch('socket.getaddrinfo',return_value=[(2,1,6,'',('127.0.0.1',443))]):

@@ -123,6 +123,9 @@ class WebDiscoveryTests(unittest.TestCase):
    self.assertGreaterEqual(result['count'],1)
    self.assertTrue(any(item['title']=='Chip supply report' for item in result['items']))
   self.assertEqual(self.discovery.search_saved("' OR 1=1 --")['count'],0)
+  self.discovery._save_leads({'items':[self.item('https://publisher.example/orsted',title='Ørsted offshore wind update')]},{'query':'wind','symbol':'','theme':'wind'},'2026-11-08T17:02:00+00:00')
+  self.assertEqual(self.discovery.search_saved('ørsted')['count'],1)  # SQLite lower() is ASCII-only; non-ASCII names must still match
+  self.assertEqual(self.discovery.search_saved('ØRSTED')['count'],1)
   with self.store.db() as connection:
    connection.execute("UPDATE web_discovery_leads SET original_urls=? WHERE title=?", ('[\"https://127.0.0.1/admin\",\"https://publisher.example/story\"]','Chip supply report'))
   self.assertEqual(self.discovery.search_saved('chip supply')['items'][0]['original_urls'],['https://publisher.example/story'])

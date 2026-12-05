@@ -5,5 +5,5 @@
 .move-row input{flex:1 1 220px;min-width:0}
 .move-result{margin-top:1rem;padding:.75rem;border:1px solid #cfd6d1;border-radius:8px;background:#fff;overflow-wrap:anywhere}
 .move-warn{color:#8a5a00}
-.move-msg{color:#1f3d2f;overflow-wrap:anywhere}
+.move-msg{color:#1f3d2f;overflow-wrap:anywhere;white-space:pre-line}
 .preset-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:4rem;z-index:50;display:flex;gap:.75rem;align-items:center;max-width:calc(100vw - 1.5rem);padding:.6rem .9rem;border-radius:8px;background:#fff;border:1px solid #cfd6d1;color:#1f3d2f}
