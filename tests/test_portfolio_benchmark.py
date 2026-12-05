@@ -54,6 +54,17 @@ class VsBenchmarkCase(unittest.TestCase):
         self.assertAlmostEqual(sum(h['points'] for h in r['holdings']), r['portfolio_pct'])  # the rows add up to the total: 7.5
         self.assertNotIn('holdings', portfolio_benchmark.get_vs_benchmark(Store(Path(self.tmp.name) / 'empty.sqlite3'), ''))
 
+    def test_rows_are_ordered_by_what_they_add_not_by_percent(self):
+        self.s.save_instrument({'symbol': 'BBB', 'name': 'BBB Inc', 'groups': [], 'status': 'watching', 'verified': True})
+        self.s.save_position({'symbol': 'AAA', 'quantity': 100, 'avg_cost': 1})
+        self.s.save_position({'symbol': 'BBB', 'quantity': 1, 'avg_cost': 1})
+        self.bars('AAA', [10, 10, 10, 10.5])  # +5% on a large holding
+        self.bars('BBB', [1, 1, 1, 1.2])  # +20% on a tiny one
+        self.bars('SPY', [500, 500, 500, 505])
+        r = portfolio_benchmark.get_vs_benchmark(self.s, 'days=30')
+        self.assertEqual([h['symbol'] for h in r['holdings']], ['AAA', 'BBB'])
+        self.assertAlmostEqual(sum(h['points'] for h in r['holdings']), r['portfolio_pct'])
+
     def test_missing_pieces_give_a_reason_not_a_number(self):
         self.assertEqual(portfolio_benchmark.get_vs_benchmark(self.s, '')['reason'], 'no_holdings')
         self.s.save_position({'symbol': 'AAA', 'quantity': 1, 'avg_cost': 1})

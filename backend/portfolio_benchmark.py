@@ -37,8 +37,8 @@ def get_vs_benchmark(store, query):
     closes = {(r['symbol'], r['date']): r['close'] for r in store.rows(
         f"SELECT symbol,date,close FROM bars WHERE date IN (?,?) AND symbol IN ({','.join('?' for _ in held)})", (first, last, *held))}
     # points: this holding's share of the portfolio's change (its value change over the portfolio's first value), so the rows add up to portfolio_pct.
-    rows = [{'symbol': s, 'pct': (closes[s, last] / closes[s, first] - 1) * 100, 'points': qty[s] * (closes[s, last] - closes[s, first]) / values[first] * 100}
-            for s in held if closes.get((s, first), 0) > 0 and (s, last) in closes]
+    rows = [{'symbol': s, 'pct': (closes[s, last] / closes[s, first] - 1) * 100 if closes[s, first] > 0 else None,  # shortcut: saved closes are always > 0 (put_bars refuses others)
+             'points': qty[s] * (closes[s, last] - closes[s, first]) / values[first] * 100} for s in held if (s, first) in closes and (s, last) in closes]
     out['holdings'] = sorted(rows, key=lambda r: (-r['points'], r['symbol']))
     return out
 
