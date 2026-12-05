@@ -7,3 +7,6 @@
 .abc-table thead th{border-top:0;font-size:11px;color:#5c675a;font-weight:600}
 .abc-link{font:inherit;font-weight:600;color:#26342c;background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline}
 @media (max-width:480px){.abc-panel{padding:14px}.abc-table{font-size:12px}}
+.abc-mute{font:inherit;font-size:12px;color:#26342c;background:#fff;border:1px solid #c9d3c4;border-radius:6px;padding:3px 8px;cursor:pointer}
+.abc-chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;font-size:13px}
+.abc-chips li{display:flex;align-items:center;gap:6px;background:#f2f5ef;border-radius:8px;padding:4px 8px}

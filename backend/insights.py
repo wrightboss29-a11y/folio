@@ -29,6 +29,7 @@ def ensure_tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS ticker_notes(symbol TEXT PRIMARY KEY,note TEXT NOT NULL DEFAULT '',tags_json TEXT NOT NULL DEFAULT '[]',updated_at TEXT NOT NULL)")
     c.execute('CREATE TABLE IF NOT EXISTS saved_searches(id TEXT PRIMARY KEY,name TEXT NOT NULL,query TEXT NOT NULL,scope TEXT NOT NULL,created_at TEXT NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS alert_cooldowns(kind TEXT PRIMARY KEY,hours REAL NOT NULL,updated_at TEXT NOT NULL)')
+    c.execute('CREATE TABLE IF NOT EXISTS alert_mutes(symbol TEXT PRIMARY KEY,created_at TEXT NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS instrument_archive_log(id INTEGER PRIMARY KEY AUTOINCREMENT,symbol TEXT NOT NULL,previous_status TEXT NOT NULL,previous_verified INTEGER NOT NULL,archived_at TEXT NOT NULL,restored_at TEXT)')
     c.execute('CREATE INDEX IF NOT EXISTS alerts_symbol_kind_idx ON alerts(symbol,kind,created_at)')
 
@@ -411,8 +412,31 @@ def save_cooldown(store, data):
     return {'kind': kind, 'hours': hours}
 
 
+# ---- per-company alert mute ---------------------------------------------------------------------------------------------
+
+def get_mutes(store, query):
+    _args(query, set())
+    return {'mutes': store.rows('SELECT symbol,created_at FROM alert_mutes ORDER BY symbol')}
+
+
+def save_mute(store, data):
+    """Stop Folio creating new alerts for one tracked company (muted=false lets them resume). Alerts already saved are kept."""
+    symbol = str(data.get('symbol') or '').strip().upper()
+    muted = data.get('muted')
+    if not isinstance(muted, bool):
+        raise ValueError('muted must be true or false')
+    if muted and not store.instrument(symbol):
+        raise ValueError('Unknown ticker')
+    with store.db() as c:
+        if muted:
+            c.execute('INSERT OR IGNORE INTO alert_mutes VALUES(?,?)', (symbol, now()))
+        else:
+            c.execute('DELETE FROM alert_mutes WHERE symbol=?', (symbol,))
+    return {'symbol': symbol, 'muted': muted}
+
+
 GET_ROUTES = {'/api/notes': get_notes, '/api/saved-searches': get_saved_searches, '/api/search': search, '/api/alerts/digest': alert_digest,
               '/api/portfolio/history': portfolio_history, '/api/sources/health': source_health, '/api/freshness': freshness,
-              '/api/instruments/archived': archived_instruments, '/api/alert-cooldowns': get_cooldowns}
-POST_ROUTES = {'/api/notes': save_note, '/api/saved-searches': save_search, '/api/alert-cooldowns': save_cooldown,
+              '/api/instruments/archived': archived_instruments, '/api/alert-cooldowns': get_cooldowns, '/api/alert-mutes': get_mutes}
+POST_ROUTES = {'/api/notes': save_note, '/api/saved-searches': save_search, '/api/alert-cooldowns': save_cooldown, '/api/alert-mutes': save_mute,
                '/api/instruments/bulk': bulk_instruments, '/api/import/watchlist-csv': import_watchlist_csv}

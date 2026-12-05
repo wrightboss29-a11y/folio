@@ -197,6 +197,21 @@ class InsightsCase(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 insights.bulk_instruments(self.s, bad)
 
+    def test_muted_company_gets_no_new_alerts_and_unmute_restores_them(self):
+        with self.assertRaisesRegex(ValueError, 'Unknown ticker'):
+            insights.save_mute(self.s, {'symbol': 'ZZZZ', 'muted': True})
+        with self.assertRaisesRegex(ValueError, 'true or false'):
+            insights.save_mute(self.s, {'symbol': 'AAPL', 'muted': 'yes'})
+        insights.save_mute(self.s, {'symbol': 'aapl', 'muted': True})
+        self.assertEqual([m['symbol'] for m in insights.get_mutes(self.s, '')['mutes']], ['AAPL'])
+        self.s.create_alert('a1', None, 'AAPL', 'price_above', 'muted', '', '')
+        self.s.create_alert('m1', None, 'MSFT', 'price_above', 'not muted', '', '')
+        self.assertEqual([a['id'] for a in self.s.rows('SELECT id FROM alerts')], ['m1'])
+        insights.save_mute(self.s, {'symbol': 'AAPL', 'muted': False})
+        self.assertEqual(insights.get_mutes(self.s, '')['mutes'], [])
+        self.s.create_alert('a2', None, 'AAPL', 'price_above', 'back', '', '')
+        self.assertEqual(sorted(a['id'] for a in self.s.rows('SELECT id FROM alerts')), ['a2', 'm1'])
+
     def test_cooldown_setting_validates_and_removes(self):
         with self.assertRaises(ValueError):
             insights.save_cooldown(self.s, {'kind': 'nonsense', 'hours': 1})

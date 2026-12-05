@@ -1,3 +1,9 @@
+# December 5, 2026 — Mute a company's alerts
+
+- **New:** on Alerts, "Alerts by company" has a Mute / Unmute button per company, and a "Muted" list below it. While a company is muted Folio creates no new alerts for it (rule crossings, filings, news, company events). Alerts already saved stay, and unmuting lets new ones through again. This was the "per-company mute" listed as not built earlier.
+- **How:** new table `alert_mutes` (additive, `IF NOT EXISTS`), `GET/POST /api/alert-mutes`. Only tracked tickers can be muted. Against an older service the buttons stay hidden.
+- Checked: pytest 636 passed (new test for mute, unmute and unknown ticker), tsc clean. Not included: mutes are not part of the data export/import yet; a muted company's missed alerts are not queued for later.
+
 # December 5, 2026 — Report times and alert thresholds accept plain digits only
 
 - **Scheduled reports:** a time typed with non-ASCII digits (e.g. `1١:00`) used to pass validation and made a second slot key for the same clock time, so the same report could run twice. Times now take 0-9 only.
