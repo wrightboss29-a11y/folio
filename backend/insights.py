@@ -14,6 +14,7 @@ import secrets
 import urllib.parse
 from zoneinfo import ZoneInfo
 
+from . import alert_rule_stats
 from .indicators import finite
 from .store import RULE_KINDS, Store, UTC, now, parse_time
 
@@ -21,7 +22,8 @@ TICKER = re.compile(r'[A-Z0-9][A-Z0-9.\-]{0,31}')
 SEARCH_SCOPES = ('all', 'tickers', 'notes', 'events', 'alerts')
 # Read-only answers that may be revalidated with If-None-Match (see etag_path in extras).
 ETAG_PATHS = {'/api/alerts', '/api/events/history', '/api/positions/removed', '/api/ui-presets', '/api/notes', '/api/saved-searches',
-              '/api/alert-cooldowns', '/api/instruments/archived', '/api/alerts/digest', '/api/portfolio/history', '/api/sources/health'}
+              '/api/alert-cooldowns', '/api/instruments/archived', '/api/alerts/digest', '/api/portfolio/history', '/api/sources/health',
+              '/api/alerts/by-rule'}
 ETAG_PREFIXES = ('/api/history/', '/api/financials/')
 
 
@@ -438,6 +440,7 @@ def save_mute(store, data):
 
 GET_ROUTES = {'/api/notes': get_notes, '/api/saved-searches': get_saved_searches, '/api/search': search, '/api/alerts/digest': alert_digest,
               '/api/portfolio/history': portfolio_history, '/api/sources/health': source_health, '/api/freshness': freshness,
-              '/api/instruments/archived': archived_instruments, '/api/alert-cooldowns': get_cooldowns, '/api/alert-mutes': get_mutes}
+              '/api/instruments/archived': archived_instruments, '/api/alert-cooldowns': get_cooldowns, '/api/alert-mutes': get_mutes,
+              **alert_rule_stats.GET_ROUTES}
 POST_ROUTES = {'/api/notes': save_note, '/api/saved-searches': save_search, '/api/alert-cooldowns': save_cooldown, '/api/alert-mutes': save_mute,
                '/api/instruments/bulk': bulk_instruments, '/api/import/watchlist-csv': import_watchlist_csv}
