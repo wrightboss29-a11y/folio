@@ -14,7 +14,7 @@ import secrets
 import urllib.parse
 from zoneinfo import ZoneInfo
 
-from . import alert_rule_stats, coverage_gaps, portfolio_benchmark, price_drawdowns, price_streaks
+from . import alert_rule_stats, coverage_gaps, portfolio_benchmark, portfolio_monthly, price_big_moves, price_drawdowns, price_gaps, price_streaks
 from .indicators import finite
 from .store import RULE_KINDS, Store, UTC, now, parse_time
 
@@ -450,6 +450,7 @@ def save_mute(store, data):
 GET_ROUTES = {'/api/notes': get_notes, '/api/saved-searches': get_saved_searches, '/api/search': search, '/api/alerts/digest': alert_digest,
               '/api/portfolio/history': portfolio_history, '/api/sources/health': source_health, '/api/freshness': freshness,
               '/api/instruments/archived': archived_instruments, '/api/alert-cooldowns': get_cooldowns, '/api/alert-mutes': get_mutes,
-              **alert_rule_stats.GET_ROUTES, **coverage_gaps.GET_ROUTES, **price_streaks.GET_ROUTES, **price_drawdowns.GET_ROUTES, **portfolio_benchmark.GET_ROUTES}
+              **alert_rule_stats.GET_ROUTES, **coverage_gaps.GET_ROUTES, **price_streaks.GET_ROUTES, **price_drawdowns.GET_ROUTES, **portfolio_benchmark.GET_ROUTES,
+              **portfolio_monthly.GET_ROUTES, **price_gaps.GET_ROUTES, **price_big_moves.GET_ROUTES}
 POST_ROUTES = {'/api/notes': save_note, '/api/saved-searches': save_search, '/api/alert-cooldowns': save_cooldown, '/api/alert-mutes': save_mute,
                '/api/instruments/bulk': bulk_instruments, '/api/import/watchlist-csv': import_watchlist_csv}

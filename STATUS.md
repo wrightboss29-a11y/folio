@@ -1,3 +1,10 @@
+# December 5, 2026 — Opening gaps, biggest single-session moves, month by month
+
+- **Technicals:** "Opening gaps" lists watched companies whose latest saved session opened furthest from the previous saved close (`GET /api/gaps`), with how the session went after the open. Bars with no recorded open (open, high, low and close all equal) and sessions more than 5 days apart are skipped.
+- **Technicals:** "Biggest single-session moves" lists the largest rises and falls from one saved close to the next over the last year (`GET /api/big-moves`). Closes are as the price source adjusted them, so a split it has not adjusted would show as a large move; sessions more than 5 days apart are skipped.
+- **Portfolio:** "Month by month" shows each calendar month's change for today's holdings and for SPY on the same saved closes (`GET /api/portfolio/monthly`). A month with no close in the month before starts at its first shared close and is marked. Today's share counts, so not a record of past performance.
+- Read-only; no schema change, new data source or dependency. Built by three agents in parallel; full suites and UI audit below. Not seen with real price history.
+
 # December 5, 2026 — What each holding added to the change
 
 - **Portfolio:** the per-holding table in "Your holdings vs SPY" gains an "Adds to total, points" column: each holding's value change over the shared dates as a share of the portfolio's first value, so the column adds up to the portfolio's change. Rows are now ordered by that contribution. Same saved closes and today's share counts as before; "—" when an older service sends no figure. No new data, schema or dependency.
