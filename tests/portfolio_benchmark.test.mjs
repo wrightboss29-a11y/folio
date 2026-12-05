@@ -19,8 +19,8 @@ test('missing data explains itself and shows no numbers', () => {
   assert.equal(vsBenchmarkView({ ...ok, portfolio_pct: null, reason: 'odd' }).message, 'No comparison is available for this range.');
 });
 test('each holding with its gap to SPY in points; bad rows dropped', () => {
-  const v = vsBenchmarkView({ ...ok, holdings: [{ symbol: 'BBB', pct: 10 }, { symbol: 'AAA', pct: 2 }, { symbol: 'CCC', pct: null }, null] });
-  assert.deepEqual(v.rows, [{ symbol: 'BBB', change: '+10.00%', vs: '+5.50' }, { symbol: 'AAA', change: '+2.00%', vs: '−2.50' }]);
+  const v = vsBenchmarkView({ ...ok, holdings: [{ symbol: 'BBB', pct: 10, points: 6.25 }, { symbol: 'AAA', pct: 2 }, { symbol: 'CCC', pct: null }, null] });
+  assert.deepEqual(v.rows, [{ symbol: 'BBB', change: '+10.00%', vs: '+5.50', adds: '+6.25' }, { symbol: 'AAA', change: '+2.00%', vs: '−2.50', adds: '—' }]); // no points from an older service
 });
 test('largest falls when the service sends them', () => {
   assert.equal(vsBenchmarkView({ ...ok, portfolio_max_fall_pct: -8.123, benchmark_max_fall_pct: 0 }).falls,

@@ -40,7 +40,7 @@ class VsBenchmarkCase(unittest.TestCase):
 
     def test_each_holding_over_the_same_dates(self):
         self.s.save_instrument({'symbol': 'BBB', 'name': 'BBB Inc', 'groups': [], 'status': 'watching', 'verified': True})
-        self.s.save_position({'symbol': 'AAA', 'quantity': 1, 'avg_cost': 1})
+        self.s.save_position({'symbol': 'AAA', 'quantity': 2, 'avg_cost': 1})
         self.s.save_position({'symbol': 'BBB', 'quantity': 1, 'avg_cost': 1})
         self.bars('AAA', [5, 10, 11, 9])
         self.bars('BBB', [None, 20, 21, 25])  # its gap moves the shared window to start on the second date
@@ -49,6 +49,9 @@ class VsBenchmarkCase(unittest.TestCase):
         self.assertEqual([h['symbol'] for h in r['holdings']], ['BBB', 'AAA'])
         self.assertAlmostEqual(r['holdings'][0]['pct'], 25.0)
         self.assertAlmostEqual(r['holdings'][1]['pct'], -10.0)  # 10 -> 9, not 5 -> 9
+        self.assertAlmostEqual(r['holdings'][0]['points'], 12.5)  # (25-20) / first value 40
+        self.assertAlmostEqual(r['holdings'][1]['points'], -5.0)  # 2 x (9-10) / 40
+        self.assertAlmostEqual(sum(h['points'] for h in r['holdings']), r['portfolio_pct'])  # the rows add up to the total: 7.5
         self.assertNotIn('holdings', portfolio_benchmark.get_vs_benchmark(Store(Path(self.tmp.name) / 'empty.sqlite3'), ''))
 
     def test_missing_pieces_give_a_reason_not_a_number(self):

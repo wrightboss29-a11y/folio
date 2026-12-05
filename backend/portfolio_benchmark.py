@@ -32,11 +32,14 @@ def get_vs_benchmark(store, query):
     out.update(start=first, end=last, portfolio_pct=(values[last] / values[first] - 1) * 100, benchmark_pct=(spy[last] / spy[first] - 1) * 100,
                portfolio_max_fall_pct=max_fall([values[d] for d in dates]), benchmark_max_fall_pct=max_fall([spy[d] for d in dates]))
     # Every holding has a saved close on both dates (a date counts in values only then), so each row covers the same window.
-    held = [r['symbol'] for r in store.rows('SELECT symbol FROM positions WHERE quantity>0')]
+    qty = {r['symbol']: r['quantity'] for r in store.rows('SELECT symbol,quantity FROM positions WHERE quantity>0')}
+    held = list(qty)
     closes = {(r['symbol'], r['date']): r['close'] for r in store.rows(
         f"SELECT symbol,date,close FROM bars WHERE date IN (?,?) AND symbol IN ({','.join('?' for _ in held)})", (first, last, *held))}
-    rows = [{'symbol': s, 'pct': (closes[s, last] / closes[s, first] - 1) * 100} for s in held if closes.get((s, first), 0) > 0 and (s, last) in closes]
-    out['holdings'] = sorted(rows, key=lambda r: (-r['pct'], r['symbol']))
+    # points: this holding's share of the portfolio's change (its value change over the portfolio's first value), so the rows add up to portfolio_pct.
+    rows = [{'symbol': s, 'pct': (closes[s, last] / closes[s, first] - 1) * 100, 'points': qty[s] * (closes[s, last] - closes[s, first]) / values[first] * 100}
+            for s in held if closes.get((s, first), 0) > 0 and (s, last) in closes]
+    out['holdings'] = sorted(rows, key=lambda r: (-r['points'], r['symbol']))
     return out
 
 

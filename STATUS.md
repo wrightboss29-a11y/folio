@@ -1,3 +1,8 @@
+# December 5, 2026 — What each holding added to the change
+
+- **Portfolio:** the per-holding table in "Your holdings vs SPY" gains an "Adds to total, points" column: each holding's value change over the shared dates as a share of the portfolio's first value, so the column adds up to the portfolio's change. Rows are now ordered by that contribution. Same saved closes and today's share counts as before; "—" when an older service sends no figure. No new data, schema or dependency.
+- Checked: 5 backend tests (the rows add up to the total) and 5 node tests; full suites and UI audit below. Not seen with real holdings.
+
 # December 5, 2026 — Each holding vs SPY
 
 - **Portfolio:** the "Your holdings vs SPY" panel now lists each holding's change over the same first and last dates as the totals, with its gap to SPY in percentage points (shown when you hold two or more). Rows come only from saved closes on those two dates, which every holding has by construction; nothing is filled in.
