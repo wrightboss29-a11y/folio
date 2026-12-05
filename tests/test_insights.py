@@ -212,6 +212,27 @@ class InsightsCase(unittest.TestCase):
         self.s.create_alert('a2', None, 'AAPL', 'price_above', 'back', '', '')
         self.assertEqual(sorted(a['id'] for a in self.s.rows('SELECT id FROM alerts')), ['a2', 'm1'])
 
+    def test_csv_import_reads_a_bom_and_never_turns_other_letters_into_tickers(self):
+        dry = insights.import_watchlist_csv(self.s, {'csv': '\ufeffSymbol,Name\nZZZQ,Zed\n'})
+        self.assertEqual([n['symbol'] for n in dry['new']], ['ZZZQ'])
+        bad = insights.import_watchlist_csv(self.s, {'csv': 'Symbol\n\u00df\n\u017fpy\n'})
+        self.assertEqual(bad['new'], [])
+        self.assertEqual(len(bad['errors']), 2)  # 'ss' and 'spy' would otherwise look like real tickers
+        with self.assertRaises(ValueError):
+            self.s.save_instrument({'symbol': '\u00df', 'name': 'x'})
+        with self.assertRaisesRegex(ValueError, 'Add the instrument first'):
+            self.s.save_position({'symbol': '\u00df', 'quantity': 1, 'avg_cost': 1})
+
+    def test_tiny_share_counts_are_refused_instead_of_removing_the_holding(self):
+        self.s.save_position({'symbol': 'AAPL', 'quantity': 2, 'avg_cost': 1})
+        for q in ('1e-400', 1e-9, '1e-7'):
+            with self.assertRaisesRegex(ValueError, 'too small'):
+                self.s.save_position({'symbol': 'AAPL', 'quantity': q, 'avg_cost': 1})
+        self.assertEqual(self.s.rows('SELECT quantity FROM positions')[0]['quantity'], 2)  # nothing was archived
+        self.s.save_position({'symbol': 'AAPL', 'quantity': 0.000001, 'avg_cost': 1})
+        self.s.save_position({'symbol': 'AAPL', 'quantity': '0e5', 'avg_cost': 1})  # an explicit zero still removes
+        self.assertEqual(self.s.rows('SELECT * FROM positions'), [])
+
     def test_cooldown_setting_validates_and_removes(self):
         with self.assertRaises(ValueError):
             insights.save_cooldown(self.s, {'kind': 'nonsense', 'hours': 1})

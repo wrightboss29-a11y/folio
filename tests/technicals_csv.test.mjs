@@ -19,3 +19,10 @@ test('technicals CSV: one row per company, missing readings stay empty, text cel
   assert.equal(aaa[at('20-session drawdown %')], '"-3.25"');
   assert.ok(lines[2].split(',').slice(2).every(c => c === ''));
 });
+test('technicals CSV: column titles are not formula-guarded, company names still are', () => {
+  const csv = technicalsCsv([{ symbol: 'AAA', name: '-Dash Corp', indicators: {} }]);
+  const [header, row] = csv.replace('﻿', '').trimEnd().split('\r\n');
+  assert.ok(header.includes('"+DI 14"') && header.includes('"-DI 14"'));
+  assert.ok(!header.includes("'"));
+  assert.ok(row.includes(`"'-Dash Corp"`));
+});

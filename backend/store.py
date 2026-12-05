@@ -189,7 +189,8 @@ class Store:
     def save_instrument(self,payload):
         import re
         if not isinstance(payload.get('symbol',''),str) or not isinstance(payload.get('name',''),str):raise ValueError('Symbol and name must be text')
-        symbol=str(payload.get('symbol','')).strip().upper()
+        symbol=str(payload.get('symbol','')).strip()
+        symbol=symbol.upper() if symbol.isascii() else symbol  # 'ß'.upper() is 'SS'; non-ASCII must fail the check below
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,31}',symbol):raise ValueError('Use a ticker or a short unresolved identifier')
         name=str(payload.get('name','')).strip()
         groups=payload.get('groups',[]);status=payload.get('status','watching')
@@ -213,9 +214,10 @@ class Store:
                 (symbol,name,json.dumps(groups),status,int(verified),cik.zfill(10) if cik else existing['cik'] if existing else None))
         return symbol
     def save_position(self,p):
-        symbol=str(p.get('symbol','')).upper();i=self.instrument(symbol)
+        symbol=str(p.get('symbol',''));symbol=symbol.upper() if symbol.isascii() else symbol;i=self.instrument(symbol)
         if not i:raise ValueError('Add the instrument first')
         q=finite(p.get('quantity'),'quantity',0);cost=finite(p.get('avg_cost'),'average cost',0)
+        if 0<q<1e-6 or q==0 and isinstance(p.get('quantity'),str) and re.search(r'[1-9]',p['quantity'].split('e')[0].split('E')[0]):raise ValueError('Quantity is too small to show; use at least 0.000001 shares or 0 to remove')  # also catches '1e-400', which float() turns into 0
         # Finite but absurd values would overflow portfolio totals to infinity and make the whole state unreadable.
         if q>1e12 or cost>1e9:raise ValueError('Quantity or average cost is larger than Folio can total safely')
         if q>0 and i['status'] in ['sold','archived','unverified']:raise ValueError('Verify and reactivate this instrument before adding a holding')

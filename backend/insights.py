@@ -220,6 +220,7 @@ def import_watchlist_csv(store, data):
         raise ValueError('dry_run must be true or false')
     if not isinstance(text, str) or not text.strip() or len(text) > 100_000:
         raise ValueError('Send the CSV text (at most 100000 characters)')
+    text = text.lstrip('\ufeff')  # Folio's own CSV export starts with a byte-order mark; str.strip() does not remove it
     try:
         first = next((l for l in text.splitlines() if l.strip()), '')
         delimiter = max(',;\t|', key=lambda d: (first.count(d), d == ','))  # spreadsheet exports in many locales use ; or tab
@@ -248,7 +249,8 @@ def import_watchlist_csv(store, data):
         return row[i] if i is not None and i < len(row) else ''
     new, skipped, errors, seen = [], [], [], set()
     for n, row in zip(lines, rows):
-        symbol = cell(row, 'symbol').upper()
+        symbol = cell(row, 'symbol')
+        symbol = symbol.upper() if symbol.isascii() else symbol  # upper() turns 'ß' into 'SS' and 'ſ' into 'S': never make a ticker out of another letter
         if not TICKER.fullmatch(symbol):
             errors.append({'row': n, 'symbol': symbol or None, 'message': 'Invalid ticker.'})
             continue

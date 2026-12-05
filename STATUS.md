@@ -1,3 +1,11 @@
+# December 5, 2026 — CSV and holdings input fixes
+
+- **Technicals CSV:** the column titles "+DI 14" and "-DI 14" no longer get a stray apostrophe (the formula guard now covers data cells only; a company name starting with + or - is still guarded).
+- **Watchlist CSV import:** a file starting with a byte-order mark (Folio's own CSV export does) is read correctly through the service instead of failing on the first header.
+- **Tickers:** non-ASCII letters are refused instead of case-folding into another ticker (`ß` became `SS`, `ſ` became `S`) in CSV import, adding a ticker and saving a holding.
+- **Holdings:** a share count below 0.000001, or a text like `1e-400` that rounds to 0, is refused. Before, `1e-400` silently removed the holding and 1e-9 saved a holding that showed as 0 shares. An explicit 0 still removes it.
+- Checked: pytest 646 passed, node 417 pass, tsc clean; a test for each. Left alone: the delimiter guess counting characters inside quotes on a headerless file (rare), and download filenames using the UTC date. No screen change, so no UI audit.
+
 # December 5, 2026 — "Rules that fired" panel, alerts-by-rule endpoint and alerts guide
 
 - **Rules that fired (Alerts):** a panel under "Alerts by company" listing, for the last 30 days, each rule that raised alerts, how many, and when last. It only counts alerts where one rule is known (see the entry below), so filings, news and reminders are not in it; the panel says so. It hides itself on an older service.

@@ -57,13 +57,16 @@ function cell(value: string | number | null | undefined) {
   return `"${text.replaceAll('"', '""')}"`;
 }
 
+/** Column titles are ours, so they skip the formula guard (it would turn "+DI 14" into "'+DI 14"). */
+const title = (value: string) => `"${value.replaceAll('"', '""')}"`;
+
 /** Every Technicals reading as shown in the table. A reading the service could not compute stays an empty cell. */
 export function technicalsCsv(items: Instrument[]) {
   const ind = (item: Instrument, key: string) => item.indicators?.[key];
   const keys: [string, string][] = [['RSI 14', 'rsi14'], ['MACD', 'macd'], ['MACD signal', 'macd_signal'], ['SMA 20', 'sma20'], ['SMA 50', 'sma50'], ['52-week average', 'sma252'], ['Vs 52-week average %', 'vs_sma252_pct'], ['52-week range %', 'range52_pct'], ['21-session return %', 'return21_pct'], ['63-session return %', 'return63_pct'], ['20-session annualized volatility %', 'volatility20_pct'], ['ATR 14 / price %', 'atr14_pct'], ['Bollinger %B', 'bb_pct_b20'], ['Bollinger width %', 'bb_width20_pct'], ['ADX 14', 'adx14'], ['+DI 14', 'di_plus14'], ['-DI 14', 'di_minus14'], ['20-session drawdown %', 'drawdown20']];
   const rows: (string | number | null | undefined)[][] = [['Symbol', 'Name', ...keys.map(([label]) => label)]];
   for (const item of items) rows.push([item.symbol, item.name, ...keys.map(([, key]) => ind(item, key))]);
-  return '\ufeff' + rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  return '\ufeff' + rows.map((row, r) => row.map(r ? cell : v => title(String(v))).join(',')).join('\r\n') + '\r\n';
 }
 
 export function watchlistCsv(items: Instrument[]) {
