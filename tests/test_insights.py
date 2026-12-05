@@ -212,6 +212,26 @@ class InsightsCase(unittest.TestCase):
         self.s.create_alert('a2', None, 'AAPL', 'price_above', 'back', '', '')
         self.assertEqual(sorted(a['id'] for a in self.s.rows('SELECT id FROM alerts')), ['a2', 'm1'])
 
+    def test_a_temporary_mute_ends_by_itself_and_stays_out_of_exports(self):
+        from backend import extras
+        for bad in (0, 366, 1.5, True, '7'):
+            with self.assertRaisesRegex(ValueError, 'days'):
+                insights.save_mute(self.s, {'symbol': 'AAPL', 'muted': True, 'days': bad})
+        r = insights.save_mute(self.s, {'symbol': 'AAPL', 'muted': True, 'days': 7})
+        self.assertTrue(r['until'])
+        self.assertEqual(insights.get_mutes(self.s, '')['mutes'][0]['until'], r['until'])
+        self.s.create_alert('t1', None, 'AAPL', 'price_above', 'muted', '', '')
+        self.assertEqual(self.s.rows('SELECT id FROM alerts'), [])
+        self.assertEqual(extras.full_export(self.s)['alert_mutes'], [])  # a temporary mute is not exported
+        with self.s.db() as c:  # the time passes
+            c.execute("UPDATE alert_mutes SET until='2020-01-01T00:00:00+00:00'")
+        self.assertEqual(insights.get_mutes(self.s, '')['mutes'], [])
+        self.s.create_alert('t2', None, 'AAPL', 'price_above', 'back', '', '')
+        self.assertEqual([a['id'] for a in self.s.rows('SELECT id FROM alerts')], ['t2'])
+        insights.save_mute(self.s, {'symbol': 'AAPL', 'muted': True})  # muting again, now with no end date
+        self.assertIsNone(insights.get_mutes(self.s, '')['mutes'][0]['until'])
+        self.assertEqual(extras.full_export(self.s)['alert_mutes'], ['AAPL'])
+
     def test_csv_import_reads_a_bom_and_never_turns_other_letters_into_tickers(self):
         dry = insights.import_watchlist_csv(self.s, {'csv': '\ufeffSymbol,Name\nZZZQ,Zed\n'})
         self.assertEqual([n['symbol'] for n in dry['new']], ['ZZZQ'])

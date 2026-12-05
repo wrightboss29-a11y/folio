@@ -1,3 +1,9 @@
+# December 5, 2026 — Mute a company for a few days
+
+- Alerts by company now has a "Mute for" choice (until I unmute / 1 day / 7 days / 30 days). A timed mute ends by itself and the Muted list shows "AAPL until Dec 12". Muting again with another choice changes the end.
+- **Service:** `POST /api/alert-mutes` takes an optional whole number `days` (1-365). New nullable column `alert_mutes.until` (additive; added only when missing). Timed mutes are not exported, because they are short-lived; permanent mutes still are.
+- Checked: pytest 646+ and node tests, tsc; a test covers bad `days`, ending, export and re-muting. Not checked: the control with a real timed mute on screen beyond the audit's presence check.
+
 # December 5, 2026 — CSV and holdings input fixes
 
 - **Technicals CSV:** the column titles "+DI 14" and "-DI 14" no longer get a stray apostrophe (the formula guard now covers data cells only; a company name starting with + or - is still guarded).

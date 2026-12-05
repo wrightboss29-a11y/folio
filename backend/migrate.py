@@ -207,7 +207,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
     if not isinstance(incoming_mutes, list) or not all(isinstance(s, str) for s in incoming_mutes):
         problem('alert_mutes', None, 'Muted companies must be a list of tickers.')
     else:
-        have_mutes = {r['symbol'] for r in store.rows('SELECT symbol FROM alert_mutes')}
+        have_mutes = {r['symbol'] for r in store.rows('SELECT symbol FROM alert_mutes WHERE until IS NULL OR until>?', (now(),))}
         for symbol in dict.fromkeys(s.strip().upper() for s in incoming_mutes[:5000]):
             if symbol in have_mutes:
                 skip('alert_mutes', symbol, 'already muted')
@@ -250,7 +250,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
                 c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)', (symbol, q, cost, now()))
             c.executemany('INSERT INTO rules VALUES(?,?,?,?,?,?)', rule_writes)
             c.executemany('UPDATE rules SET enabled=?,threshold=? WHERE id=?', rule_updates)
-            c.executemany('INSERT OR IGNORE INTO alert_mutes VALUES(?,?)', [(s, now()) for s in mute_writes])
+            c.executemany('INSERT INTO alert_mutes(symbol,created_at) VALUES(?,?) ON CONFLICT(symbol) DO UPDATE SET until=NULL', [(s, now()) for s in mute_writes])
             applied['feeds'] = sum(c.execute('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,?)', row).rowcount for row in feed_writes)
             if merged:
                 store.write_settings(c, merged, setting_writes)

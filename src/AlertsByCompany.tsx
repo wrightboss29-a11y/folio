@@ -1,26 +1,28 @@
 import { useEffect, useState } from 'react';
 import { request } from './api';
 import type { Alert } from './types';
-import { ALERTS_CAP, tallyByCompany } from './alertsByCompanyLogic';
+import { ALERTS_CAP, dayInZone, tallyByCompany } from './alertsByCompanyLogic';
 import './alerts-by-company.css';
 
 export default function AlertsByCompany({ alerts, timezone, onCompany }: { alerts: Alert[]; timezone: string; onCompany: (symbol: string) => void }) {
   const { rows, shown, noSymbol, oldest } = tallyByCompany(alerts, timezone);
   // null = the service has no mute endpoint (older service) or it could not be read: the buttons stay hidden rather than guess.
-  const [muted, setMuted] = useState<string[] | null>(null);
+  const [mutes, setMutes] = useState<{ symbol: string; until: string | null }[] | null>(null);
+  const [days, setDays] = useState('');
   const [msg, setMsg] = useState('');
   useEffect(() => {
     let live = true;
-    request<{ mutes: { symbol: string }[] }>('/api/alert-mutes').then(d => live && setMuted(d.mutes.map(m => m.symbol)), () => live && setMuted(null));
+    request<{ mutes: { symbol: string; until?: string | null }[] }>('/api/alert-mutes').then(d => live && setMutes(d.mutes.map(m => ({ symbol: m.symbol, until: m.until ?? null }))), () => live && setMutes(null));
     return () => { live = false; };
   }, []);
   const mute = async (symbol: string, on: boolean) => {
     try {
-      await request('/api/alert-mutes', { symbol, muted: on });
-      setMuted(m => (on ? [...(m || []), symbol] : (m || []).filter(s => s !== symbol)).sort());
+      const r = await request<{ until?: string | null }>('/api/alert-mutes', { symbol, muted: on, ...(on && days ? { days: Number(days) } : {}) });
+      setMutes(m => [...(m || []).filter(x => x.symbol !== symbol), ...(on ? [{ symbol, until: r.until ?? null }] : [])].sort((a, b) => a.symbol.localeCompare(b.symbol)));
       setMsg('');
     } catch (e) { setMsg(String((e as Error)?.message || e)); }
   };
+  const muted = mutes && mutes.map(m => m.symbol);
   const isMuted = (s: string) => !!muted?.includes(s);
   return <section className="panel abc-panel" aria-label="Alerts by company">
     <h2>Alerts by company</h2>
@@ -35,9 +37,10 @@ export default function AlertsByCompany({ alerts, timezone, onCompany }: { alert
             {muted && <td><button type="button" className="abc-mute" aria-pressed={isMuted(r.symbol)} aria-label={`${isMuted(r.symbol) ? 'Unmute' : 'Mute'} ${r.symbol}`} onClick={() => mute(r.symbol, !isMuted(r.symbol))}>{isMuted(r.symbol) ? 'Unmute' : 'Mute'}</button></td>}</tr>)}</tbody>
         </table></div> : <p className="abc-note">None of these alerts are tied to a company.</p>}
     </>}
-    {muted && <div className="abc-muted">
-      <p className="abc-note">{muted.length ? 'Muted: Folio creates no new alerts for these companies. Alerts already saved stay.' : 'Muting a company stops new alerts for it; alerts already saved stay.'}</p>
-      {muted.length > 0 && <ul className="abc-chips">{muted.map(s => <li key={s}>{s} <button type="button" className="abc-mute" aria-label={`Unmute ${s}`} onClick={() => mute(s, false)}>Unmute</button></li>)}</ul>}
+    {mutes && <div className="abc-muted">
+      <label className="abc-note">Mute for <select value={days} onChange={e => setDays(e.target.value)} aria-label="How long to mute a company"><option value="">until I unmute</option><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option></select></label>
+      <p className="abc-note">{mutes.length ? 'Muted: Folio creates no new alerts for these companies. Alerts already saved stay.' : 'Muting a company stops new alerts for it; alerts already saved stay.'}</p>
+      {mutes.length > 0 && <ul className="abc-chips">{mutes.map(m => <li key={m.symbol}>{m.symbol}{m.until ? ` until ${dayInZone(m.until, timezone) ?? '—'}` : ''} <button type="button" className="abc-mute" aria-label={`Unmute ${m.symbol}`} onClick={() => mute(m.symbol, false)}>Unmute</button></li>)}</ul>}
       {msg && <p className="abc-note" role="status">{msg}</p>}
     </div>}
   </section>;

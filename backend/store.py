@@ -555,7 +555,7 @@ class Store:
         return f'{r["kind"].replace("_"," ")}'+(f' {r["threshold"]:g}' if r['threshold'] is not None else '')+f' · {scope}'
     def create_alert(self,id,event_id,symbol,kind,title,body,url,rule=None):
         with self.db() as c:
-            if symbol and c.execute('SELECT 1 FROM alert_mutes WHERE symbol=?',(symbol,)).fetchone():return  # the user muted this company
+            if symbol and c.execute('SELECT 1 FROM alert_mutes WHERE symbol=? AND (until IS NULL OR until>?)',(symbol,now())).fetchone():return  # the user muted this company
             # Optional per-kind cooldown (alert_cooldowns): skip a repeat for the same ticker and kind inside the window.
             cooldown=c.execute('SELECT hours FROM alert_cooldowns WHERE kind=?',(kind,)).fetchone()
             if cooldown and symbol and c.execute('SELECT 1 FROM alerts WHERE symbol=? AND kind=? AND created_at>? LIMIT 1',(symbol,kind,(dt.datetime.now(UTC)-dt.timedelta(hours=cooldown['hours'])).isoformat())).fetchone():return
@@ -631,7 +631,7 @@ class Store:
             if fresh and notify and not event.get('occurs_at'):
                 topics=[kind for kind in company_alert_topics(event) if self.rule_matches(event['symbol'],kind)]
                 broad=self.rule_matches(event['symbol'],'company' if event['kind']=='news' else event['kind'])
-                if (topics or broad) and not c.execute('SELECT 1 FROM alert_mutes WHERE symbol=?',(event['symbol'],)).fetchone():
+                if (topics or broad) and not c.execute('SELECT 1 FROM alert_mutes WHERE symbol=? AND (until IS NULL OR until>?)',(event['symbol'],now())).fetchone():
                     kind=topics[0] if topics else event['kind']
                     body=str(event.get('summary') or '')
                     if topics:body='Headline topics: '+', '.join(COMPANY_ALERT_LABELS[topic] for topic in topics)+'. Review the original release for context.\n'+body

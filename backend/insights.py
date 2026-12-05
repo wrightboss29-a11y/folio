@@ -33,6 +33,8 @@ def ensure_tables(c):
     c.execute('CREATE TABLE IF NOT EXISTS alert_cooldowns(kind TEXT PRIMARY KEY,hours REAL NOT NULL,updated_at TEXT NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS alert_sources(alert_id TEXT PRIMARY KEY,rule_id TEXT NOT NULL,rule_text TEXT NOT NULL)')  # which rule raised an alert, written only when exactly one rule is known
     c.execute('CREATE TABLE IF NOT EXISTS alert_mutes(symbol TEXT PRIMARY KEY,created_at TEXT NOT NULL)')
+    if 'until' not in {r[1] for r in c.execute('PRAGMA table_info(alert_mutes)')}:
+        c.execute('ALTER TABLE alert_mutes ADD COLUMN until TEXT')  # NULL = muted until the user unmutes; a time = a temporary mute
     c.execute('CREATE TABLE IF NOT EXISTS instrument_archive_log(id INTEGER PRIMARY KEY AUTOINCREMENT,symbol TEXT NOT NULL,previous_status TEXT NOT NULL,previous_verified INTEGER NOT NULL,archived_at TEXT NOT NULL,restored_at TEXT)')
     c.execute('CREATE INDEX IF NOT EXISTS alerts_symbol_kind_idx ON alerts(symbol,kind,created_at)')
 
@@ -421,23 +423,28 @@ def save_cooldown(store, data):
 
 def get_mutes(store, query):
     _args(query, set())
-    return {'mutes': store.rows('SELECT symbol,created_at FROM alert_mutes ORDER BY symbol')}
+    return {'mutes': store.rows('SELECT symbol,created_at,until FROM alert_mutes WHERE until IS NULL OR until>? ORDER BY symbol', (now(),))}
 
 
 def save_mute(store, data):
-    """Stop Folio creating new alerts for one tracked company (muted=false lets them resume). Alerts already saved are kept."""
+    """Stop Folio creating new alerts for one tracked company (muted=false lets them resume). `days` (1 to 365) makes the mute temporary.
+    Alerts already saved are kept."""
     symbol = str(data.get('symbol') or '').strip().upper()
     muted = data.get('muted')
     if not isinstance(muted, bool):
         raise ValueError('muted must be true or false')
+    days = data.get('days')
+    if days is not None and (isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365):
+        raise ValueError('days must be a whole number from 1 to 365')
+    until = (dt.datetime.now(UTC) + dt.timedelta(days=days)).isoformat() if muted and days else None
     if muted and not store.instrument(symbol):
         raise ValueError('Unknown ticker')
     with store.db() as c:
         if muted:
-            c.execute('INSERT OR IGNORE INTO alert_mutes VALUES(?,?)', (symbol, now()))
+            c.execute('INSERT INTO alert_mutes(symbol,created_at,until) VALUES(?,?,?) ON CONFLICT(symbol) DO UPDATE SET until=excluded.until', (symbol, now(), until))
         else:
             c.execute('DELETE FROM alert_mutes WHERE symbol=?', (symbol,))
-    return {'symbol': symbol, 'muted': muted}
+    return {'symbol': symbol, 'muted': muted, 'until': until}
 
 
 GET_ROUTES = {'/api/notes': get_notes, '/api/saved-searches': get_saved_searches, '/api/search': search, '/api/alerts/digest': alert_digest,

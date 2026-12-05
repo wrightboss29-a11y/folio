@@ -33,7 +33,7 @@ class MigrateCase(unittest.TestCase):
 
     def test_muted_companies_travel_and_an_import_never_unmutes(self):
         with self.src.db() as c:
-            c.execute("INSERT INTO alert_mutes VALUES('AAPL','2026-01-01T00:00:00+00:00')")
+            c.execute("INSERT INTO alert_mutes(symbol,created_at) VALUES('AAPL','2026-01-01T00:00:00+00:00')")
         export = json.loads(json.dumps(extras.full_export(self.src)))
         self.assertEqual(export['alert_mutes'], ['AAPL'])
         export['alert_mutes'] += ['aapl', 'NOPE']

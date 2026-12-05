@@ -120,7 +120,8 @@ def full_export(store):
             'positions': [{'symbol': p['symbol'], 'quantity': p['quantity'], 'avg_cost': p['avg_cost']} for p in store.rows('SELECT * FROM positions ORDER BY symbol')],
             'rules': store.rows('SELECT id,kind,target_type,target,enabled,threshold FROM rules ORDER BY id'),
             'feeds': store.rows('SELECT symbol,url,label,enabled FROM feeds ORDER BY symbol,url'),
-            'alert_mutes': [r['symbol'] for r in store.rows('SELECT symbol FROM alert_mutes ORDER BY symbol')],
+            # temporary mutes (until is set) stay on this monitor
+            'alert_mutes': [r['symbol'] for r in store.rows('SELECT symbol FROM alert_mutes WHERE until IS NULL ORDER BY symbol')],
             'settings': {k: v for k, v in store.settings().items() if not SECRET_KEY.search(k)},
             'ui_presets': {k: v for k, v in migrate.get_presets(store).items() if not SECRET_KEY.search(k)},
             'excluded': 'API keys, the access key, saved sessions and push subscriptions are never exported.'}
