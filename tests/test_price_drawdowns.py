@@ -47,10 +47,18 @@ class DrawdownCase(unittest.TestCase):
 
     def test_short_stale_and_unwatched_series_are_left_out(self):
         seed(self.s, 'SHORT', flat(59))
-        seed(self.s, 'OLD', flat(70), last=LAST - dt.timedelta(days=3))
+        seed(self.s, 'OLD', flat(70), last=LAST - dt.timedelta(days=5))
         seed(self.s, 'SLD', flat(70), status='sold')
         seed(self.s, 'OK', flat(70))
         self.assertEqual([x['symbol'] for x in self.rows()], ['OK'])
+
+    def test_a_series_one_session_behind_is_listed_with_its_own_dates(self):
+        seed(self.s, 'NEW', flat(70))
+        seed(self.s, 'LAG', flat(70, 90), last=LAST - dt.timedelta(days=1))
+        by = {x['symbol']: x for x in self.rows()}
+        self.assertEqual(set(by), {'NEW', 'LAG'})
+        self.assertEqual(by['LAG']['last_date'], (LAST - dt.timedelta(days=1)).isoformat())
+        self.assertEqual(by['NEW']['first_date'], (LAST - dt.timedelta(days=69)).isoformat())
 
     def test_bad_closes_are_dropped_not_filled_in(self):
         seed(self.s, 'BAD', flat(40) + [None, 0, -5] + flat(30))

@@ -41,8 +41,14 @@ class StreaksCase(unittest.TestCase):
         seed(self.s, 'ALLF', [3, 3, 3, 3])
         r = price_streaks.get_streaks(self.s, '')
         self.assertEqual(r['as_of'], '2026-03-09')
-        self.assertEqual(r['up'], [{'symbol': 'UPP', 'name': 'UPP Inc', 'length': 4, 'from_close': 9, 'to_close': 13, 'pct': (13 / 9 - 1) * 100}])
+        self.assertEqual(r['up'], [{'symbol': 'UPP', 'name': 'UPP Inc', 'length': 4, 'last_date': '2026-03-09', 'from_close': 9, 'to_close': 13, 'pct': (13 / 9 - 1) * 100}])
         self.assertEqual([(x['symbol'], x['length'], x['from_close'], x['to_close']) for x in r['down']], [('DWN', 3, 11, 8)])
+
+    def test_a_company_one_session_behind_is_listed_with_its_own_end_date(self):
+        seed(self.s, 'NEW', [1, 2, 3])
+        seed(self.s, 'LAG', [1, 2, 3], last=LAST - dt.timedelta(days=1))
+        r = price_streaks.get_streaks(self.s, '')
+        self.assertEqual({x['symbol']: x['last_date'] for x in r['up']}, {'NEW': '2026-03-09', 'LAG': '2026-03-08'})
 
     def test_unsaved_sessions_end_the_run(self):
         seed(self.s, 'GAP', [6, 7, 8])
@@ -65,7 +71,7 @@ class StreaksCase(unittest.TestCase):
     def test_only_current_watched_verified_companies_with_usable_closes(self):
         seed(self.s, 'OFF', [1, 2, 3, 4], status='archived')
         seed(self.s, 'UNV', [1, 2, 3, 4], verified=False)
-        seed(self.s, 'OLD', [1, 2, 3, 4], last=LAST - dt.timedelta(days=3))  # newest bar is older than the others: not current
+        seed(self.s, 'OLD', [1, 2, 3, 4], last=LAST - dt.timedelta(days=5))  # newest bar is over a long weekend older than the others: not current
         seed(self.s, 'BAD', [1, 2, 3, 0, 5, 6])  # a zero close ends the run, leaving one step
         seed(self.s, 'NUL', [1, 2, 3, None, 5, 6])
         seed(self.s, 'OK', [1, 2, 3, 4, 5, 6])

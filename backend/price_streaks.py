@@ -3,10 +3,12 @@ import datetime as dt
 import math
 from itertools import groupby
 
+STALE_DAYS = 4
+
 
 def get_streaks(store, query):
     """Per watched company, how many sessions in a row ended with a higher (or lower) close than the one before, up to its newest saved bar.
-    Only companies whose newest bar is the newest bar of all are listed, so a stale series is never shown as current."""
+    A company whose newest bar is more than a long weekend older than the newest of all is left out; each row says the date its streak ends."""
     from .insights import _args, _int  # imported here: insights imports this module for its route table
     limit = _int(_args(query, {'limit'}).get('limit'), 'a limit', 10, 1, 50)
     names = {r['symbol']: r['name'] for r in store.rows("SELECT symbol,name FROM instruments WHERE verified=1 AND status='watching'")}
@@ -17,7 +19,7 @@ def get_streaks(store, query):
     found = {'up': [], 'down': []}
     for symbol, rows in groupby(bars, key=lambda b: b['symbol']):
         rows = list(rows)
-        if rows[0]['date'] != as_of:
+        if (dt.date.fromisoformat(as_of) - dt.date.fromisoformat(rows[0]['date'])).days > STALE_DAYS:  # refreshed one session behind is fine; older is not current
             continue
         closes = []
         for r in rows:  # newest first; a missing or unusable close ends the run rather than being skipped over
@@ -38,7 +40,7 @@ def get_streaks(store, query):
             direction, length = step, length + 1
         if length >= 2:
             found['up' if direction > 0 else 'down'].append({
-                'symbol': symbol, 'name': names[symbol], 'length': length,
+                'symbol': symbol, 'name': names[symbol], 'length': length, 'last_date': rows[0]['date'],
                 'from_close': closes[length], 'to_close': closes[0], 'pct': (closes[0] / closes[length] - 1) * 100})
     for side in found.values():
         side.sort(key=lambda s: (-s['length'], s['symbol']))
