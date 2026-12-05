@@ -182,6 +182,7 @@ async function uiAudit(playwright) {
       if (name === 'Alerts' && !(await page.getByLabel('How long to mute a company').count())) missing('Alerts by company: mute duration choice');
       if (name === 'Alerts' && !(await page.getByRole('heading', { name: 'Rules that fired' }).count())) missing('Alerts: Rules that fired panel');
       if (name === 'Technicals' && !(await page.getByRole('heading', { name: 'Volume vs 20-session average' }).count())) missing('Technicals: Volume vs 20-session average panel');
+      if (name === 'Technicals' && !(await page.getByRole('heading', { name: 'Deepest falls in the last year' }).count())) missing('Technicals: Deepest falls in the last year panel');
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: 'What moved your portfolio today' }).count())) missing('Portfolio: What moved your portfolio today panel');
       if (name === 'Alerts' && !flag('--no-sample') && !(await page.getByRole('button', { name: /^Mute / }).count())) missing('Alerts by company: a Mute button per company');
       if (name === 'Alerts') { const all = page.locator('select:has(option[value="all"])').first(); if (await all.count()) { await all.selectOption('all').catch(() => {}); await shoot('alerts-all'); } else missing('Alerts filter "All alerts"'); }

@@ -1,3 +1,8 @@
+# December 5, 2026 — Deepest falls in the last year
+
+- **Technicals:** a new panel lists the watched companies with the largest peak-to-trough fall in their saved daily closes over the last year (`GET /api/drawdowns`), with the peak and trough dates and closes, and where the latest close stands against the year's high. Needs at least 60 saved closes; a company whose newest bar is older than the newest of all is left out; missing sessions are not filled in (the panel says a fall inside a gap can be missed). Nothing on an old service. Read-only; no schema change or dependency; no advice wording.
+- Checked: 5 backend tests (fall and peak, rise-only, short/stale/unwatched, bad closes, limit and route) and 3 node tests; full suites and UI audit below. Not seen with real price history.
+
 # December 5, 2026 — What moved your portfolio today
 
 - **Portfolio:** a new panel ranks held positions by how many dollars they moved the portfolio today, with each move as "pts" of the portfolio's value before today and a priced-holdings total. Holdings with no price change yet are counted and left out (pts are then not shown), never guessed. Sold and archived names are ignored. Uses only the quotes and positions already in the snapshot; no new data, schema or dependency.
