@@ -1,3 +1,11 @@
+# December 5, 2026 — "Rules that fired" panel, alerts-by-rule endpoint and alerts guide
+
+- **Rules that fired (Alerts):** a panel under "Alerts by company" listing, for the last 30 days, each rule that raised alerts, how many, and when last. It only counts alerts where one rule is known (see the entry below), so filings, news and reminders are not in it; the panel says so. It hides itself on an older service.
+- **Service:** `GET /api/alerts/by-rule?days=30` (read-only, 1-365 days) returns `{days, rules:[{rule_id, rule_text, count, latest_at}]}`.
+- **Docs:** new `docs/ALERTS.md` explains where alerts come from, rules, the mute/cooldown/duplicate order, `alert_sources`, read/snooze, push, what export/import carries, and known limits. Written from the code by one agent; I spot-checked it.
+- Built with /team: three agents (backend, panel, docs) on separate branches, merged without conflicts.
+- Checked: pytest 644 passed, node 416 pass, tsc clean. Not checked: the panel with real rule-raised alerts (audit data has none, so it shows its empty line).
+
 # December 5, 2026 — Alerts say which rule raised them
 
 - An alert now shows "Rule: price above 101 · NVDA" in its header when exactly one of your rules raised it. This was the "rule that fired" view listed as not built.

@@ -179,6 +179,7 @@ async function uiAudit(playwright) {
       if (name === 'Technicals' && !(await page.getByRole('button', { name: 'Export readings CSV' }).count())) missing('Technicals Export readings CSV button');
       if (name === 'Technicals' && !(await page.locator('th button.sort-head', { hasText: 'RSI' }).count())) missing('Technicals RSI column header as a sort button');
       if (name === 'Alerts' && !flag('--no-sample') && !(await page.getByRole('button', { name: /unread outside Key developments/ }).count())) missing('Alerts hint about unread alerts outside Key developments (test data has unread price alerts)');
+      if (name === 'Alerts' && !(await page.getByRole('heading', { name: 'Rules that fired' }).count())) missing('Alerts: Rules that fired panel');
       if (name === 'Alerts' && !flag('--no-sample') && !(await page.getByRole('button', { name: /^Mute / }).count())) missing('Alerts by company: a Mute button per company');
       if (name === 'Alerts') { const all = page.locator('select:has(option[value="all"])').first(); if (await all.count()) { await all.selectOption('all').catch(() => {}); await shoot('alerts-all'); } else missing('Alerts filter "All alerts"'); }
       if (name === 'Alerts') { const edit = page.locator('.rule-edit-open').first(); if (await edit.count()) { await edit.click(); await shoot('rule-edit'); await page.keyboard.press('Escape'); } else if (!flag('--no-sample')) missing('Alert rule "Edit" button'); }
