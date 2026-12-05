@@ -1,3 +1,9 @@
+# December 5, 2026 — What moved your portfolio today
+
+- **Portfolio:** a new panel ranks held positions by how many dollars they moved the portfolio today, with each move as "pts" of the portfolio's value before today and a priced-holdings total. Holdings with no price change yet are counted and left out (pts are then not shown), never guessed. Sold and archived names are ignored. Uses only the quotes and positions already in the snapshot; no new data, schema or dependency.
+- Came from a short research pass on what popular trackers offer (Stock Events, Sharesight, Yahoo Finance, Delta, Simply Wall St). A dividend income screen ranked first but needs a dividend feed that is not confirmed free, so it is not built.
+- Checked: node tests for the ranking, points and missing-price handling; full suites and UI audit below. Not seen with real holdings.
+
 # December 5, 2026 — Volume vs average, close streaks, coverage gaps
 
 - **Technicals:** "Volume vs 20-session average" ranks watched companies by the latest session's volume over its 20-session average (highest or lowest first; "—" when the ratio is missing). "Close streaks" lists companies with 2 or more higher or lower closes in a row (`GET /api/streaks`); only companies whose newest bar is the newest of all are listed, so a stale series is never shown as current.
