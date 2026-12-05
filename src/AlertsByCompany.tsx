@@ -28,7 +28,7 @@ export default function AlertsByCompany({ alerts, timezone, onCompany }: { alert
       <p className="abc-note">Counts come from your latest {ALERTS_CAP} saved alerts ({shown} shown{oldest ? `, oldest ${oldest}` : ''}).{noSymbol ? ` ${noSymbol} without a company are not listed.` : ''}</p>
       {rows.length ? <div className="abc-scroll ux-scroll" tabIndex={0} role="region" aria-label="Companies with the most saved alerts">
         <table className="abc-table">
-          <thead><tr><th scope="col">Company</th><th scope="col">Alerts</th><th scope="col">Unread</th><th scope="col">Latest</th>{muted && <th scope="col">Alerts</th>}</tr></thead>
+          <thead><tr><th scope="col">Company</th><th scope="col">Alerts</th><th scope="col">Unread</th><th scope="col">Latest</th>{muted && <th scope="col">Mute</th>}</tr></thead>
           <tbody>{rows.map(r => <tr key={r.symbol}>
             <th scope="row"><button type="button" className="abc-link" onClick={() => onCompany(r.symbol)}>{r.symbol}</button></th>
             <td>{r.total}</td><td>{r.unread}</td><td>{r.last ?? '—'}</td>
