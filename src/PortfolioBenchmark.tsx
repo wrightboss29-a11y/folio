@@ -18,7 +18,11 @@ export default function PortfolioBenchmark() {
         <button type="button" key={r.days} className={'r5-range' + (days === r.days ? ' active' : '')} aria-pressed={days === r.days} onClick={() => setDays(r.days)}>{r.label}</button>)}</div></div>
     {view && !view.ok ? <p className="pvb-note">{view.message}</p> : <>
       <dl className="pvb-figures"><div><dt>Your holdings</dt><dd>{figures.holdings}</dd></div><div><dt>SPY</dt><dd>{figures.benchmark}</dd></div></dl>
-      <p className="pvb-gap">{figures.gap}</p><p className="pvb-note" role={loading ? 'status' : undefined}>{figures.range}</p></>}
+      <p className="pvb-gap">{figures.gap}</p><p className="pvb-note" role={loading ? 'status' : undefined}>{figures.range}</p>
+      {view?.ok && view.rows.length > 1 && <div className="pvb-scroll ux-scroll" tabIndex={0} role="region" aria-label="Each holding vs SPY">
+        <table className="pvb-table"><caption>Each holding over the same dates</caption>
+          <thead><tr><th scope="col">Holding</th><th scope="col" className="pvb-num">Change</th><th scope="col" className="pvb-num">vs SPY, points</th></tr></thead>
+          <tbody>{view.rows.map(r => <tr key={r.symbol}><th scope="row">{r.symbol}</th><td className="pvb-num">{r.change}</td><td className="pvb-num">{r.vs}</td></tr>)}</tbody></table></div>}</>}
     {view?.note && <p className="pvb-note">{view.note}</p>}
   </section>;
 }

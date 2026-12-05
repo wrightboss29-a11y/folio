@@ -1,5 +1,6 @@
-export type VsBenchmark = { days: number; benchmark: string; start: string | null; end: string | null; sessions: number; portfolio_pct: number | null; benchmark_pct: number | null; note?: string; reason?: string };
-export type VsView = { ok: true; holdings: string; benchmark: string; gap: string; range: string; note: string } | { ok: false; message: string; note: string };
+export type VsBenchmark = { days: number; benchmark: string; start: string | null; end: string | null; sessions: number; portfolio_pct: number | null; benchmark_pct: number | null; note?: string; reason?: string; holdings?: { symbol: string; pct: number }[] };
+export type VsRow = { symbol: string; change: string; vs: string };
+export type VsView = { ok: true; holdings: string; benchmark: string; gap: string; range: string; note: string; rows: VsRow[] } | { ok: false; message: string; note: string };
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const date = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -18,8 +19,11 @@ export function vsBenchmarkView(data: unknown): VsView | null {
   const note = typeof d.note === 'string' ? d.note : '';
   if (!num(d.portfolio_pct) || !num(d.benchmark_pct) || !date(d.start) || !date(d.end))
     return { ok: false, message: REASONS[d.reason ?? ''] ?? 'No comparison is available for this range.', note };
-  const gap = d.portfolio_pct - d.benchmark_pct;
-  return { ok: true, holdings: pct(d.portfolio_pct), benchmark: pct(d.benchmark_pct), note,
+  const gap = d.portfolio_pct - d.benchmark_pct, spy = d.benchmark_pct;
+  // Each holding over the same dates; its gap to SPY is in percentage points, signed.
+  const rows = (Array.isArray(d.holdings) ? d.holdings : []).filter(h => h && typeof h.symbol === 'string' && num(h.pct))
+    .map(h => ({ symbol: h.symbol, change: pct(h.pct), vs: pct(h.pct - spy).replace('%', '') }));
+  return { ok: true, holdings: pct(d.portfolio_pct), benchmark: pct(d.benchmark_pct), note, rows,
     gap: Math.abs(gap) < 0.005 ? 'The same as SPY' : `${Math.abs(gap).toFixed(2)} points ${gap > 0 ? 'above' : 'below'} SPY`,
     range: `${d.start} to ${d.end} · ${d.sessions} shared close${d.sessions === 1 ? '' : 's'}` };
 }
