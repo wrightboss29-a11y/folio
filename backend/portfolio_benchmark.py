@@ -8,7 +8,7 @@ def get_vs_benchmark(store, query):
     from .insights import _args, _int, portfolio_history  # imported here: insights imports this module for its route table
     days = _int(_args(query, {'days'}).get('days'), 'a number of days', 90, 1, 730)
     note = ("Uses saved daily closes as your price source adjusts them (Alpaca adjusts for dividends and splits; Massive for splits only), with the quantities "
-            "held now, so it is not a record of past performance. Both numbers cover the same dates.")
+            "held now, so it is not a record of past performance. Every figure here covers the same dates.")
     history = portfolio_history(store, f'days={days}')
     values = {p['date']: p['value'] for p in history['points'] if p['value'] is not None}
     spy = {r['date']: r['close'] for r in store.rows('SELECT date,close FROM bars WHERE symbol=? AND close>0', (BENCHMARK,))}
