@@ -37,6 +37,14 @@ class RuleValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'cannot change'):
             self.s.save_rule({'id': 'macro', 'kind': 'price_above', 'target_type': 'all', 'target': '', 'threshold': 5})
 
+    def test_thresholds_are_plain_ascii_numbers_and_macro_rules_apply_to_all(self):
+        for bad in ('\u0665', '1_0', 'nan', 'inf'):
+            with self.assertRaisesRegex(ValueError, 'threshold'):
+                self.s.save_rule({'kind': 'price_above', 'target_type': 'all', 'target': '', 'threshold': bad})
+        self.assertTrue(self.s.save_rule({'kind': 'price_above', 'target_type': 'all', 'target': '', 'threshold': ' 7.5 '}))
+        with self.assertRaisesRegex(ValueError, 'all companies'):
+            self.s.save_rule({'id': 'm2', 'kind': 'macro', 'target_type': 'symbol', 'target': 'AAOI'})
+
     def test_mark_alert_reports_whether_anything_matched(self):
         self.assertFalse(self.s.mark_alert('nope', 'read'))
         self.assertFalse(self.s.mark_alert('nope', 'snooze', 1))

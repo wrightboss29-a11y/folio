@@ -28,6 +28,11 @@ class ReportScheduleAndDocumentTests(unittest.TestCase):
         self.assertEqual(totals['documents'], 3)
         self.assertEqual(set(totals), {'runs', 'documents', 'diary'})
 
+    def test_report_times_accept_ascii_digits_only(self):
+        sid = self.research.schedules()[0]['id']
+        with self.assertRaisesRegex(ValueError, 'valid report time'):
+            self.research.update_schedule({'id': sid, 'times': ['11:00', '1\u0661:00']})  # Arabic-Indic one would be a second slot key for 11:00
+
     def test_schedule_day_must_match_the_report(self):
         schedules = {s['id']: s for s in self.research.schedules()}
         dayless = next(i for i, s in schedules.items() if s['day'] is None and i != 'season')

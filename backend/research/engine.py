@@ -1465,7 +1465,8 @@ class Research:
         schedule=next((s for s in self.schedules() if s['id']==p.get('id')),None)
         if not schedule:raise ValueError('Unknown report')
         enabled=p.get('enabled',schedule['enabled']);times=p.get('times',schedule['times']);day=p.get('day',schedule['day'])
-        if not isinstance(enabled,bool) or not isinstance(times,list) or len(times)>3 or any(not isinstance(t,str) or not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',t) for t in times):raise ValueError('Use valid report times')
+        # [0-9], not \d: Arabic-Indic digits would make a second slot key for the same time
+        if not isinstance(enabled,bool) or not isinstance(times,list) or len(times)>3 or any(not isinstance(t,str) or not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]',t) for t in times):raise ValueError('Use valid report times')
         if enabled and not times:raise ValueError('Choose a time before scheduling')
         if day is not None and (isinstance(day,bool) or not isinstance(day,int) or not 1<=day<=28):raise ValueError('Choose a day from 1 to 28')
         if schedule['id']=='season' and enabled and day is None:raise ValueError('Choose a quarterly recap day')

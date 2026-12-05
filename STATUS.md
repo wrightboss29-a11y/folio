@@ -1,3 +1,10 @@
+# December 5, 2026 — Report times and alert thresholds accept plain digits only
+
+- **Scheduled reports:** a time typed with non-ASCII digits (e.g. `1١:00`) used to pass validation and made a second slot key for the same clock time, so the same report could run twice. Times now take 0-9 only.
+- **Alert rules:** a threshold sent to the API as `'٥'`, `'1_0'` is refused instead of being read as 5 or 10 (the screen already sends numbers). A macro reminder rule can only apply to all companies; one saved on a single ticker never fired.
+- Checked: pytest 635 passed, node 411 pass, tsc clean; a test for each. No screen change, so no UI audit.
+- Looked at and left: a price crossing can raise both a live alert and an end-of-day alert, and a same-day up-down-up crossing makes one alert. Both are alert-design choices, not clear bugs.
+
 # December 5, 2026 — Move-your-data errors, Unicode saved search, macro alerts, numeric private URLs
 
 - **Move your data:** a refused import now lists the first few problems ("positions AAPL: …") instead of only "The import has problems". "That file was not found on this computer" no longer says the service is too old; only the router's own "Not found" does.

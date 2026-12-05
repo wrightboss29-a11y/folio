@@ -543,6 +543,7 @@ class Store:
             # A rule saved unchanged (e.g. switched off) is never re-judged, so older rules can always be disabled or removed.
             if not old or (old[1],'' if old[1]=='all' else old[2],old[3])!=(typ,target,threshold):
                 if kind in ['price_above','price_below','volume','daily_move'] and threshold<=0:raise ValueError('Threshold must be above zero')
+                if kind=='macro' and typ!='all':raise ValueError('Macro reminders apply to all companies')  # matching_rules('MACRO') only reads 'all' rules
                 if c.execute('SELECT 1 FROM rules WHERE id!=? AND kind=? AND target_type=? AND target=? AND threshold IS ?',(id,kind,typ,target,threshold)).fetchone():raise ValueError('You already have this alert rule')
             c.execute('INSERT OR REPLACE INTO rules VALUES(?,?,?,?,?,?)',(id,kind,typ,target,int(r.get('enabled',True)),threshold))
         return id
