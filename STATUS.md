@@ -1,3 +1,9 @@
+# December 5, 2026 — Each holding vs SPY
+
+- **Portfolio:** the "Your holdings vs SPY" panel now lists each holding's change over the same first and last dates as the totals, with its gap to SPY in percentage points (shown when you hold two or more). Rows come only from saved closes on those two dates, which every holding has by construction; nothing is filled in.
+- **Audit:** the verify script now also seeds labelled test SPY closes in its temporary data folder, so the panel and table are seen populated.
+- Checked: 4 backend and 4 node tests; full suites and UI audit below. Not seen with real holdings or real SPY history.
+
 # December 5, 2026 — Your holdings vs SPY
 
 - **Portfolio:** a new panel compares the price change of your current holdings with SPY over 1 month, 3 months or 1 year (`GET /api/portfolio/vs-benchmark`). Both numbers cover the same dates: the first and last dates in the range where every holding and SPY have a saved close. Closes are as your price source adjusts them (Alpaca: dividends and splits; Massive: splits only) and at today's share counts, as the panel says; it is not a record of past performance. Missing data shows a reason, never a number.

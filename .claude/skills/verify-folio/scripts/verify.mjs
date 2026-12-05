@@ -185,6 +185,7 @@ async function uiAudit(playwright) {
       if (name === 'Technicals' && !(await page.getByRole('heading', { name: 'Deepest falls in the last year' }).count())) missing('Technicals: Deepest falls in the last year panel');
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: 'What moved your portfolio today' }).count())) missing('Portfolio: What moved your portfolio today panel');
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: 'Your holdings vs SPY' }).count())) missing('Portfolio: Your holdings vs SPY panel');
+      if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByText('Each holding over the same dates').count())) missing('Portfolio: each holding vs SPY table');
       if (name === 'Alerts' && !flag('--no-sample') && !(await page.getByRole('button', { name: /^Mute / }).count())) missing('Alerts by company: a Mute button per company');
       if (name === 'Alerts') { const all = page.locator('select:has(option[value="all"])').first(); if (await all.count()) { await all.selectOption('all').catch(() => {}); await shoot('alerts-all'); } else missing('Alerts filter "All alerts"'); }
       if (name === 'Alerts') { const edit = page.locator('.rule-edit-open').first(); if (await edit.count()) { await edit.click(); await shoot('rule-edit'); await page.keyboard.press('Escape'); } else if (!flag('--no-sample')) missing('Alert rule "Edit" button'); }
@@ -308,6 +309,9 @@ async function seedSample(dataDir) {
     bars[symbol] = days.slice(0, i === 2 ? -4 : undefined).map((date, n) => { const close = +(base * (1 + (1 - i) * 0.1 * n / 260 + 0.06 * Math.sin(n / (9 + 4 * i)))).toFixed(2);
       return { date, open: close, high: +(close * 1.01).toFixed(2), low: +(close * 0.99).toFixed(2), close, volume: 100000 + 1000 * n }; });
   }
+  // SPY closes for the "Your holdings vs SPY" panel and its per-holding table: the same labelled test pattern, stored with the sample source, temp dir only.
+  bars.SPY = days.map((date, n) => { const close = +(500 * (1 + 0.04 * n / 260 + 0.03 * Math.sin(n / 11))).toFixed(2);
+    return { date, open: close, high: +(close * 1.01).toFixed(2), low: +(close * 0.99).toFixed(2), close, volume: 1000000 }; });
   // One future dated event so the Events and At-a-glance panels show a populated state (labelled test data; source reads "Manually confirmed").
   await post('/events', { symbol: 'ZZTEST1', title: 'Sample event (test data)', url: 'https://example.com/sample-event', occurs_at: new Date(Date.now() + 9 * 864e5).toISOString() }, token);
   // A test feed, so the Settings audit can remove it and press Undo.
