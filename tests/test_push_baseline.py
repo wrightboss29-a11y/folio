@@ -26,7 +26,7 @@ class PushBaselineTests(unittest.TestCase):
    sent=[]
    service=PushService.__new__(PushService);service.store=s;service.available=True;service.private='k'
    service.webpush=lambda **kw:sent.append(kw['data'])
-   s.update_settings({'push_enabled':True,'sec_user_agent':'Folio test@example.com'})
+   s.update_settings({'push_enabled':True,'quiet_enabled':False,'sec_user_agent':'Folio test@example.com'})
    service.deliver()
    self.assertEqual(len(sent),1);self.assertIn('"newest"',sent[0])
 if __name__=='__main__':unittest.main()

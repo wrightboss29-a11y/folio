@@ -1,3 +1,10 @@
+# December 5, 2026 — Volume vs average, close streaks, coverage gaps
+
+- **Technicals:** "Volume vs 20-session average" ranks watched companies by the latest session's volume over its 20-session average (highest or lowest first; "—" when the ratio is missing). "Close streaks" lists companies with 2 or more higher or lower closes in a row (`GET /api/streaks`); only companies whose newest bar is the newest of all are listed, so a stale series is never shown as current.
+- **Events:** "Coverage gaps" lists watched companies with no saved news or filings in 7, 14, 30 or 90 days, or none at all (`GET /api/coverage/quiet`). Scheduled calendar items and earnings dates do not count as news. It is a coverage view, not a signal.
+- Read-only, no schema change, no new dependency. Streaks and Coverage gaps show nothing on an old service.
+- Checked: new backend tests (7 + 3) and node tests (5 + 4 + 2); full suites and UI audit below. Not seen with real price history.
+
 # December 5, 2026 — Settings, search and backup fixes
 
 - **Settings:** saving General preferences no longer reverts a price feed you just saved on the Market data tab (the form posted a stale copy of every setting). Quiet hours reject non-ASCII digits; the SEC contact identity must be printable latin-1 text (a CJK name or a NUL saved fine but made every SEC request fail).
