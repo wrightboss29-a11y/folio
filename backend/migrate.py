@@ -103,7 +103,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
     if problems:
         raise ImportProblems(problems)
     skipped, warnings = [], [w['message'] for w in report['warnings']]
-    applied = dict.fromkeys(('instruments', 'positions', 'rules', 'feeds', 'settings', 'ui_presets'), 0)
+    applied = dict.fromkeys(('instruments', 'positions', 'rules', 'feeds', 'settings', 'ui_presets', 'alert_mutes'), 0)
 
     def skip(section, symbol, reason):
         skipped.append({'section': section, 'symbol': symbol, 'reason': reason})
@@ -201,6 +201,20 @@ def _apply_export(store, export, dry_run, overwrite_positions):
             have_feed_ids.add(feed_id)
             feed_writes.append((feed_id, symbol, url, label, int(f.get('enabled', 1) not in (0, False))))
 
+    # Mutes only ever add: an import never un-mutes a company the user muted here.
+    mute_writes = []
+    incoming_mutes = export.get('alert_mutes') or []
+    if not isinstance(incoming_mutes, list) or not all(isinstance(s, str) for s in incoming_mutes):
+        problem('alert_mutes', None, 'Muted companies must be a list of tickers.')
+    else:
+        have_mutes = {r['symbol'] for r in store.rows('SELECT symbol FROM alert_mutes')}
+        for symbol in dict.fromkeys(s.strip().upper() for s in incoming_mutes[:5000]):
+            if symbol in have_mutes:
+                skip('alert_mutes', symbol, 'already muted')
+            elif symbol not in final:
+                skip('alert_mutes', symbol, 'muted ticker not on this monitor')
+            else:
+                mute_writes.append(symbol)
     incoming_settings = export.get('settings') or {}
     setting_writes = {k: v for k, v in incoming_settings.items() if k in DEFAULTS and not extras.SECRET_KEY.search(k)}
     for k in incoming_settings:
@@ -224,7 +238,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
     if problems:
         raise ImportProblems(problems)
 
-    applied.update(instruments=len(inst_writes), positions=len(pos_writes), rules=len(rule_writes) + len(rule_updates), feeds=len(feed_writes), settings=len(setting_writes), ui_presets=len(presets))
+    applied.update(instruments=len(inst_writes), positions=len(pos_writes), rules=len(rule_writes) + len(rule_updates), feeds=len(feed_writes), settings=len(setting_writes), ui_presets=len(presets), alert_mutes=len(mute_writes))
     if not dry_run:
         with store.db() as c:
             ensure_table(c)
@@ -236,6 +250,7 @@ def _apply_export(store, export, dry_run, overwrite_positions):
                 c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)', (symbol, q, cost, now()))
             c.executemany('INSERT INTO rules VALUES(?,?,?,?,?,?)', rule_writes)
             c.executemany('UPDATE rules SET enabled=?,threshold=? WHERE id=?', rule_updates)
+            c.executemany('INSERT OR IGNORE INTO alert_mutes VALUES(?,?)', [(s, now()) for s in mute_writes])
             applied['feeds'] = sum(c.execute('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,?)', row).rowcount for row in feed_writes)
             if merged:
                 store.write_settings(c, merged, setting_writes)

@@ -1,6 +1,6 @@
 export type ImportResult = { dry_run: boolean; applied: Record<string, number>; skipped: { section?: string; symbol?: string; reason?: string }[]; warnings: string[] };
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
-const LABELS: Record<string, string> = { instruments: 'tickers', positions: 'holdings', rules: 'rules', feeds: 'feeds', settings: 'settings', ui_presets: 'interface presets' };
+const LABELS: Record<string, string> = { instruments: 'tickers', positions: 'holdings', rules: 'rules', feeds: 'feeds', settings: 'settings', ui_presets: 'interface presets', alert_mutes: 'muted companies' };
 
 export function exportFileName(now = new Date()) { return `folio-export-${now.toISOString().slice(0, 10)}.json`; }
 

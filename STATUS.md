@@ -1,3 +1,8 @@
+# December 5, 2026 — Muted companies travel with the export
+
+- Export files now include the muted companies (`alert_mutes`). Importing adds mutes for tickers on this monitor, reports the rest as skipped, and never un-mutes a company that is already muted here. A preview writes nothing and says how many would be muted.
+- Checked: pytest and node tests (a round-trip test for export, preview, import and a bad value), tsc. Not included: reading mutes from an old database file; no screen change, so no UI audit.
+
 # December 5, 2026 — Mute a company's alerts
 
 - **New:** on Alerts, "Alerts by company" has a Mute / Unmute button per company, and a "Muted" list below it. While a company is muted Folio creates no new alerts for it (rule crossings, filings, news, company events). Alerts already saved stay, and unmuting lets new ones through again. This was the "per-company mute" listed as not built earlier.

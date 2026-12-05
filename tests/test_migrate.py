@@ -31,6 +31,25 @@ class MigrateCase(unittest.TestCase):
         self.src, self.dst = mk(self.tmp.name, 'a'), mk(self.tmp.name, 'b')
         populate(self.src)
 
+    def test_muted_companies_travel_and_an_import_never_unmutes(self):
+        with self.src.db() as c:
+            c.execute("INSERT INTO alert_mutes VALUES('AAPL','2026-01-01T00:00:00+00:00')")
+        export = json.loads(json.dumps(extras.full_export(self.src)))
+        self.assertEqual(export['alert_mutes'], ['AAPL'])
+        export['alert_mutes'] += ['aapl', 'NOPE']
+        dry = migrate.apply_export(self.dst, export, dry_run=True)
+        self.assertEqual(dry['applied']['alert_mutes'], 1)
+        self.assertEqual(self.dst.rows('SELECT * FROM alert_mutes'), [])  # a preview writes nothing
+        r = migrate.apply_export(self.dst, export, dry_run=False)
+        self.assertEqual(r['applied']['alert_mutes'], 1)
+        self.assertIn({'section': 'alert_mutes', 'symbol': 'NOPE', 'reason': 'muted ticker not on this monitor'}, r['skipped'])
+        self.assertEqual([m['symbol'] for m in self.dst.rows('SELECT symbol FROM alert_mutes')], ['AAPL'])
+        export['alert_mutes'] = []
+        migrate.apply_export(self.dst, export, dry_run=False)
+        self.assertEqual(len(self.dst.rows('SELECT * FROM alert_mutes')), 1)
+        with self.assertRaises(migrate.ImportProblems):
+            migrate.apply_export(self.dst, {**export, 'alert_mutes': 'AAPL'}, dry_run=True)
+
     def test_round_trip_and_idempotent(self):
         export = json.loads(json.dumps(extras.full_export(self.src)))
         self.assertEqual({i['symbol'] for i in export['instruments']} >= {'AAPL', 'OLD', 'MAYBE'}, True)

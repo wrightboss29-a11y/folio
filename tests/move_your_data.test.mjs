@@ -26,3 +26,7 @@ test("only the router's own Not found means an old service; import problems are 
   assert.deepEqual(importMessage(e).split('\n'), ['The import has problems; nothing was changed.', 'positions AAPL: Shares must be positive']);
   assert.equal(importMessage(new Error('x')), 'x');
 });
+test('a preview names muted companies', () => {
+  const l = summariseResult({ dry_run: true, applied: { alert_mutes: 2 }, skipped: [], warnings: [] });
+  assert.ok(l.join(' ').includes('2 muted companies'));
+});
