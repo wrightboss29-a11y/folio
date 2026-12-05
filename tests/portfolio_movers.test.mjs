@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { portfolioMovers, signedMoney, signedPoints } from '../src/portfolioMoversLogic.ts';
+import { portfolioMovers, signedPoints } from '../src/portfolioMoversLogic.ts';
 
 const held = (symbol, day_change, extra = {}) => ({ symbol, name: symbol + ' Inc', position: { quantity: 1 }, metrics: { value: 100, day_change, weight: 10 }, ...extra });
 
@@ -27,8 +27,6 @@ test('holdings without a day change are counted, not guessed; watched-only and s
 
 test('empty portfolio and formatting', () => {
   assert.deepEqual(portfolioMovers([], { value: null, day_change: null, day_complete: true }), { rows: [], total: 0, totalPoints: null, unpriced: 0, mixedSessions: null });
-  assert.equal(signedMoney(-1234.5), '−$1,234.50');
-  assert.equal(signedMoney(0), '$0.00');
   assert.equal(signedPoints(null), '—');
   assert.equal(signedPoints(0.126), '+0.13 pts');
 });

@@ -28,5 +28,4 @@ export function portfolioMovers(instruments: MoverInput[], totals: PortfolioTota
   return { rows, total, totalPoints: before && before > 0 && rows.length === held.length ? total / before * 100 : null, unpriced: held.length - rows.length, mixedSessions: mixed ? (totals.oldest_price_at ?? '').slice(0, 10) || 'an earlier session' : null };
 }
 
-export const signedMoney = (n: number) => `${n < 0 ? '−' : n > 0 ? '+' : ''}${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Math.abs(n))}`;
 export const signedPoints = (n: number | null) => n == null ? '—' : `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toFixed(2)} pts`;
