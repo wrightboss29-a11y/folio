@@ -25,7 +25,7 @@ export function vsBenchmarkView(data: unknown): VsView | null {
     .map(h => ({ symbol: h.symbol, change: pct(h.pct), vs: pct(h.pct - spy).replace('%', '') }));
   // Older services send no fall figures; then the line is left out.
   const falls = num(d.portfolio_max_fall_pct) && num(d.benchmark_max_fall_pct)
-    ? `Largest fall between these closes: ${pct(d.portfolio_max_fall_pct)} for your holdings, ${pct(d.benchmark_max_fall_pct)} for SPY` : '';
+    ? `Largest fall on the shared closes (dates missing a close are skipped): ${pct(d.portfolio_max_fall_pct)} for your holdings, ${pct(d.benchmark_max_fall_pct)} for SPY` : '';
   return { ok: true, holdings: pct(d.portfolio_pct), benchmark: pct(d.benchmark_pct), note, rows, falls,
     gap: Math.abs(gap) < 0.005 ? 'The same as SPY' : `${Math.abs(gap).toFixed(2)} points ${gap > 0 ? 'above' : 'below'} SPY`,
     range: `${d.start} to ${d.end} · ${d.sessions} shared close${d.sessions === 1 ? '' : 's'}` };

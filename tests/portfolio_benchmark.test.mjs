@@ -24,5 +24,5 @@ test('each holding with its gap to SPY in points; bad rows dropped', () => {
 });
 test('largest falls when the service sends them', () => {
   assert.equal(vsBenchmarkView({ ...ok, portfolio_max_fall_pct: -8.123, benchmark_max_fall_pct: 0 }).falls,
-    'Largest fall between these closes: −8.12% for your holdings, 0.00% for SPY');
+    'Largest fall on the shared closes (dates missing a close are skipped): −8.12% for your holdings, 0.00% for SPY');
 });
