@@ -20,6 +20,6 @@ export function vsBenchmarkView(data: unknown): VsView | null {
     return { ok: false, message: REASONS[d.reason ?? ''] ?? 'No comparison is available for this range.', note };
   const gap = d.portfolio_pct - d.benchmark_pct;
   return { ok: true, holdings: pct(d.portfolio_pct), benchmark: pct(d.benchmark_pct), note,
-    gap: Math.abs(gap) < 0.005 ? 'The same as SPY' : `${pct(gap).replace('%', '')} points ${gap > 0 ? 'above' : 'below'} SPY`,
+    gap: Math.abs(gap) < 0.005 ? 'The same as SPY' : `${Math.abs(gap).toFixed(2)} points ${gap > 0 ? 'above' : 'below'} SPY`,
     range: `${d.start} to ${d.end} · ${d.sessions} shared close${d.sessions === 1 ? '' : 's'}` };
 }
