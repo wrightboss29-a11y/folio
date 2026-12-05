@@ -1,0 +1,42 @@
+"""Read-only opening gaps: the latest saved session's open against the previous saved close (GET /api/gaps)."""
+import datetime as dt
+import math
+from itertools import groupby
+
+STALE_DAYS = 4  # a series one session behind (symbols refresh one at a time) is still listed, with its own dates
+MAX_SPAN_DAYS = 5  # a gap across missing sessions is not an opening gap
+
+
+def _ok(v):
+    return isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+
+
+def get_gaps(store, query):
+    """Per watched company, how far its latest saved session opened from the previous saved close, and how that session went from open to close."""
+    from .insights import _args, _int  # imported here: insights imports this module for its route table
+    limit = _int(_args(query, {'limit'}).get('limit'), 'a limit', 10, 1, 50)
+    names = {r['symbol']: r['name'] for r in store.rows("SELECT symbol,name FROM instruments WHERE verified=1 AND status='watching'")}
+    bars = store.rows('SELECT symbol,date,open,high,low,close FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY date DESC) n FROM bars) WHERE n<=2 ORDER BY symbol,date DESC')
+    bars = [b for b in bars if b['symbol'] in names]
+    as_of = max((b['date'] for b in bars), default=None)
+    out = []
+    for symbol, rows in groupby(bars, key=lambda b: b['symbol']):
+        rows = list(rows)
+        if len(rows) < 2:
+            continue
+        last, prev = rows
+        last_day, prev_day = dt.date.fromisoformat(last['date']), dt.date.fromisoformat(prev['date'])
+        if (dt.date.fromisoformat(as_of) - last_day).days > STALE_DAYS or (last_day - prev_day).days > MAX_SPAN_DAYS:
+            continue
+        o, c, pc = last['open'], last['close'], prev['close']
+        if not (_ok(o) and _ok(c) and _ok(pc)):
+            continue
+        if o == c == last['high'] == last['low']:  # providers without an open save open=high=low=close: no real open recorded
+            continue
+        out.append({'symbol': symbol, 'name': names[symbol], 'gap_pct': (o / pc - 1) * 100, 'close_pct': (c / o - 1) * 100,
+                    'prev_date': prev['date'], 'prev_close': pc, 'date': last['date'], 'open': o, 'close': c})
+    out.sort(key=lambda r: (-abs(r['gap_pct']), r['symbol']))
+    return {'as_of': as_of, 'rows': out[:limit]}
+
+
+GET_ROUTES = {'/api/gaps': get_gaps}
