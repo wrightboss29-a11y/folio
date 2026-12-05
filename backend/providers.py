@@ -1759,8 +1759,8 @@ class Collector:
     def price_one(self):
         active=[i for i in self.store.instruments() if i['verified'] and i['status']=='watching']
         tracked={i['symbol'] for i in active}
-        # Sector ETFs for Market Breakdown ride the same paced queue, after the user's own tickers.
-        if active:active+=[{'symbol':symbol} for symbol in SECTOR_BENCHMARKS if symbol not in tracked]
+        # Sector ETFs for Market Breakdown and SPY for the holdings-vs-SPY comparison ride the same paced queue, after the user's own tickers.
+        if active:active+=[{'symbol':symbol} for symbol in [*SECTOR_BENCHMARKS,'SPY'] if symbol not in tracked]
         pending=[]
         for i in active:
             s=self.store.rows('SELECT last_success,last_attempt FROM sources WHERE id=?',('price:'+i['symbol'],))

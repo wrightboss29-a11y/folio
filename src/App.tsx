@@ -85,6 +85,7 @@ const PriceStreaks = lazy(() => import('./PriceStreaks'));
 const CoverageGaps = lazy(() => import('./CoverageGaps'));
 const PortfolioMovers = lazy(() => import('./PortfolioMovers'));
 const PriceDrawdowns = lazy(() => import('./PriceDrawdowns'));
+const PortfolioBenchmark = lazy(() => import('./PortfolioBenchmark'));
 const NotesBrowser = lazy(() => import('./NotesBrowser'));
 const CompanyAtAGlance = lazy(() => import('./CompanyAtAGlance'));
 const EventDateGaps = lazy(() => import('./EventDateGaps'));
@@ -448,6 +449,7 @@ export default function App() {
  {view === 'Technicals' && <DeferredView><MarketPulse instruments={data.instruments} timeZone={data.settings.timezone} onConnect={() => openSettings('Market data')} onCompany={symbol => { setSelected(symbol); setModal('detail'); }}/></DeferredView>}
  {view === 'Portfolio' && portfolio.positions > 0 && <section className="stats-grid" aria-label="Portfolio summary"><Stat icon={Wallet} label="Market value" value={money(portfolio.value)} sub={coverageLabel(portfolio)}/><Stat icon={TrendingUp} label="Today’s change" value={today.value} sub={today.note} positive={portfolio.day_change == null ? undefined : portfolio.day_change >= 0}/><Stat icon={Activity} label="Total profit / loss" value={signedMoney(portfolio.unrealized)} sub={portfolio.unrealized == null ? 'Needs a saved price and your cost' : `${pct(portfolio.unrealized_pct)} on priced holdings`} positive={portfolio.unrealized == null ? undefined : portfolio.unrealized >= 0}/><Stat icon={Eye} label="Holdings priced" value={`${portfolio.priced} of ${portfolio.positions}`} sub="Saved prices only. Nothing is estimated."/></section>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioMovers instruments={data.instruments} portfolio={portfolio} onCompany={symbol => { setSelected(symbol); setModal('detail'); }}/></LazyPanel>}
+ {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioBenchmark/></LazyPanel>}
  {view === 'Portfolio' && <DeferredView><PortfolioValueHistory/><PortfolioExposure instruments={data.instruments}/><PortfolioCostBasis instruments={data.instruments}/><PortfolioAllocation/><ComparePanel instruments={data.instruments}/><UpcomingHoldings link={companyLink}/><HoldingCorrelation instruments={data.instruments}/><RemovedHoldings onChanged={refresh}/></DeferredView>}
  {view === 'Technicals' && <LazyPanel><TechnicalGroupGuide instruments={data.instruments}
     onCompany={symbol => { setSelected(symbol); setModal('detail'); }}/></LazyPanel>}

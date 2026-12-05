@@ -1,3 +1,9 @@
+# December 5, 2026 — Your holdings vs SPY
+
+- **Portfolio:** a new panel compares the price change of your current holdings with SPY over 1 month, 3 months or 1 year (`GET /api/portfolio/vs-benchmark`). Both numbers cover the same dates: the first and last dates in the range where every holding and SPY have a saved close. Price only (no dividends) and at today's share counts, as the panel says; it is not a record of past performance. Missing data shows a reason, never a number.
+- **Daily prices:** SPY now rides the existing paced daily-history queue after your own tickers and the sector funds, from the provider you already use. No new data source, schema change or dependency.
+- Checked: 3 backend tests (same-date window, reasons, validation and route) and 3 node tests; full suites and UI audit below. Not seen with real holdings or real SPY history.
+
 # December 5, 2026 — Deepest falls in the last year
 
 - **Technicals:** a new panel lists the watched companies with the largest peak-to-trough fall in their saved daily closes over the last year (`GET /api/drawdowns`), with the peak and trough dates and closes, and where the latest close stands against the year's high. Needs at least 60 saved closes; a company whose newest bar is older than the newest of all is left out; missing sessions are not filled in (the panel says a fall inside a gap can be missed). Nothing on an old service. Read-only; no schema change or dependency; no advice wording.
