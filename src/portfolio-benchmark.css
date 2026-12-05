@@ -12,7 +12,7 @@ html:not(#m) .pvb-panel h2{font:400 19px/1.3 Georgia,serif;color:#40563a}
 .pvb-table{width:100%;border-collapse:collapse;font-size:13px}
 .pvb-table caption{text-align:left;font-size:12px;color:#5c675a;font-weight:600;padding-bottom:4px;white-space:normal}
 .pvb-panel .pvb-table th,.pvb-panel .pvb-table td{padding:6px 10px 6px 0;text-align:left;border-top:1px solid #e6ebe2;font-variant-numeric:tabular-nums;color:#26342c}
-.pvb-table thead th{font-size:12px;color:#5c675a;font-weight:600;white-space:normal;vertical-align:bottom}
-.pvb-table tbody th{font-weight:600}
+.pvb-panel .pvb-table thead th{font-size:12px;color:#5c675a;font-weight:600;white-space:normal;vertical-align:bottom}
+.pvb-panel .pvb-table tbody th{font-weight:600;font-size:12px}
 .pvb-panel .pvb-table .pvb-num{text-align:right;padding-right:0;padding-left:14px}
 @media (max-width:480px){.pvb-panel{padding:14px}.pvb-figures dd{font-size:19px}.pvb-table{font-size:12px}}
