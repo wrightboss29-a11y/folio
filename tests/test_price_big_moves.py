@@ -40,9 +40,9 @@ class BigMovesCase(unittest.TestCase):
         self.assertEqual((first['prev_date'], first['prev_close'], first['close'], first['name']), (day(1), 110, 88, 'AAA Inc'))
         self.assertEqual(len(self.get('limit=1')['up']), 1)
 
-    def test_pairs_more_than_five_days_apart_are_skipped(self):
-        seed(self.s, 'GAP', [100, 150], step=6)
-        seed(self.s, 'WKD', [100, 150], step=5)
+    def test_pairs_more_than_four_days_apart_are_skipped(self):
+        seed(self.s, 'GAP', [100, 150], step=5)
+        seed(self.s, 'WKD', [100, 150], step=4)
         self.assertEqual([m['symbol'] for m in self.get()['up']], ['WKD'])
 
     def test_bad_closes_are_dropped_not_filled_in(self):

@@ -4,7 +4,7 @@ import math
 from itertools import groupby
 
 STALE_DAYS = 4  # a series one session behind (symbols refresh one at a time) is still listed, with its own dates
-MAX_SPAN_DAYS = 5  # a gap across missing sessions is not an opening gap
+MAX_SPAN_DAYS = 4  # Friday to Tuesday over a holiday weekend is one session; a gap across missing sessions is not an opening gap
 
 
 def _ok(v):

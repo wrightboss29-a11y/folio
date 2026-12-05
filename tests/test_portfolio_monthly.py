@@ -42,6 +42,7 @@ class MonthlyCase(unittest.TestCase):
         now, last, first = r['rows']
         self.assertEqual((now['start'], now['end'], now['partial']), (self.d[3], self.d[4], False))
         self.assertAlmostEqual(now['portfolio_pct'], -20.0)
+        self.assertEqual((now['to_date'], last['to_date']), (True, False))  # this month is still running
         self.assertAlmostEqual(now['benchmark_pct'], -10.0)
         self.assertEqual((last['start'], last['end'], last['partial']), (self.d[1], self.d[3], False))
         self.assertAlmostEqual(last['benchmark_pct'], 10.0)
@@ -49,6 +50,15 @@ class MonthlyCase(unittest.TestCase):
         self.assertAlmostEqual(first['portfolio_pct'], 10.0)
         self.assertIn('not a record of past performance', r['note'])
         self.assertEqual([x['month'] for x in self.get('months=1')['rows']], self.m[:1])
+
+    def test_a_month_with_no_shared_close_breaks_the_anchor_and_this_month_is_to_date(self):
+        self.s.save_position({'symbol': 'AAA', 'quantity': 1, 'avg_cost': 1})
+        self.bars('AAA', [10, 11, None, None, 12])  # nothing saved for the month before this one
+        self.bars('SPY', [100, 110, 115, 121, 108.9])
+        rows = self.get()['rows']
+        self.assertEqual([x['month'] for x in rows], [self.m[2]])  # this month has one close and no anchor in the month just before: no row
+        self.assertEqual([x['to_date'] for x in rows], [False])
+        self.assertEqual(self.get('months=24')['months'], 24)  # top of the range stays inside portfolio_history's 730 days
 
     def test_dates_missing_a_close_are_skipped(self):
         self.s.save_position({'symbol': 'AAA', 'quantity': 1, 'avg_cost': 1})

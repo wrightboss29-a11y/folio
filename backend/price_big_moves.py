@@ -3,7 +3,7 @@ import datetime as dt
 import math
 from itertools import groupby
 
-MAX_GAP_DAYS = 5  # a move across missing sessions is not one session's move
+MAX_GAP_DAYS = 4  # Friday to Tuesday over a holiday weekend is one session; a move across missing sessions is not one session's move
 
 
 def get_big_moves(store, query):

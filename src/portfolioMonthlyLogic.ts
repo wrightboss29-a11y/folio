@@ -1,4 +1,4 @@
-export type MonthlyRow = { month: string; start: string; end: string; portfolio_pct: number; benchmark_pct: number; partial: boolean };
+export type MonthlyRow = { month: string; start: string; end: string; portfolio_pct: number; benchmark_pct: number; partial: boolean; to_date?: boolean };
 export type Monthly = { months: number; benchmark: string; rows: MonthlyRow[]; note?: string; reason?: string };
 export type MonthlyViewRow = { key: string; month: string; holdings: string; benchmark: string; gap: string; partial: boolean };
 export type MonthlyView = { ok: true; rows: MonthlyViewRow[]; footnotes: string[]; note: string } | { ok: false; message: string; note: string };
@@ -29,5 +29,6 @@ export function monthlyView(data: unknown): MonthlyView | null {
   return { ok: true, note,
     rows: good.map(r => ({ key: r.month, month: monthLabel(r.month), holdings: signed(r.portfolio_pct) + '%', benchmark: signed(r.benchmark_pct) + '%',
       gap: signed(r.portfolio_pct - r.benchmark_pct), partial: r.partial === true })),
-    footnotes: good.filter(r => r.partial === true).map(r => `* ${monthLabel(r.month)} starts on ${r.start}, the first shared close that month`) };
+    footnotes: [...good.filter(r => r.to_date === true).map(r => `${monthLabel(r.month)} is so far this month, to ${r.end}`),
+      ...good.filter(r => r.partial === true).map(r => `* ${monthLabel(r.month)} starts on ${r.start}, the first shared close that month`)] };
 }
