@@ -29,6 +29,7 @@ def ensure_tables(c):
     c.execute("CREATE TABLE IF NOT EXISTS ticker_notes(symbol TEXT PRIMARY KEY,note TEXT NOT NULL DEFAULT '',tags_json TEXT NOT NULL DEFAULT '[]',updated_at TEXT NOT NULL)")
     c.execute('CREATE TABLE IF NOT EXISTS saved_searches(id TEXT PRIMARY KEY,name TEXT NOT NULL,query TEXT NOT NULL,scope TEXT NOT NULL,created_at TEXT NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS alert_cooldowns(kind TEXT PRIMARY KEY,hours REAL NOT NULL,updated_at TEXT NOT NULL)')
+    c.execute('CREATE TABLE IF NOT EXISTS alert_sources(alert_id TEXT PRIMARY KEY,rule_id TEXT NOT NULL,rule_text TEXT NOT NULL)')  # which rule raised an alert, written only when exactly one rule is known
     c.execute('CREATE TABLE IF NOT EXISTS alert_mutes(symbol TEXT PRIMARY KEY,created_at TEXT NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS instrument_archive_log(id INTEGER PRIMARY KEY AUTOINCREMENT,symbol TEXT NOT NULL,previous_status TEXT NOT NULL,previous_verified INTEGER NOT NULL,archived_at TEXT NOT NULL,restored_at TEXT)')
     c.execute('CREATE INDEX IF NOT EXISTS alerts_symbol_kind_idx ON alerts(symbol,kind,created_at)')

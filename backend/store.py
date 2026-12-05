@@ -451,7 +451,7 @@ class Store:
                         self.create_alert(f'live:{symbol}:{rule["id"]}:{day}',None,symbol,kind,
                             f'{symbol} crossed {direction} ${threshold:,.2f} on {price_feed(feed)["alert_label"]}',
                             f'Price snapshot: ${close:,.4f} at {stamp.isoformat()} from {feed_name}. Price data alone does not establish the cause.',
-                            f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+                            f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',rule)
         day=stamp.astimezone(ZoneInfo(self.settings()['timezone'])).date().isoformat()
         if (observed_crossing and old_high is not None and old_close is not None
                 and old_high>=old_close>0 and high is not None and high>=close>old_high
@@ -547,13 +547,18 @@ class Store:
                 if c.execute('SELECT 1 FROM rules WHERE id!=? AND kind=? AND target_type=? AND target=? AND threshold IS ?',(id,kind,typ,target,threshold)).fetchone():raise ValueError('You already have this alert rule')
             c.execute('INSERT OR REPLACE INTO rules VALUES(?,?,?,?,?,?)',(id,kind,typ,target,int(r.get('enabled',True)),threshold))
         return id
-    def create_alert(self,id,event_id,symbol,kind,title,body,url):
+    @staticmethod
+    def rule_text(r):
+        scope='all companies' if r['target_type']=='all' else (r['target'] if r['target_type']=='symbol' else f'group {r["target"]}')
+        return f'{r["kind"].replace("_"," ")}'+(f' {r["threshold"]:g}' if r['threshold'] is not None else '')+f' · {scope}'
+    def create_alert(self,id,event_id,symbol,kind,title,body,url,rule=None):
         with self.db() as c:
             if symbol and c.execute('SELECT 1 FROM alert_mutes WHERE symbol=?',(symbol,)).fetchone():return  # the user muted this company
             # Optional per-kind cooldown (alert_cooldowns): skip a repeat for the same ticker and kind inside the window.
             cooldown=c.execute('SELECT hours FROM alert_cooldowns WHERE kind=?',(kind,)).fetchone()
             if cooldown and symbol and c.execute('SELECT 1 FROM alerts WHERE symbol=? AND kind=? AND created_at>? LIMIT 1',(symbol,kind,(dt.datetime.now(UTC)-dt.timedelta(hours=cooldown['hours'])).isoformat())).fetchone():return
-            c.execute('INSERT OR IGNORE INTO alerts VALUES(?,?,?,?,?,?,?,?,?,?)',(id,event_id,symbol,kind,title,body,url,now(),None,None))
+            added=c.execute('INSERT OR IGNORE INTO alerts VALUES(?,?,?,?,?,?,?,?,?,?)',(id,event_id,symbol,kind,title,body,url,now(),None,None)).rowcount
+            if added and rule:c.execute('INSERT OR IGNORE INTO alert_sources VALUES(?,?,?)',(id,rule['id'],self.rule_text(rule)))  # only when exactly one rule is known; never guessed
     @staticmethod
     def _since(value):
         """A `since` cursor as the UTC ISO text rows are stored in, so text comparison matches time order."""
@@ -715,7 +720,7 @@ class Store:
             crossed=[r for r in self.matching_rules(symbol,kind) if self.rule_value(r,value) and (old is None or not self.rule_value(r,old))]
             if crossed:
                 description='Initial available reading meets threshold(s)' if old is None else 'Crossed threshold(s)'
-                self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,f'{symbol} · {kind.replace("_"," ")}',f'Daily close reading: {value:.2f}. {description}: {", ".join(str(r["threshold"]) for r in crossed)}. Data date {stamp}.',f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+                self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,f'{symbol} · {kind.replace("_"," ")}',f'Daily close reading: {value:.2f}. {description}: {", ".join(str(r["threshold"]) for r in crossed)}. Data date {stamp}.',f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',crossed[0] if len(crossed)==1 else None)
         move=current['daily_pct']
         if move is not None and self.rule_matches(symbol,'daily_move',abs(move)):
             self.create_alert(f'technical:{symbol}:daily_move:{stamp}',None,symbol,'daily_move',f'{symbol} daily move {move:+.2f}%',f'Completed daily close, {stamp}. The move is observed; its cause is not established by price data.','https://www.nasdaq.com/market-activity/stocks/'+symbol.lower())
@@ -796,7 +801,9 @@ class Store:
         issuer_events={e['id']:e for e in self.rows("""SELECT e.* FROM events e JOIN alerts a ON a.event_id=e.id
             WHERE a.id IN (SELECT id FROM alerts ORDER BY created_at DESC LIMIT 500)
             AND (a.kind='company' OR substr(a.kind,1,8)='company_') AND e.kind='company' AND e.occurs_at IS NULL""")}
+        sources={r['alert_id']:r['rule_text'] for r in self.rows('SELECT alert_id,rule_text FROM alert_sources WHERE alert_id IN (SELECT id FROM alerts ORDER BY created_at DESC LIMIT 500)')}
         for alert in alerts:
+            alert['rule_text']=sources.get(alert['id'])
             event=issuer_events.get(alert['event_id'])
             alert['headline_topics']=company_alert_topics(event) if event else []
         return {'workspace_mode':self.settings().get('workspace_mode','personal'),'instruments':instruments,'market_benchmarks':self.market_benchmark_quotes(moment),'sector_benchmarks':self.market_benchmark_quotes(moment,SECTOR_BENCHMARKS),'groups':sorted({g for i in instruments if i['status']!='archived' for g in i['groups']}),'topics':RESEARCH_TOPICS,
@@ -838,6 +845,8 @@ class Store:
         if since:where.append('created_at>?');args.append(self._since(since)) # incremental polling: only rows newer than the newest one already held
         rows=self.rows('SELECT * FROM alerts'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY created_at DESC,id DESC LIMIT ?',(*args,limit+1))
         more=len(rows)>limit;rows=rows[:limit]
+        sources={r['alert_id']:r['rule_text'] for r in self.rows('SELECT alert_id,rule_text FROM alert_sources WHERE alert_id IN (%s)'%','.join('?'*len(rows)),tuple(a['id'] for a in rows))} if rows else {}
+        for a in rows:a['rule_text']=sources.get(a['id'])
         return {'alerts':rows,'has_more':more,'next':{'before_created_at':rows[-1]['created_at'],'before_id':rows[-1]['id']} if more else None}
     def events_page(self,limit=50,before_published_at=None,before_id=None,symbol=None,kind=None,since=None):
         """Newest-first undated headlines/filings beyond the 1000 the dashboard snapshot carries; the cursor is (published_at,id) of the last row seen."""

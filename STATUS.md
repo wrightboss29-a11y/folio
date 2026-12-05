@@ -1,3 +1,10 @@
+# December 5, 2026 — Alerts say which rule raised them
+
+- An alert now shows "Rule: price above 101 · NVDA" in its header when exactly one of your rules raised it. This was the "rule that fired" view listed as not built.
+- **When it shows:** live price crossings, and daily-close crossings where one rule matched. Alerts from filings, news, calendar reminders and older saved alerts show nothing, because Folio does not know which rule it was and will not guess. Several rules crossing at once also show nothing.
+- **How:** new table `alert_sources` (additive); the text is saved when the alert is made, so it stays right if the rule is later edited or deleted. The alert tables themselves are unchanged.
+- Checked: pytest and node tests (live-crossing test and a direct test), tsc. Not checked: on screen with real alerts (audit data has no rule-raised alerts).
+
 # December 5, 2026 — Muted companies travel with the export
 
 - Export files now include the muted companies (`alert_mutes`). Importing adds mutes for tickers on this monitor, reports the rest as skipped, and never un-mutes a company that is already muted here. A preview writes nothing and says how many would be muted.

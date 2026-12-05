@@ -17,3 +17,4 @@ button.alert-day-toggle{width:100%;border:0;border-top:1px solid var(--line);tex
 .alert-snooze-date label{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:#26342c}
 .alert-snooze-date input{font:inherit;font-size:10px;color:#26342c;background:#ffffff;border:1px solid var(--line);border-radius:6px;padding:3px 6px}
 @media (max-width:640px){.alert-snooze-date{width:100%}}
+.alert-rule{color:#5c675a;font-size:12px}

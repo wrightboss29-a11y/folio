@@ -45,6 +45,16 @@ class RuleValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'all companies'):
             self.s.save_rule({'id': 'm2', 'kind': 'macro', 'target_type': 'symbol', 'target': 'AAOI'})
 
+    def test_an_alert_records_the_one_rule_that_raised_it(self):
+        rid = self.s.save_rule(self.rule(kind='price_above', threshold=100))
+        rule = next(r for r in self.s.rows('SELECT * FROM rules') if r['id'] == rid)
+        self.s.create_alert('with-rule', None, 'AAOI', 'price_above', 't', '', 'u', rule)
+        self.s.create_alert('no-rule', None, 'AAOI', 'volume', 't', '', 'u')
+        self.s.create_alert('with-rule', None, 'AAOI', 'price_above', 't', '', 'u', rule)  # a repeat id changes nothing
+        texts = {a['id']: a['rule_text'] for a in self.s.alerts_page()['alerts']}
+        self.assertEqual(texts, {'with-rule': 'price above 100 · AAOI', 'no-rule': None})
+        self.assertEqual({a['id']: a['rule_text'] for a in self.s.snapshot()['alerts']}, texts)
+
     def test_mark_alert_reports_whether_anything_matched(self):
         self.assertFalse(self.s.mark_alert('nope', 'read'))
         self.assertFalse(self.s.mark_alert('nope', 'snooze', 1))

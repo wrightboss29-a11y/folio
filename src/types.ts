@@ -89,6 +89,7 @@ export type Alert = {
     read_at: string | null;
     snoozed_until: string | null;
     headline_topics?: string[];
+    rule_text?: string | null;
 };
 export type Rule = {
     id: string;

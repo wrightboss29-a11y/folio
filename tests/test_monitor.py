@@ -232,6 +232,7 @@ class StoreCase(unittest.TestCase):
         self.s.put_live_snapshot('NVDA',{'timestamp':(stamp+dt.timedelta(minutes=2)).isoformat(),'close':103,'previous_close':99})
         alerts=self.s.rows("SELECT * FROM alerts WHERE kind='price_above'")
         self.assertEqual(len(alerts),1);self.assertIn('crossed above $101.00',alerts[0]['title']);self.assertIn('IEX',alerts[0]['body']);self.assertIn('one exchange',alerts[0]['body'])
+        self.assertEqual(self.s.alerts_page()['alerts'][0]['rule_text'],'price above 101 · NVDA')  # the alert says which rule raised it
     def test_live_daily_move_rule_alerts_once_and_labels_intraday_scope(self):
         self.s.save_rule({'id':'nvda-daily-move','kind':'daily_move','target_type':'symbol','target':'NVDA','threshold':5,'enabled':True})
         stamp=dt.datetime.now(UTC).replace(second=0,microsecond=0)
