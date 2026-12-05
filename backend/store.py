@@ -157,11 +157,13 @@ class Store:
         except (KeyError,ValueError,TypeError,OSError):raise ValueError('Choose a valid time zone such as America/New_York') from None
         for k in ['quiet_start','quiet_end']:
             try:
-                if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',new[k]):raise ValueError
+                if not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]',new[k]):raise ValueError
             except (ValueError,TypeError):raise ValueError('Quiet hours must be written as HH:MM, for example 22:00') from None
         for k in ['quiet_enabled','push_enabled']:
             if not isinstance(new[k],bool):raise ValueError('Switches must be true or false')
-        if not isinstance(new['sec_user_agent'],str) or len(new['sec_user_agent'])>250 or '\n' in new['sec_user_agent'] or '\r' in new['sec_user_agent']:raise ValueError('Invalid SEC contact identity')
+        ua=new['sec_user_agent']
+        # Sent as an HTTP header: printable, latin-1 text only (a NUL or a CJK name would break every SEC request).
+        if not isinstance(ua,str) or len(ua)>250 or not ua.isprintable() or not all(ord(ch)<256 for ch in ua):raise ValueError('Invalid SEC contact identity')
         hours=new['reminder_hours']
         if not isinstance(hours,list) or len(hours)>6 or any(isinstance(x,bool) or not isinstance(x,int) or x<1 or x>720 for x in hours):raise ValueError('Reminders must be whole hours between 1 and 720')
         if new['source_interval_minutes']!=5:raise ValueError('Source polling interval is 5 minutes in this version')

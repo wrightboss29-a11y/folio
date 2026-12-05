@@ -139,19 +139,19 @@ def search(store, query):
     if scope not in SEARCH_SCOPES:
         raise ValueError('Choose a scope: ' + ', '.join(SEARCH_SCOPES))
     limit = _int(a.get('limit'), 'a limit', 10, 1, 50)
-    like = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+    needle_cf = q.casefold()  # instr() on folio_casefold: no wildcards to escape, and non-ASCII letters match
     result = {'query': q}
     if scope in ('all', 'tickers'):
-        result['tickers'] = store.rows("SELECT symbol,name,status FROM instruments WHERE symbol LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' ORDER BY symbol=? DESC,symbol LIMIT ?", (like, like, q.upper(), limit))
+        result['tickers'] = store.rows("SELECT symbol,name,status FROM instruments WHERE instr(folio_casefold(symbol), ?) OR instr(folio_casefold(name), ?) ORDER BY symbol=? DESC,symbol LIMIT ?", (needle_cf, needle_cf, q.upper(), limit))
     if scope in ('all', 'notes'):
         # Matched in Python: tags_json stores non-ASCII as \\u escapes and LIKE would also match its JSON punctuation.
         needle = q.casefold()
         notes = (_note(r) for r in store.rows("SELECT * FROM ticker_notes ORDER BY symbol"))
         result['notes'] = [n for n in notes if needle in n['note'].casefold() or any(needle in t.casefold() for t in n['tags'])][:limit]
     if scope in ('all', 'events'):
-        result['events'] = store.rows("SELECT id,symbol,kind,title,published_at,occurs_at FROM events WHERE title LIKE ? ESCAPE '\\' ORDER BY COALESCE(occurs_at,published_at) DESC,id LIMIT ?", (like, limit))
+        result['events'] = store.rows("SELECT id,symbol,kind,title,published_at,occurs_at FROM events WHERE instr(folio_casefold(title), ?) ORDER BY COALESCE(occurs_at,published_at) DESC,id LIMIT ?", (needle_cf, limit))
     if scope in ('all', 'alerts'):
-        result['alerts'] = store.rows("SELECT id,symbol,kind,title,created_at,read_at FROM alerts WHERE title LIKE ? ESCAPE '\\' ORDER BY created_at DESC,id DESC LIMIT ?", (like, limit))
+        result['alerts'] = store.rows("SELECT id,symbol,kind,title,created_at,read_at FROM alerts WHERE instr(folio_casefold(title), ?) ORDER BY created_at DESC,id DESC LIMIT ?", (needle_cf, limit))
     return result
 
 

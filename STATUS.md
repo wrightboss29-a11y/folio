@@ -1,3 +1,11 @@
+# December 5, 2026 — Settings, search and backup fixes
+
+- **Settings:** saving General preferences no longer reverts a price feed you just saved on the Market data tab (the form posted a stale copy of every setting). Quiet hours reject non-ASCII digits; the SEC contact identity must be printable latin-1 text (a CJK name or a NUL saved fine but made every SEC request fail).
+- **Import:** an import that changes the price feed now clears cached quotes and resets the live collector, the same as saving the feed by hand.
+- **Search:** ticker, event and alert search matches non-ASCII letters in any case (`NESTLÉ` finds "Nestlé"); `%` and `_` are plain characters.
+- **Backups:** a future-dated `folio-YYYYMMDD` file no longer pushes real backups out of the 7 kept.
+- Checked: new `tests/test_settings_audit.py` (fails without the fixes). The Settings form change is type-checked and in the UI audit, but not clicked through with a real feed change.
+
 # December 5, 2026 — Mute a company for a few days
 
 - Alerts by company now has a "Mute for" choice (until I unmute / 1 day / 7 days / 30 days). A timed mute ends by itself and the Muted list shows "AAPL until Dec 12". Muting again with another choice changes the end.

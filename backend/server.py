@@ -483,7 +483,12 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     flags=(data.get('dry_run',True),data.get('overwrite_positions',False))
                     if not all(isinstance(x,bool) for x in flags):raise ValueError('dry_run and overwrite_positions must be true or false')
-                    result=migrate.apply_export(store,data.get('export'),*flags) if path=='/api/import/apply' else migrate.apply_database(store,data.get('path'),*flags)
+                    with self.app.collector.live_lock:
+                        previous_feed=store.settings().get('alpaca_price_feed','iex')
+                        result=migrate.apply_export(store,data.get('export'),*flags) if path=='/api/import/apply' else migrate.apply_database(store,data.get('path'),*flags)
+                        if store.settings().get('alpaca_price_feed','iex')!=previous_feed:
+                            store.clear_live_quotes()
+                            self.app.collector.reset_live_prices()
                 except migrate.ImportProblems as e:return self.send(400,{'error':'The import has problems; nothing was changed.','problems':e.problems})
             elif path=='/api/settings':
                 collector=self.app.collector

@@ -125,7 +125,8 @@ def daily_backup(directory, store, today=None, keep=7):
         folder = os.path.join(directory, 'backups');os.makedirs(folder, exist_ok=True)
         try:os.chmod(folder, 0o700)
         except OSError:pass
-        final = os.path.join(folder, f"folio-{(today or dt.date.today()).strftime('%Y%m%d')}.sqlite3")
+        day = (today or dt.date.today()).strftime('%Y%m%d')
+        final = os.path.join(folder, f"folio-{day}.sqlite3")
         if not os.path.exists(final):
             tmp = final + '.tmp'
             if os.path.exists(tmp):os.remove(tmp)  # leftover from a crash; a corrupt one would block today's snapshot
@@ -136,7 +137,8 @@ def daily_backup(directory, store, today=None, keep=7):
             try:os.chmod(tmp, 0o600)
             except OSError:pass
             os.replace(tmp, final)
-        for name in sorted(n for n in os.listdir(folder) if BACKUP_RE.fullmatch(n))[:-keep]:
+        # A future-dated file (clock moved back) must not count toward `keep` or it would evict real backups.
+        for name in sorted(n for n in os.listdir(folder) if BACKUP_RE.fullmatch(n) and n[6:14] <= day)[:-keep]:
             os.remove(os.path.join(folder, name))
     except Exception as e:
         log.warning('Daily backup skipped: %s', type(e).__name__)
