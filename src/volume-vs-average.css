@@ -1,0 +1,12 @@
+.vva-panel .vva-scroll{overflow-x:auto;max-width:100%}
+.vva-panel .vva-table{width:100%;border-collapse:collapse;font-size:14px}
+.vva-panel .vva-table th,.vva-panel .vva-table td{padding:7px 8px;text-align:left;border-bottom:1px solid #e5e7eb;vertical-align:baseline}
+.vva-panel .vva-table thead th{font-size:12px;font-weight:600;color:#5b6472}
+.vva-panel .vva-table tbody th{font-weight:600;white-space:nowrap}
+.vva-panel .vva-num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vva-panel .vva-name{overflow-wrap:anywhere;color:#374151}
+.vva-panel .vva-link{all:unset;cursor:pointer;font-weight:600;color:#1d4ed8;text-decoration:underline}
+.vva-panel .vva-link:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.vva-panel .vva-empty{color:#5b6472}
+html:not(#m) .vva-panel h2{font-size:16px;margin:0}
+@media (max-width:480px){.vva-panel .vva-table{font-size:13px}.vva-panel .vva-table th,.vva-panel .vva-table td{padding:6px 4px}}
