@@ -1,0 +1,10 @@
+.rf-panel{padding:18px 20px;margin-bottom:18px;min-width:0}
+.rf-panel h2{margin:0 0 6px}
+.rf-note{font-size:12px;color:#5c675a;margin:6px 0 10px}
+.rf-scroll{overflow-x:auto;max-width:100%}
+.rf-table{width:100%;border-collapse:collapse;font-size:13px}
+.rf-table th,.rf-table td{padding:7px 10px 7px 0;text-align:left;border-top:1px solid #e6ebe2;font-variant-numeric:tabular-nums}
+.rf-table td{white-space:nowrap}
+.rf-table tbody th{font-weight:600;color:#26342c}
+.rf-table thead th{border-top:0;font-size:11px;color:#5c675a;font-weight:600;white-space:nowrap}
+@media (max-width:480px){.rf-panel{padding:14px}.rf-table{font-size:12px}}
