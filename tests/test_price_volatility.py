@@ -33,6 +33,13 @@ class VolatilityCase(unittest.TestCase):
         self.assertEqual(price_volatility.readings(series), [])  # 4 valid changes, fewer than a window
         self.assertEqual(len(price_volatility.readings([('2026-01-%02d' % (i + 1), 100 + i % 3) for i in range(25)])), 5)  # 24 changes, windows of 20
 
+    def test_window_restarts_after_a_gap_and_a_missing_session(self):
+        s = [('2026-01-%02d' % (i + 1), 100 + i % 3) for i in range(15)] + [('2026-07-%02d' % (i + 1), 100 + i % 3) for i in range(10)]
+        self.assertEqual(price_volatility.readings(s), [])  # 14 changes, then 9: no unbroken window of 20
+        full = [('2026-01-%02d' % (i + 1), 100 + i % 3) for i in range(25)]
+        gap = full[:10] + full[11:]  # another symbol has a close on the missing date
+        self.assertEqual(price_volatility.readings(gap, [d for d, _ in full]), [])
+
     def test_jumpy_now_ranks_first_and_short_history_is_left_out(self):
         self.add('CALM', closes(300, lambda i: 0.02 if i < 200 else 0.005))
         self.add('JUMP', closes(300, lambda i: 0.005 if i < 280 else 0.03))

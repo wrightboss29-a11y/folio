@@ -43,6 +43,12 @@ class BigDaysCase(unittest.TestCase):
         self.assertIsNone(out['falls'][0]['spy_pct'])
         self.assertEqual([m['date'] for m in out['falls']], [d(8), d(0)])
 
+    def test_missing_session_is_not_one_day(self):
+        self.bars('AAA', {2: 100, 0: 90})
+        self.bars('SPY', {2: 400, 1: 410, 0: 420}, held=False)  # SPY's close on day 1 shows it was a session
+        out = portfolio_big_days.get_big_days(self.s, 'days=30')
+        self.assertEqual((out['falls'], out['reason']), ([], 'too_few_dates'))
+
     def test_bad_days_argument(self):
         with self.assertRaises(ValueError):
             portfolio_big_days.get_big_days(self.s, 'days=5')

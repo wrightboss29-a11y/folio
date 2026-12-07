@@ -1,7 +1,8 @@
 """Read-only: how jumpy each watched company's saved daily closes are now against its own past year (GET /api/volatility).
 
-The typical daily move is the standard deviation of daily close-to-close changes over the last 20 of them. Changes are taken only between
-consecutive saved closes at most 4 calendar days apart; nothing is filled in."""
+The typical daily move is the standard deviation of the last 20 unbroken daily close-to-close changes. A change counts only between back-to-back
+saved sessions; nothing is filled in."""
+import bisect
 import datetime as dt
 import math
 import statistics
@@ -13,13 +14,27 @@ YEAR_DAYS = 365
 MIN_READINGS = 120  # past-year readings needed for a fair comparison
 
 
-def readings(closes):
-    """[(date, typical daily move in %)] for each saved date that ends WINDOW valid daily changes. closes: [(date, close)] oldest first."""
-    rets = []
+def one_session(p, d, sessions):
+    """True when d is the next session after p: at most MAX_GAP_DAYS apart and no saved session date (any symbol's) in between.
+    sessions: sorted saved dates. shortcut: a weekday with no saved bar for any symbol can't be told from a holiday, so it is not seen as missing."""
+    if (dt.date.fromisoformat(d) - dt.date.fromisoformat(p)).days > MAX_GAP_DAYS:
+        return False
+    return bisect.bisect_left(sessions, d) - bisect.bisect_right(sessions, p) == 0
+
+
+def readings(closes, sessions=None):
+    """[(date, typical daily move in %)] for each saved date that ends WINDOW unbroken daily changes: a gap restarts the window.
+    closes: [(date, close)] oldest first; sessions: sorted saved dates of all symbols (defaults to these closes' own dates)."""
+    sessions = sessions if sessions is not None else [d for d, _ in closes]
+    out, run = [], []
     for (p, a), (d, b) in zip(closes, closes[1:]):
-        if (dt.date.fromisoformat(d) - dt.date.fromisoformat(p)).days <= MAX_GAP_DAYS:
-            rets.append((d, b / a - 1))
-    return [(rets[i][0], statistics.stdev(r for _, r in rets[i - WINDOW + 1:i + 1]) * 100) for i in range(WINDOW - 1, len(rets))]
+        if not one_session(p, d, sessions):
+            run = []
+            continue
+        run.append(b / a - 1)
+        if len(run) >= WINDOW:
+            out.append((d, statistics.stdev(run[-WINDOW:]) * 100))
+    return out
 
 
 def get_volatility(store, query):
@@ -27,7 +42,7 @@ def get_volatility(store, query):
     limit = _int(_args(query, {'limit'}).get('limit'), 'a limit', 15, 1, 50)
     note = ("Typical daily move is how much the saved close usually changed from one session to the next over the last 20 changes (standard deviation, in %). "
             "It is compared with the same reading on each session of the past year. Closes are as your price source adjusted them; "
-            "changes across gaps of more than 4 calendar days are skipped. It describes the past only.")
+            "a change is used only between back-to-back sessions (no other saved session date in between, at most 4 calendar days apart), and a gap starts the 20 changes over. It describes the past only.")
     names = {r['symbol']: r['name'] for r in store.rows("SELECT symbol,name FROM instruments WHERE verified=1 AND status='watching'")}
     as_of = store.rows('SELECT MAX(date) AS d FROM bars')[0]['d']
     out = {'as_of': as_of, 'rows': [], 'note': note}
@@ -38,11 +53,12 @@ def get_volatility(store, query):
     for r in store.rows(f"SELECT symbol,date,close FROM bars WHERE date>=? AND symbol IN ({','.join('?' for _ in names)}) ORDER BY symbol,date", (start, *names)):
         if isinstance(r['close'], (int, float)) and math.isfinite(r['close']) and r['close'] > 0:
             closes[r['symbol']].append((r['date'], r['close']))
+    sessions = [r['date'] for r in store.rows('SELECT DISTINCT date FROM bars WHERE date>=? ORDER BY date', (start,))]
     cutoff = (dt.date.fromisoformat(as_of) - dt.timedelta(days=YEAR_DAYS)).isoformat()
     for symbol, series in closes.items():
         if not series or (dt.date.fromisoformat(as_of) - dt.date.fromisoformat(series[-1][0])).days > STALE_DAYS:
             continue
-        all_readings = readings(series)
+        all_readings = readings(series, sessions)
         year = [v for d, v in all_readings if d > cutoff]
         if len(year) < MIN_READINGS or all_readings[-1][0] != series[-1][0]:
             continue  # too little history, or the latest close does not end a full window of changes
