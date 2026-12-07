@@ -19,8 +19,8 @@ export default function PortfolioBigDays() {
     <h2 id="pbd-title">Your holdings' biggest days</h2>
     <p className="pbd-note">{view.start && view.end ? `${view.sessions} session-to-session changes from ${view.start} to ${view.end}, in the past year. ` : ''}{view.note}</p>
     {view.reason ? <p className="pbd-note">{view.reason}</p> : <>
-      {view.rises.length > 0 && <Table id="pbd-rises" caption="Largest rises" rows={view.rises}/>}
-      {view.falls.length > 0 && <Table id="pbd-falls" caption="Largest falls" rows={view.falls}/>}
+      {view.rises.length > 0 ? <Table id="pbd-rises" caption="Largest rises" rows={view.rises}/> : <p className="pbd-note">No rise between back-to-back sessions in this period.</p>}
+      {view.falls.length > 0 ? <Table id="pbd-falls" caption="Largest falls" rows={view.falls}/> : <p className="pbd-note">No fall between back-to-back sessions in this period.</p>}
     </>}
   </section>;
 }
