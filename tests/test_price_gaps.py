@@ -32,6 +32,11 @@ class GapCase(unittest.TestCase):
     def rows(self, query=''):
         return price_gaps.get_gaps(self.s, query)['rows']
 
+    def test_missing_session_is_not_an_opening_gap(self):
+        self.seed('AAA', [bar(day(2), 100, 99), bar(day(0), 120, 118)])  # no saved bar on day 1
+        self.seed('BBB', [bar(day(2), 100, 99), bar(day(1), 100, 99), bar(day(0), 101, 100.5)])  # day 1 was a session
+        self.assertEqual([r['symbol'] for r in self.rows()], ['BBB'])
+
     def test_ordered_by_size_of_the_gap_either_way(self):
         self.seed('UP', [bar(day(1), 100, 99), bar(day(0), 110, 105)])  # +5% at the open, then +4.76%
         self.seed('DN', [bar(day(1), 100, 99), bar(day(0), 85, 90)])  # -10% at the open

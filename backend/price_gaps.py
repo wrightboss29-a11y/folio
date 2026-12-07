@@ -3,8 +3,9 @@ import datetime as dt
 import math
 from itertools import groupby
 
+from .price_volatility import one_session
+
 STALE_DAYS = 4  # a series one session behind (symbols refresh one at a time) is still listed, with its own dates
-MAX_SPAN_DAYS = 4  # Friday to Tuesday over a holiday weekend is one session; a gap across missing sessions is not an opening gap
 
 
 def _ok(v):
@@ -19,14 +20,15 @@ def get_gaps(store, query):
     bars = store.rows('SELECT symbol,date,open,high,low,close,source FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY date DESC) n FROM bars) WHERE n<=2 ORDER BY symbol,date DESC')
     bars = [b for b in bars if b['symbol'] in names]
     as_of = max((b['date'] for b in bars), default=None)
+    # a gap across a missing session is not an opening gap: any symbol's saved date in between, or more than 4 days, rules it out
+    sessions = [r['date'] for r in store.rows('SELECT DISTINCT date FROM bars WHERE date>=? ORDER BY date', ((dt.date.fromisoformat(as_of) - dt.timedelta(days=30)).isoformat(),))] if as_of else []
     out = []
     for symbol, rows in groupby(bars, key=lambda b: b['symbol']):
         rows = list(rows)
         if len(rows) < 2:
             continue
         last, prev = rows
-        last_day, prev_day = dt.date.fromisoformat(last['date']), dt.date.fromisoformat(prev['date'])
-        if (dt.date.fromisoformat(as_of) - last_day).days > STALE_DAYS or (last_day - prev_day).days > MAX_SPAN_DAYS:
+        if (dt.date.fromisoformat(as_of) - dt.date.fromisoformat(last['date'])).days > STALE_DAYS or not one_session(prev['date'], last['date'], sessions):
             continue
         o, c, pc = last['open'], last['close'], prev['close']
         if not (_ok(o) and _ok(c) and _ok(pc)):

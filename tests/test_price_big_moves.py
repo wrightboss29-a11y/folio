@@ -52,9 +52,14 @@ class BigMovesCase(unittest.TestCase):
                 c.execute('INSERT INTO bars(symbol,date,close) VALUES(?,?,?)', ('BAD', day(i), close))
         self.s.put_bars('BAD', [{'date': day(5), 'close': 120, 'volume': 0}])
         d = self.get()
-        self.assertEqual([(m['prev_date'], m['date']) for m in d['up']], [(day(1), day(5))])
-        self.assertAlmostEqual(d['up'][0]['pct'], 20.0)
-        self.assertEqual(d['down'], [])
+        # the bad closes are dropped, and days 2 to 4 were still sessions: day 1 to day 5 is not one session's move
+        self.assertEqual((d['up'], d['down']), ([], []))
+
+    def test_missing_session_is_not_one_move(self):
+        seed(self.s, 'AAA', [100, 100])
+        self.s.put_bars('AAA', [{'date': day(3), 'close': 130, 'volume': 0}])
+        seed(self.s, 'SPY', [400, 401, 402, 403], verified=False)  # its day 2 close shows day 2 was a session
+        self.assertEqual(self.get()['up'], [])
 
     def test_unwatched_and_unverified_companies_are_left_out(self):
         seed(self.s, 'SLD', [100, 200], status='sold')
