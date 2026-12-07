@@ -1,3 +1,9 @@
+# December 7, 2026 — Your holdings' biggest days, how jumpy each company is now
+
+- Portfolio: **Your holdings' biggest days** lists the five largest rises and falls in the value of today's quantities over the past year, with SPY over the same two dates (— when either SPY close is missing). A change counts only between back-to-back sessions where every holding has a close; a session date saved for any symbol in between, or more than 4 calendar days, breaks it.
+- Technicals: **How jumpy each company is now** compares each watched company's typical daily move (standard deviation of its last 20 unbroken daily changes) with the same reading over its past year: now, usual (median), past-year low to high, and the share of readings below now. Companies with fewer than 120 readings or closes more than 4 days behind are left out.
+- Both read saved closes only and fill nothing in. Checked: pytest, node tests, type check, build, 1280/380 audit in both themes. Not checked against real holdings or real prices.
+
 # December 7, 2026 — Unusually wide sessions, how holdings move with SPY, gap sources
 
 - **Technicals:** "Unusually wide sessions" ranks watched companies by their latest saved session's high-to-low range against their own average over up to 20 earlier sessions (`GET /api/ranges`). Bars with no recorded high and low are skipped; at least 15 earlier sessions are needed.
