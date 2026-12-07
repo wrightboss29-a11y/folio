@@ -3,7 +3,6 @@
 html:not(#m) .pse-panel h2{font:400 19px/1.3 Georgia,serif;color:#40563a}
 .pse-note{font-size:12px;color:#5c675a;margin:6px 0 10px;line-height:1.5}
 .pse-scroll{overflow-x:auto;max-width:100%}
-.pse-scroll:focus-visible{outline:2px solid #26342c;outline-offset:-2px}
 .pse-table{width:100%;border-collapse:collapse;font-size:13px}
 .pse-table th,.pse-table td{padding:7px 10px 7px 0;text-align:left;border-top:1px solid #e6ebe2;font-variant-numeric:tabular-nums;vertical-align:baseline}
 .pse-table thead th{border-top:0;font-size:12px;color:#5c675a;font-weight:600;white-space:nowrap}

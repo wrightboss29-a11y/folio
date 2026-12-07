@@ -42,7 +42,7 @@ def get_sensitivity(store, query):
     days = _int(_args(query, {'days'}).get('days'), 'a number of days', 365, 60, 730)
     note = ("Closes are as your price source adjusted them (Alpaca adjusts for dividends and splits; Massive for splits only). Returns are taken only between "
             "consecutive sessions where both the holding and SPY have a saved close, and pairs more than 4 calendar days apart are skipped. Beta is how much "
-            "the holding's daily close moved on average for each 1% move in SPY over these sessions. It describes the past only; it is not a forecast.")
+            "the holding's daily close moved, in %, on average for each 1% move in SPY over these sessions. It describes the past only; it is not a forecast.")
     out = {'benchmark': BENCHMARK, 'days': days, 'as_of': None, 'rows': [], 'note': note}
     held = store.rows('SELECT p.symbol, COALESCE(i.name, p.symbol) AS name FROM positions p LEFT JOIN instruments i ON i.symbol=p.symbol WHERE p.quantity>0')
     if not held:

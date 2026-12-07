@@ -13,7 +13,7 @@ export default function PortfolioSensitivity() {
     {view.reason ? <p className="pse-note">{view.reason}</p> : view.rows.length > 0 && <div className="pse-scroll ux-scroll" tabIndex={0} role="region" aria-label="Beta and correlation with SPY by holding"><table className="pse-table" aria-labelledby="pse-title">
       <thead><tr><th scope="col">Holding</th><th scope="col" className="pse-num">Beta to SPY</th><th scope="col" className="pse-num">Correlation</th><th scope="col" className="pse-num">Sessions</th></tr></thead>
       <tbody>{view.rows.map(r => <tr key={r.symbol}>
-        <th scope="row">{r.symbol}{r.name && <span className="pse-sub">{r.name}</span>}{r.short && <span className="pse-sub">fewer than 60 shared sessions</span>}</th>
+        <th scope="row">{r.symbol}{r.name && <span className="pse-sub">{r.name}</span>}{r.short && <span className="pse-sub">fewer than 60 shared sessions</span>}{r.flat && <span className="pse-sub">no price movement in these sessions</span>}{r.behind && <span className="pse-sub">{r.behind}</span>}</th>
         <td className="pse-num">{r.beta}</td><td className="pse-num">{r.correlation}</td><td className="pse-num">{r.sessions}</td></tr>)}</tbody></table></div>}
   </section>;
 }

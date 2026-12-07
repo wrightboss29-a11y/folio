@@ -42,7 +42,7 @@ class RangeCase(unittest.TestCase):
         self.seed('CALM', series(1))  # 0.5x
         self.seed('SLD', series(20), status='sold')
         rows = self.rows()
-        self.assertEqual([r['symbol'] for r in rows], ['WIDE', 'MID', 'CALM'])
+        self.assertEqual([r['symbol'] for r in rows], ['WIDE', 'MID'])  # CALM, narrower than its average, is not listed
         w = rows[0]
         self.assertAlmostEqual(w['range_pct'], 6.0)
         self.assertAlmostEqual(w['avg_range_pct'], 2.0)

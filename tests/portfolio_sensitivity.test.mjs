@@ -24,3 +24,10 @@ test('reasons become plain text; malformed rows are dropped, never repaired', ()
   const v = sensitivityView({ rows: [null, r('', 1, 1), r('X', 'big', 1), r('Y', NaN, 1), r('OK', 1, 0.5)] });
   assert.deepEqual(v.rows.map(x => x.symbol), ['OK']);
 });
+test('a holding whose saved closes stop early says so; flat series explain the dash', () => {
+  const v = sensitivityView({ as_of: '2026-12-04', rows: [
+    { symbol: 'OLD', pairs: 130, beta: 1.2, correlation: 0.8, last_date: '2026-06-01' },
+    { symbol: 'FLAT', pairs: 200, beta: 0, correlation: null, last_date: '2026-12-04' }] });
+  assert.equal(v.rows[0].behind, 'saved closes end 2026-06-01');
+  assert.deepEqual([v.rows[1].behind, v.rows[1].flat, v.rows[1].short], ['', true, false]);
+});

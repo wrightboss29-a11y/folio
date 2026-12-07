@@ -13,7 +13,7 @@ export function rangesView(data: unknown): RangesView | null {
   for (const r of d.rows as Partial<RangeRaw>[]) {
     if (!r || typeof r.symbol !== 'string' || !r.symbol || !date(r.date) || !num(r.range_pct) || !num(r.avg_range_pct) || !num(r.ratio) || !num(r.high) || !num(r.low)) continue;
     rows.push({ symbol: r.symbol, name: typeof r.name === 'string' ? r.name : '', range: `${r.range_pct.toFixed(1)}%`, avg: `${r.avg_range_pct.toFixed(1)}%`,
-      ratio: `${r.ratio.toFixed(1)}×`, detail: `${r.date} · high ${r.high.toFixed(2)} low ${r.low.toFixed(2)}` });
+      ratio: `${r.ratio.toFixed(1)}×`, detail: `${r.date.replace(/-/g, '\u2011')} · high ${r.high.toFixed(2)} low ${r.low.toFixed(2)}${num(r.sessions) ? ` · average of ${r.sessions} sessions` : ''}` });
   }
   return { asOf: date(d.as_of) ? d.as_of : null, rows };
 }

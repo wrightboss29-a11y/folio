@@ -38,8 +38,8 @@ def get_ranges(store, query):
         if now is None or len(past) < MIN_EARLIER:
             continue
         avg = sum(past) / len(past)
-        if avg == 0:
-            continue
+        if avg == 0 or now <= avg:
+            continue  # only sessions wider than their own average are listed
         out.append({'symbol': symbol, 'name': names[symbol], 'date': last['date'], 'range_pct': now, 'avg_range_pct': avg,
                     'ratio': now / avg, 'sessions': len(past), 'high': last['high'], 'low': last['low'], 'close': last['close']})
     out.sort(key=lambda r: (-r['ratio'], r['symbol']))

@@ -12,7 +12,7 @@ test('rows keep server order and read as percents and multiples', () => {
   const v = rangesView({ as_of: '2026-03-10', rows: [r('WIDE', 2.4), r('MID', 1.25)] });
   assert.equal(v.asOf, '2026-03-10');
   assert.deepEqual(v.rows.map(x => [x.symbol, x.range, x.avg, x.ratio]), [['WIDE', '4.8%', '2.0%', '2.4×'], ['MID', '2.5%', '2.0%', '1.3×']]);
-  assert.equal(v.rows[0].detail, '2026-03-10 · high 102.40 low 97.60');
+  assert.equal(v.rows[0].detail, '2026‑03‑10 · high 102.40 low 97.60 · average of 20 sessions'); // non-breaking hyphens
 });
 test('malformed rows are dropped, never repaired', () => {
   const v = rangesView({ as_of: 'soon', rows: [null, r('', 2), { ...r('X', 2), date: 'Mar 10' }, { ...r('Y', NaN) }, { ...r('Z', 3), high: null }, r('OK', 2)] });
