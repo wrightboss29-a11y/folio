@@ -1,3 +1,10 @@
+# December 7, 2026 — Unusually wide sessions, how holdings move with SPY, gap sources
+
+- **Technicals:** "Unusually wide sessions" ranks watched companies by their latest saved session's high-to-low range against their own average over up to 20 earlier sessions (`GET /api/ranges`). Bars with no recorded high and low are skipped; at least 15 earlier sessions are needed.
+- **Portfolio:** "How your holdings move with SPY" shows each holding's beta to SPY and correlation with it over the last year of saved closes (`GET /api/portfolio/sensitivity`), from returns between consecutive shared sessions at most 4 days apart. Fewer than 60 such sessions shows "—". Describes the past only; not a forecast.
+- **Opening gaps:** each row now names the price feed its bars came from, and dates no longer wrap at their hyphens.
+- Read-only; no schema change, new data source or dependency. Full suites and UI audit below. Not seen with real price history.
+
 # December 5, 2026 — Opening gaps, biggest single-session moves, month by month
 
 - **Technicals:** "Opening gaps" lists watched companies whose latest saved session opened furthest from the previous saved close (`GET /api/gaps`), with how the session went after the open. Bars with no recorded open (open, high, low and close all equal) and sessions more than 5 days apart are skipped.
