@@ -41,6 +41,12 @@ class SensitivityCase(unittest.TestCase):
     def get(self, query=''):
         return portfolio_sensitivity.get_sensitivity(self.s, query)
 
+    def test_pairs_skip_a_missing_session(self):
+        h = {'2026-03-02': 100, '2026-03-04': 110}
+        spy = {'2026-03-02': 400, '2026-03-04': 404}
+        self.assertEqual(len(portfolio_sensitivity.pairs(h, spy)), 1)
+        self.assertEqual(portfolio_sensitivity.pairs(h, spy, ['2026-03-02', '2026-03-03', '2026-03-04']), [])  # 03-03 was a session for someone
+
     def test_twice_spys_returns_gives_beta_two_and_correlation_one(self):
         rets = returns(80)
         self.bars('SPY', closes(rets))

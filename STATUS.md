@@ -1,6 +1,6 @@
 # December 7, 2026 — Opening gaps and biggest moves skip missing sessions
 
-- **Opening gaps** and **Biggest single-session moves** no longer count a change across a missing weekday as one session: when any symbol has a saved session date between the two bars (or they are more than 4 calendar days apart), the change is skipped. Same rule as the two new panels below. A weekday with no saved bar for any symbol still can't be told from a holiday.
+- **Opening gaps**, **Biggest single-session moves** and **How your holdings move with SPY** no longer count a change across a missing weekday as one session: when any symbol has a saved session date between the two bars (or they are more than 4 calendar days apart), the change is skipped. Same rule as the two new panels below. A weekday with no saved bar for any symbol still can't be told from a holiday.
 
 # December 7, 2026 — Your holdings' biggest days, how jumpy each company is now
 
