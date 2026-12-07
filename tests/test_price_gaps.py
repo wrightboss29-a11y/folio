@@ -42,6 +42,7 @@ class GapCase(unittest.TestCase):
         self.assertAlmostEqual(rows[0]['gap_pct'], -10.0)
         self.assertAlmostEqual(rows[1]['close_pct'], (110 / 105 - 1) * 100)
         self.assertEqual((rows[1]['prev_date'], rows[1]['prev_close'], rows[1]['date'], rows[1]['open']), (day(1), 100, day(0), 105))
+        self.assertEqual(rows[1]['source'], 'test data')  # both bars saved with the same source
 
     def test_missing_or_bad_opens_are_skipped_not_filled_in(self):
         self.seed('NOOPEN', [bar(day(1), 100, 99), {'date': day(0), 'close': 120, 'volume': 1}])  # put_bars stores open=high=low=close

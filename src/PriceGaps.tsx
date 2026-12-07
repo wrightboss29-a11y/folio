@@ -13,7 +13,7 @@ export default function PriceGaps({ onCompany }: { onCompany?: (symbol: string) 
     {view.rows.length === 0 ? <p className="pgp-note">No watched company has a recorded open and a previous saved close for its latest session yet.</p> : <div className="pgp-scroll ux-scroll" tabIndex={0} role="region" aria-label="Opening gaps by company"><table className="pgp-table" aria-labelledby="pgp-title">
       <thead><tr><th scope="col">Company</th><th scope="col" className="pgp-num">Gap at open</th><th scope="col" className="pgp-num">Open to close</th></tr></thead>
       <tbody>{view.rows.map(r => <tr key={r.symbol}>
-        <th scope="row">{onCompany ? <button type="button" className="pgp-link" onClick={() => onCompany(r.symbol)}>{r.symbol}</button> : r.symbol}{r.name && <span className="pgp-sub">{r.name}</span>}<span className="pgp-sub">{r.span}</span></th>
+        <th scope="row">{onCompany ? <button type="button" className="pgp-link" onClick={() => onCompany(r.symbol)}>{r.symbol}</button> : r.symbol}{r.name && <span className="pgp-sub">{r.name}</span>}<span className="pgp-sub">{r.span}</span>{r.source && <span className="pgp-sub">{r.source}</span>}</th>
         <td className="pgp-num">{r.gap}</td><td className="pgp-num">{r.openToClose}</td></tr>)}</tbody></table></div>}
   </section>;
 }
