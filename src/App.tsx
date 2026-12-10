@@ -75,6 +75,7 @@ import { RuleActivity } from './RuleActivity';
 import RuleThresholdEdit from './RuleThresholdEdit';
 import { findDuplicateRule, hasThreshold } from './ruleEditLogic';
 import { MarketSessionChip, ServiceCapabilities } from './ServiceStatusPanels';
+import PageContents from './PageContents';
 import './price-test.css';
 // Panels that never render on the Overview first paint load on demand.
 const TechnicalGroupGuide = lazy(() => import('./TechnicalGroupGuide'));
@@ -433,6 +434,7 @@ export default function App() {
    onCompany={symbol => { setSelected(symbol); setModal('detail'); }} onConnect={() => openSettings('Market data')}/>}
 
  <main id="main-content" tabIndex={-1}><div className="page-heading"><div><h1>{view}</h1><p>{PAGE_BLURBS[view]}</p></div><div className="heading-actions">{['Overview', 'Portfolio'].includes(view) ? <button className="button primary" onClick={() => { setEdit(instrument || null); setModal(view === 'Portfolio' ? 'holding' : 'instrument'); }}><Plus size={16}/>{view === 'Portfolio' ? 'Add holding' : 'Add a company'}</button> : view === 'Technicals' ? <button className="button primary" onClick={() => setModal('rule')}><Plus size={16}/>Create alert rule</button> : null}</div></div>
+ {(view === 'Portfolio' || view === 'Technicals') && <PageContents key={view}/>}
  {data.workspace_mode === 'test' && <div className="test-banner">TEST WORKSPACE · All prices, holdings, and events here are simulated fixtures.</div>}
  {error && <div className="error-banner" role="alert"><Radio size={16}/>Connection lost. Showing the last saved view. {error}<button onClick={() => void refresh()}>Retry</button></div>}
   {data.local_ai_runtime?.managed && data.local_ai_runtime.status==='ready' && data.local_ai_runtime.message.toLowerCase().includes('weight file is unavailable') && <div className="ai-pause-banner" role="status"><Sparkles size={18}/><div><strong>Local AI is responding; its model drive is unavailable</strong><p>{data.local_ai_runtime.message}</p></div><button className="text-button" onClick={()=>navigate('Reports')}>AI settings <ArrowRight size={13}/></button></div>}
