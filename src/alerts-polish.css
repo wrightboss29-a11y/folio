@@ -1,0 +1,10 @@
+/* Alerts inbox layout fixes. The inbox panel has no class of its own; it is the panel holding .alert-tools. Light-mode only: the dark twin is generated. */
+.panel:has(> .alert-tools) > .panel-heading{align-items:flex-start}
+.panel:has(> .alert-tools) > .panel-heading > div{min-width:0}
+.panel:has(> .alert-tools) > .panel-heading > .text-button{flex:none;white-space:nowrap}
+.panel:has(> .alert-tools) > .list-controls{flex-wrap:wrap}
+.panel:has(> .alert-tools) > .list-controls > .search-field,.panel:has(> .alert-tools) > .list-controls > .select-wrap{flex:1 1 200px;min-width:0}
+.panel:has(> .alert-tools) > .list-controls > .search-field input{min-width:0;width:100%}
+.panel:has(> .alert-tools) > .form-note{margin:0;padding:10px 22px;border-bottom:1px solid var(--line)}
+@media (max-width:640px){.panel:has(> .alert-tools) > .form-note{padding-left:17px;padding-right:17px}}
+.panel:has(> .alert-tools) > .panel-heading p > .text-button{text-align:left;justify-content:flex-start}

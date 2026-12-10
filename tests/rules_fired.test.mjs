@@ -20,6 +20,6 @@ test('malformed rows are dropped; an unreadable date stays explicit', () => {
 test('summary wording', () => {
   assert.equal(summary({ days: 30, rules: [rule('a', 1), rule('b', 1), rule('c', 1)] }), '3 rules raised alerts in the last 30 days');
   assert.equal(summary({ days: 7, rules: [rule('a', 1)] }), '1 rule raised alerts in the last 7 days');
-  assert.equal(summary({ days: 30, rules: [] }), 'No rule-raised alerts in the last 30 days');
-  assert.equal(summary({ days: 1, rules: [] }), 'No rule-raised alerts in the last 1 day');
+  assert.equal(summary({ days: 30, rules: [] }), 'No alerts in the last 30 days are linked to a single rule');
+  assert.equal(summary({ days: 1, rules: [] }), 'No alerts in the last 1 day are linked to a single rule');
 });
