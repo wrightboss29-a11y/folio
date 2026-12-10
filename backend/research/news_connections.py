@@ -5,7 +5,7 @@ from ..source_url_identity import source_url_identity
 
 
 def canonical_source_ticker_links(connection, items, snapshot, as_of, instruments, feeds, limit=12):
-    """Map archive items to other active tickers saved against the same URL.
+    """Map each archive item ID to other active tickers saved against its URL.
 
     Only Folio's existing URL normalization is used. This is a saved-source
     navigation aid; it does not infer that the companies are related or that
@@ -54,5 +54,5 @@ def canonical_source_ticker_links(connection, items, snapshot, as_of, instrument
         symbol_map = by_key.get(identities.get(item.get('url')), {})
         other = [entry for symbol, entry in sorted(symbol_map.items()) if symbol != item.get('symbol')]
         if other:
-            result[item['url']] = {'items': other[:limit], 'total_count': len(other)}
+            result[item['id']] = {'items': other[:limit], 'total_count': len(other)}
     return result

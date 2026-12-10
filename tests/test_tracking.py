@@ -90,13 +90,17 @@ class Tracking(unittest.TestCase):
   self.assertIn('0 upcoming events',self.s.rows("SELECT message FROM sources WHERE id='calendar:avgo'")[0]['message'])
   self.assertFalse(self.s.rows("SELECT * FROM events WHERE source='Broadcom Investor Relations Event Calendar'"))
  def test_nvidia_official_calendar_poller_saves_events_and_reports_source_health(self):
-  body=b'''<rss><channel><item><title>November 18, 2026 2:00 PM PT : NVIDIA Third Quarter FY27 Financial Results</title><link>https://investor.nvidia.com/events-and-presentations/events-and-presentations/event-details/2026/q3-results/default.aspx</link><pubDate>Mon, 26 Oct 2026 16:00:00 GMT</pubDate></item></channel></rss>'''
+  from zoneinfo import ZoneInfo
+  event_date=dt.datetime.now(UTC).date()+dt.timedelta(days=14)
+  title_date=f'{event_date.strftime("%B")} {event_date.day}, {event_date.year}'
+  body=f'''<rss><channel><item><title>{title_date} 2:00 PM PT : NVIDIA Financial Results</title><link>https://investor.nvidia.com/events-and-presentations/events-and-presentations/event-details/results/default.aspx</link><pubDate>Mon, 26 Oct 2026 16:00:00 GMT</pubDate></item></channel></rss>'''.encode()
   collector=Collector(self.s)
   # Pin the clock to the feed's publish date so the Nov 18, 2026 fixture stays an upcoming event.
   real_nvidia=nvidia_calendar_events;pinned=lambda document,timezone='America/New_York',moment=None:real_nvidia(document,timezone,moment=dt.datetime(2026,10,26,16,tzinfo=UTC))
   with patch('backend.providers.nvidia_calendar_events',pinned),patch('backend.providers.fetch',return_value=body),patch('backend.providers.bea_schedule_events',return_value=[]),patch('backend.providers.fomc_schedule_events',return_value=[]),patch('backend.providers.bloom_energy_calendar_events',return_value=[]),patch('backend.providers.broadcom_calendar_events',return_value=[]),patch('backend.providers.Collector.load_amd_calendar_events',return_value=[]),patch('backend.providers.bls_schedule_events',return_value=[]):collector.poll_economic_calendar()
   event=self.s.rows("SELECT * FROM events WHERE source='NVIDIA Investor Relations Event Calendar'")[0]
-  self.assertEqual((event['symbol'],event['kind'],event['occurs_at']),('NVDA','earnings','2026-11-18T22:00:00+00:00'))
+  expected=dt.datetime.combine(event_date,dt.time(14),ZoneInfo('America/Los_Angeles')).astimezone(UTC).isoformat()
+  self.assertEqual((event['symbol'],event['kind'],event['occurs_at']),('NVDA','earnings',expected))
   self.assertEqual(self.s.rows("SELECT status FROM sources WHERE id='calendar:nvda'")[0]['status'],'ok')
  def test_issuer_calendar_refresh_updates_existing_event_and_avoids_duplicates(self):
   collector=Collector(self.s)
@@ -249,15 +253,35 @@ class Tracking(unittest.TestCase):
   self.assertEqual(len(scheduled),1);self.assertIn('Investor Day',scheduled[0]['title']);self.assertEqual(scheduled[0]['url'],'https://investor.example.com/investor-day')
  def test_official_macro_feed_is_seeded_once_and_keeps_a_user_pause(self):
   Research(self.s)
-  self.assertEqual(seed_official_research_feeds(self.s),10)
+  self.assertEqual(seed_official_research_feeds(self.s),12)
   feed=self.s.rows("SELECT * FROM research_feeds WHERE label='Federal Reserve press releases'")[0]
   self.assertEqual(feed['url'],'https://www.federalreserve.gov/feeds/press_all.xml')
   nvidia=self.s.rows("SELECT kind,url,enabled FROM research_feeds WHERE label='Official topic · NVIDIA Developer Blog'")[0]
   self.assertEqual((nvidia['kind'],nvidia['url'],nvidia['enabled']),('news','https://developer.nvidia.com/blog/feed',1))
+  canadian=self.s.rows("SELECT kind,url,enabled FROM research_feeds WHERE label='Natural Resources Canada news releases'")[0]
+  self.assertEqual((canadian['kind'],canadian['enabled']),('news',1))
+  self.assertIn('dept=naturalresourcescanada',canadian['url'])
+  bis=self.s.rows("SELECT kind,url,enabled FROM research_feeds WHERE label='Federal Register · Industry and Security Bureau'")[0]
+  self.assertEqual((bis['kind'],bis['enabled']),('news',1))
+  self.assertIn('industry-and-security-bureau',bis['url'])
   self.assertEqual(seed_official_research_feeds(self.s),0)
   with self.s.db() as c:c.execute('UPDATE research_feeds SET enabled=0 WHERE id=?',(feed['id'],))
   self.assertEqual(seed_official_research_feeds(self.s),0)
   self.assertEqual(self.s.rows('SELECT enabled FROM research_feeds WHERE id=?',(feed['id'],))[0]['enabled'],0)
+ def test_federal_register_feed_preserves_publication_day_precision(self):
+  from backend.providers import feed_events
+  feed='https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=industry-and-security-bureau'
+  body=b'<rss><channel><item><title>Export rule</title><link>https://www.federalregister.gov/documents/2026/12/07/2026-24712/example</link><pubDate>Mon, 07 Dec 2026 05:00:00 GMT</pubDate></item></channel></rss>'
+  item=feed_events(body,'MARKET','Federal Register',base_url=feed)[0]
+  self.assertEqual(item['source_date_precision'],'day')
+  other=feed_events(body,'MARKET','Other',base_url='https://example.com/feed')[0]
+  self.assertNotIn('source_date_precision',other)
+  Research(self.s)
+  collector=Collector(self.s)
+  with patch.object(collector,'feed_content',return_value=(body,{})),patch.object(collector,'save_feed_validators'):
+   collector.poll_research_feed({'id':'bis-test','kind':'news','label':'Federal Register','url':feed})
+  saved=json.loads(self.s.rows("SELECT body FROM research_evidence WHERE kind='news'")[0]['body'])
+  self.assertEqual(saved['source_date_precision'],'day')
  def test_snapshot_counts_and_zero_assumed_positions(self):
   self.assertEqual(self.configure(),{'verified':81,'unresolved':3,'sold':2});self.assertEqual(len(self.s.instruments()),86);self.assertFalse(self.s.rows('SELECT * FROM positions'))
  def test_removed_research_feed_stays_removed_and_keeps_evidence_until_reconnected(self):
@@ -278,22 +302,23 @@ class Tracking(unittest.TestCase):
  def test_setup_preserves_manual_position(self):
   self.configure();self.s.save_position({'symbol':'NVDA','quantity':4,'avg_cost':120});self.configure();p=self.s.snapshot()['portfolio'];self.assertEqual(p['positions'],1);self.assertIsNone(p['value'])
  def test_official_issuer_feed_seeding_is_verified_and_preserves_user_settings(self):
-  self.configure();self.assertEqual(seed_official_feeds(self.s),13);self.assertEqual(seed_official_feeds(self.s),0)
-  feeds=self.s.rows('SELECT symbol,label,url,enabled FROM feeds ORDER BY symbol');self.assertEqual({f['symbol'] for f in feeds},{'AMD','AVGO','AXON','GGLL','INTC','LITE','META','MRVL','MSFT','NVDA','ORCL','SMCI'});self.assertEqual(sum(f['symbol']=='META' for f in feeds),2)
+  self.configure();self.assertEqual(seed_official_feeds(self.s),14);self.assertEqual(seed_official_feeds(self.s),0)
+  feeds=self.s.rows('SELECT symbol,label,url,enabled FROM feeds ORDER BY symbol');self.assertEqual({f['symbol'] for f in feeds},{'AMD','AVGO','AXON','GGLL','INTC','LITE','META','MRVL','MSFT','NVDA','NOW','ORCL','SMCI'});self.assertEqual(sum(f['symbol']=='META' for f in feeds),2)
   nvidia=next(f for f in feeds if f['symbol']=='NVDA');self.assertEqual(nvidia['url'],'https://nvidianews.nvidia.com/cats/press_release.xml');self.assertEqual(nvidia['enabled'],1)
   broadcom=next(f for f in feeds if f['symbol']=='AVGO');self.assertEqual(broadcom['url'],'https://investors.broadcom.com/rss/news-releases.xml');self.assertEqual(broadcom['enabled'],1)
+  servicenow=next(f for f in feeds if f['symbol']=='NOW');self.assertEqual(servicenow['url'],'https://newsroom.servicenow.com/rss/pressrelease.aspx');self.assertEqual(servicenow['enabled'],1)
   with self.s.db() as c:c.execute('UPDATE feeds SET enabled=0 WHERE id=?',(self.s.rows('SELECT id FROM feeds WHERE symbol=?',('AMD',))[0]['id'],))
   self.assertEqual(seed_official_feeds(self.s),0);self.assertEqual(self.s.rows('SELECT enabled FROM feeds WHERE id=?',(self.s.rows('SELECT id FROM feeds WHERE symbol=?',('AMD',))[0]['id'],))[0]['enabled'],0)
  def test_official_feed_refresh_migrates_old_url_without_reenabling_it(self):
   import hashlib
   self.configure();symbol='MSFT';old='https://news.microsoft.com/feed/';id=hashlib.sha256((symbol+old).encode()).hexdigest()[:20]
   with self.s.db() as c:c.execute('INSERT INTO feeds VALUES(?,?,?,?,?)',(id,symbol,old,'Microsoft Official Newsroom',0))
-  self.assertEqual(seed_official_feeds(self.s),13);feed=self.s.rows('SELECT * FROM feeds WHERE symbol=?',(symbol,))[0]
+  self.assertEqual(seed_official_feeds(self.s),14);feed=self.s.rows('SELECT * FROM feeds WHERE symbol=?',(symbol,))[0]
   self.assertEqual(feed['url'],'https://blogs.microsoft.com/feed/');self.assertEqual(feed['enabled'],0);self.assertEqual(seed_official_feeds(self.s),0)
  def test_official_feed_seeding_does_not_duplicate_a_custom_ticker_feed(self):
   self.configure();custom_url='https://example.com/nvda.xml';custom_id=__import__('hashlib').sha256(('NVDA'+custom_url).encode()).hexdigest()[:20]
   with self.s.db() as c:c.execute('INSERT INTO feeds VALUES(?,?,?,?,?)',(custom_id,'NVDA',custom_url,'My NVIDIA source',1))
-  self.assertEqual(seed_official_feeds(self.s),12)
+  self.assertEqual(seed_official_feeds(self.s),13)
   feeds=self.s.rows("SELECT * FROM feeds WHERE symbol='NVDA'")
   self.assertEqual(len(feeds),1);self.assertEqual(feeds[0]['label'],'My NVIDIA source');self.assertEqual(feeds[0]['url'],'https://example.com/nvda.xml')
  def test_underlying_editorial_feed_is_labeled_and_does_not_alert_every_post(self):
@@ -307,7 +332,7 @@ class Tracking(unittest.TestCase):
  def test_resolved_identity_is_not_ownership_confirmation(self):
   self.configure();i=self.s.instrument('NOWL');self.assertTrue(i['verified']);self.assertEqual(i['tracking']['underlying'],'NOW');self.assertFalse(i['tracking']['current_ownership_confirmed']);self.assertIn('not evidence of execution',' '.join(i['tracking']['notes']))
  def test_corrected_instrument_types(self):
-  self.configure();self.assertEqual(self.s.instrument('BNKU')['tracking']['kind'],'etn');self.assertFalse(self.s.instrument('BNKU')['tracking']['sec_eligible']);self.assertEqual(self.s.instrument('VCX')['tracking']['kind'],'closed_end_fund')
+  self.configure();self.assertEqual(self.s.instrument('BNKU')['tracking']['kind'],'etn');self.assertFalse(self.s.instrument('BNKU')['tracking']['sec_eligible']);self.assertEqual(self.s.instrument('VCX')['tracking']['kind'],'closed_end_fund');self.assertIn('https://fundrise.com/investor-update/1385/view',self.s.instrument('VCX')['tracking']['identity_sources'])
  def test_fund_does_not_claim_trust_level_company_filings(self):
   self.configure();self.assertIsNone(self.s.instrument('MULL')['cik']);self.assertFalse(self.s.instrument('MULL')['tracking']['sec_eligible'])
  def test_sold_names_never_match_rules(self):

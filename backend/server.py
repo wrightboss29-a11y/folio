@@ -18,13 +18,17 @@ import threading
 import time
 import urllib.parse
 from .store import Store, now
+from .live_updates import LiveUpdateHub
 from .providers import Collector, discover_feeds, public_url, resolve_public
 from .push import PushService, push_test_report
 from .research.engine import Research
 from .web_discovery import LocalWebDiscovery
 from .credentials import load as load_credentials,save_market_key,save_alpaca_keys,has_foreign_protected_credentials
 from .featured_events import add_featured_events
-from .tracking import seed_official_feeds,seed_official_research_feeds,seed_official_technical_feeds
+from .tracking import seed_official_feeds,seed_official_newsrooms,seed_palantir_newsroom,seed_micron_newsroom,seed_oklo_newsroom,seed_nuscale_feed,seed_coreweave_feed,seed_aaoi_feed,seed_arista_feed,seed_lam_feed,seed_sofi_feed,seed_hims_snow_feeds,seed_ionq_newsroom,seed_gevernova_feed,seed_official_research_feeds,seed_official_technical_feeds
+from .portfolio_import import PortfolioCsvImporter
+from .portfolio_cash_import import PortfolioCashCsvImporter
+from .portfolio_statement_compare import compare_holdings_statement
 from .local_runtime import LocalRuntime
 from .market_price_feeds import PRICE_FEEDS
 from . import migrate
@@ -39,6 +43,10 @@ from . import rounds
 from . import rounds2
 from . import rounds3
 from . import rounds4
+from .diagnostics import build as build_diagnostics, worker_status, storage_status
+from .alert_preview import preview as alert_rule_preview
+from .alert_replay import replay as alert_rule_replay
+from .market_calendar import market_session_status
 
 ROOT=Path(__file__).resolve().parents[1]
 def problem(e):
@@ -46,14 +54,30 @@ def problem(e):
     return f'Missing field: {e.args[0]}' if isinstance(e,KeyError) and e.args else str(e)[:200]
 class App:
     def __init__(self,directory,network=True):
+        self.started_at=now();self._closing=False
         self.directory=Path(directory).resolve();self.directory.mkdir(parents=True,exist_ok=True)
         try:self.directory.chmod(0o700)
         except OSError:pass
         self.store=Store(self.directory/'folio.sqlite3')
+        self.portfolio_import=PortfolioCsvImporter(self.store)
+        self.portfolio_cash_import=PortfolioCashCsvImporter(self.store)
         self.store.seed_rule_once('macro','macro')
         self.store.seed_rule_once('nuclear-sector-milestones','sector_nuclear')
         seed_official_feeds(self.store)
         rounds.daily_backup(self.directory,self.store)
+        seed_official_newsrooms(self.store)
+        seed_palantir_newsroom(self.store)
+        seed_micron_newsroom(self.store)
+        seed_oklo_newsroom(self.store)
+        seed_nuscale_feed(self.store)
+        seed_coreweave_feed(self.store)
+        seed_aaoi_feed(self.store)
+        seed_arista_feed(self.store)
+        seed_lam_feed(self.store)
+        seed_sofi_feed(self.store)
+        seed_hims_snow_feeds(self.store)
+        seed_ionq_newsroom(self.store)
+        seed_gevernova_feed(self.store)
         if network:
             with self.store.db() as connection:
                 add_featured_events(connection)
@@ -63,7 +87,9 @@ class App:
         else:
             if not keyfile.exists():keyfile.write_text(secrets.token_urlsafe(32));keyfile.chmod(0o600)
             self.secret=keyfile.read_text().strip()
+        self.live_updates=LiveUpdateHub()
         self.collector=Collector(self.store)
+        self.collector.alpaca_stream.on_quote_update=self.live_updates.publish
         self.credential_notice=''
         if has_foreign_protected_credentials(self.directory):
             self.credential_notice='Provider keys protected by Windows cannot be used on this Mac. Enter each key you need again in Settings → Market data.'
@@ -74,6 +100,7 @@ class App:
         self.collector.alpaca_secret=saved.get('alpaca_secret_key',self.collector.alpaca_secret)
         self.push=PushService(self.store,self.directory);self.research=Research(self.store);self.web_discovery=LocalWebDiscovery(self.store)
         self.collector.web_discovery=self.web_discovery
+        self.collector.article_robots_cache=self.research.article_robots_cache
         self.local_runtime=LocalRuntime(ROOT,self.directory,self.store,self.research.config,on_ready=self.research.wake.set,managed=False if not network else None)
         self.research.local_runtime=self.local_runtime
         seed_official_research_feeds(self.store)
@@ -87,7 +114,10 @@ class App:
         else:self.store.source('monitor','Background monitor','paused','Network collectors disabled for this local preview.')
         self.network=network
     def close(self):
+        self._closing=True
+        self.live_updates.close()
         self.collector.stop.set();self.collector.wake.set();self.collector.live_wake.set();self.push.stop.set();self.research.stop.set();self.research.wake.set()
+        self.collector.alpaca_stream.close()
         self.local_runtime.stop.set();self.local_runtime.wake.set()
 
 class FolioHTTPServer(ThreadingHTTPServer):
@@ -111,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.command!='HEAD':self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
         self.close_connection=True
+    protocol_version='HTTP/1.1'
     @property
     def app(self):return self.server.app
     def log_message(self,fmt,*args):pass # Avoid putting tokens, source identifiers, or holdings in logs.
@@ -143,7 +174,9 @@ class Handler(BaseHTTPRequestHandler):
         gzipped=status==200 and len(body)>2048 and 'gzip' in self.headers.get('Accept-Encoding','')
         if gzipped:body=gzip.compress(body,compresslevel=5)
         try:
-            self.send_response(status);self.headers_common();self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)))
+            self.send_response(status);self.headers_common();self.send_header('Content-Type','application/json')
+            if not any(k.lower()=='cache-control' for k in (headers or {})):self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(body)))
             if gzipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
             for k,v in (headers or {}).items():self.send_header(k,v)
             self.end_headers();self.wfile.write(body)
@@ -164,17 +197,55 @@ class Handler(BaseHTTPRequestHandler):
     def body(self):
         try:size=int(self.headers.get('Content-Length','0'))
         except ValueError:raise ValueError('Invalid request size')
-        maximum=8_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/import/apply','/api/import/from-database') else 7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 1_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/research/document','/api/import/validate') else 200_000
+        maximum=8_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/import/apply','/api/import/from-database') else 7_000_000 if urllib.parse.urlsplit(self.path).path=='/api/research/document/pdf' else 6_100_000 if urllib.parse.urlsplit(self.path).path in ('/api/portfolio/import/preview','/api/portfolio/statement/preview','/api/portfolio/cash/import/preview','/api/portfolio/cash-import/preview') else 1_000_000 if urllib.parse.urlsplit(self.path).path in ('/api/research/document','/api/import/validate') else 200_000
         if size>maximum or size<0:raise ValueError('Request too large')
         if self.headers.get_content_type()!='application/json':raise ValueError('Send JSON requests')
         try:data=json.loads(self.rfile.read(size))
         except ValueError:raise ValueError('Send valid JSON') from None
         if not isinstance(data,dict):raise ValueError('Send a JSON object')
         return data
+    def stream_live_updates(self):
+        hub=getattr(self.app,'live_updates',None)
+        if hub is None:return self.send(503,{'error':'Live price updates are unavailable'})
+        subscription=hub.subscribe()
+        if subscription is None:
+            return self.send(503,{'error':'Too many live price viewers; retry shortly'},headers={'Retry-After':'5'})
+        try:
+            self.close_connection=False
+            self.send_response(200);self.headers_common()
+            self.send_header('Content-Type','text/event-stream; charset=utf-8')
+            self.send_header('Cache-Control','no-cache, no-transform')
+            self.send_header('Connection','close')
+            self.send_header('X-Accel-Buffering','no')
+            self.end_headers()
+            self.wfile.write(b'retry: 5000\n\n');self.wfile.flush()
+            while not self.app._closing:
+                update=subscription.wait(15)
+                if update is None:break
+                if not self.authorized():break
+                revision,quotes=update
+                if quotes:
+                    data=json.dumps({'quotes':quotes},allow_nan=False,separators=(',',':'))
+                    frame=f'id: {revision}\nevent: quotes\ndata: {data}\n\n'.encode('utf-8')
+                else:frame=b': keepalive\n\n'
+                self.wfile.write(frame);self.wfile.flush()
+        except (BrokenPipeError,ConnectionAbortedError,ConnectionResetError,TimeoutError,OSError,ValueError):
+            self.close_connection=True
+        finally:
+            hub.unsubscribe(subscription)
+            self.close_connection=True
     def do_GET(self):
         try:
             path=urllib.parse.urlsplit(self.path).path
-            if path=='/api/health':return self.send(200,{'ok':True,'version':'0.3.0','network':self.app.network,'article_reader_version':ARTICLE_TEXT_VERSION})
+            if path=='/api/health':return self.send(200,{'ok':True,'version':'0.3.0','network':self.app.network,'article_reader_version':ARTICLE_TEXT_VERSION,'api_revision':2})
+            if path=='/api/ready':
+                try:
+                    critical={'Company and SEC monitor','Reports and research','Notification delivery'}
+                    workers=worker_status(self.app)
+                    observed=[worker for worker in workers if worker['label'] in critical]
+                    ready=not getattr(self.app,'_closing',False) and (not self.app.network or (len(observed)==len(critical) and all(worker['state']=='running' for worker in observed)))
+                except Exception:ready=False
+                return self.send(200 if ready else 503,{'ready':ready,'state':'ready' if ready else 'not_ready','checked_at':now()},headers={'Cache-Control':'no-store'})
             if path.startswith('/api/'):
                 if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
                 if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
@@ -204,11 +275,58 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/positions/removed':return self.send(200,{'removed':store.removed_positions()})
                 if path=='/api/ui-presets':return self.send(200,{'presets':migrate.get_presets(store)})
                 if path=='/api/export/full':return self.send(200,extras.full_export(store),headers={'Content-Disposition':'attachment; filename="folio-export.json"'})
+                if path=='/api/live-updates':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Live updates do not accept query parameters')
+                    return self.stream_live_updates()
+                if path=='/api/diagnostics':
+                    details=build_diagnostics(store,self.app.network,self.app.started_at);details={**rounds2.diagnostics(self.app),**details} # keep the copyable support summary's fields too
+                    details['workers']=worker_status(self.app)
+                    details['storage']=storage_status(self.app.directory)
+                    return self.send(200,details)
+                if path=='/api/alerts/rules/replay':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                    if set(query)-{'symbol','sessions'} or any(len(v)!=1 for v in query.values()):raise ValueError('Choose one ticker and time window')
+                    return self.send(200,alert_rule_replay(store,query.get('symbol',[''])[0],int(query.get('sessions',['60'])[0])))
+                if path=='/api/alerts/rules/preview':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'symbol'} or len(query.get('symbol',[]))>1:raise ValueError('Choose one ticker')
+                    return self.send(200,alert_rule_preview(store,symbol=query.get('symbol',[''])[0]))
+                if path=='/api/research/overview':return self.send(200,self.app.research.overview_research())
+                if path=='/api/research/market-mentions':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)!={'symbol'} or len(query['symbol'])!=1:raise ValueError('Choose one tracked company')
+                    return self.send(200,self.app.research.saved_market_mentions(query['symbol'][0]))
+                if path=='/api/research/storylines':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=4)
+                    if set(query)-{'days','q','scope','symbol'} or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid storyline filters')
+                    try:days=int(query.get('days',['7'])[0])
+                    except ValueError:raise ValueError('Invalid storyline period') from None
+                    return self.send(200,self.app.research.saved_storylines(days,query.get('q',[''])[0],query.get('scope',['all'])[0],query.get('symbol',[''])[0]))
+                if path=='/api/research/reports/search':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                    if set(query)-{'q','offset'} or len(query.get('q',[]))!=1 or len(query.get('offset',[]))>1:raise ValueError('Invalid report search')
+                    try:offset=int(query.get('offset',['0'])[0])
+                    except ValueError:raise ValueError('Invalid report page') from None
+                    return self.send(200,self.app.research.search_reports(query['q'][0],offset))
+                if path=='/api/research/reports/by-id':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)!={'id'} or len(query['id'])!=1:raise ValueError('Invalid report ID')
+                    return self.send(200,self.app.research.report_by_id(query['id'][0]))
+                if path=='/api/research/queue':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=4)
+                    if set(query)-{'q','status','offset','limit'} or any(len(v)!=1 for v in query.values()):raise ValueError('Invalid queue search')
+                    try:offset=int(query.get('offset',['0'])[0]);limit=int(query.get('limit',['30'])[0])
+                    except ValueError:raise ValueError('Invalid queue page') from None
+                    return self.send(200,self.app.research.queue_page(query.get('q',[''])[0],query.get('status',['all'])[0],offset,limit))
                 if path=='/api/research/job':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     if set(query)!={'id'} or len(query['id'])!=1:raise ValueError('Choose one analysis job')
                     return self.send(200,self.app.research.job(query['id'][0]))
                 if path=='/api/research/event-jobs':return self.send(200,self.app.research.event_jobs())
+                if path=='/api/research/financial-analysis-jobs':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)!={'symbol'} or len(query['symbol'])!=1:raise ValueError('Choose a valid ticker')
+                    return self.send(200,self.app.research.financial_analysis_jobs(query['symbol'][0]))
                 if path=='/api/research/earnings-jobs':return self.send(200,self.app.research.earnings_jobs())
                 if path=='/api/research/document-jobs':return self.send(200,self.app.research.document_jobs())
                 if path=='/api/research/news/related':
@@ -222,6 +340,13 @@ class Handler(BaseHTTPRequestHandler):
                     try:hours=int(query.get('hours',['168'])[0])
                     except ValueError:raise ValueError('Invalid coverage window') from None
                     return self.send(200,self.app.research.news_coverage(hours))
+                if path=='/api/research/news/publisher-coverage':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'days'} or any(len(values)!=1 for values in query.values()):
+                        raise ValueError('Invalid publisher coverage window')
+                    try:days=int(query.get('days',['30'])[0])
+                    except ValueError:raise ValueError('Invalid publisher coverage window') from None
+                    return self.send(200,self.app.research.publisher_page_coverage(days))
                 if path=='/api/research/news/cross-source':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     return self.send(200,self.app.research.related_news(query.get('id',[''])[-1]))
@@ -252,11 +377,14 @@ class Handler(BaseHTTPRequestHandler):
                 if path=='/api/research/web-search':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                     return self.send(200,self.app.web_discovery.search(query.get('q',[''])[-1]))
+                if path=='/api/research/discovery/useful':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Useful leads does not take query options')
+                    return self.send(200,self.app.web_discovery.useful_leads())
                 if path=='/api/research/discovery/archive-search':
-                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=3)
-                    if 'q' not in query or set(query)-{'q','before_seen','before_id'} or any(len(values)!=1 for values in query.values()):
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=5)
+                    if 'q' not in query or set(query)-{'q','before_seen','before_id','review','symbol'} or any(len(values)!=1 for values in query.values()):
                         raise ValueError('Invalid saved-lead search')
-                    return self.send(200,self.app.web_discovery.search_saved(query['q'][0],query.get('before_seen',[None])[0],query.get('before_id',[None])[0]))
+                    return self.send(200,self.app.web_discovery.search_saved(query['q'][0],query.get('before_seen',[None])[0],query.get('before_id',[None])[0],query.get('review',['all'])[0],query.get('symbol',[''])[0]))
                 if path=='/api/research/discovery':
                     query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=3)
                     if set(query)-{'limit','before_seen','before_id'} or any(len(values)!=1 for values in query.values()):
@@ -290,13 +418,36 @@ class Handler(BaseHTTPRequestHandler):
                     instrument=store.instrument(symbol)
                     if not instrument:return self.send(404,{'error':'Unknown instrument'})
                     source=store.rows('SELECT status,message,last_success FROM sources WHERE id=?',('sec-facts:'+symbol,))
+                    from .financials import trailing_four_quarter_totals, summarize_financial_fact_coverage
+                    facts=store.financial_facts(symbol)
                     return self.send(200,{'symbol':symbol,'name':instrument['name'],'cik':instrument['cik'],
-                        'facts':store.financial_facts(symbol),'source':source[0] if source else None})
+                        'facts':facts,'trailing_four_quarters':trailing_four_quarter_totals(facts),'coverage':summarize_financial_fact_coverage(facts),'source':source[0] if source else None})
                 if path.startswith('/api/research/report/'):
                     return self.send(200,{'markdown':self.app.research.markdown(path.removeprefix('/api/research/report/'))})
                 if path=='/api/market-data/history-audit':
                     if urllib.parse.urlsplit(self.path).query:raise ValueError('Price history audit does not take query options')
                     return self.send(200,store.market_data_history_audit(),headers={'Cache-Control':'no-store'})
+                if path=='/api/portfolio/cash/dividends':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Dividend summary does not take query options')
+                    return self.send(200,store.recorded_dividend_summary())
+                if path=='/api/portfolio/cash/reconcile':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Cash reconciliation does not take query options')
+                    return self.send(200,store.reconcile_portfolio_cash_activity())
+                if path=='/api/portfolio/cash':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Cash activity does not take query options')
+                    return self.send(200,store.portfolio_cash_activity())
+                if path=='/api/portfolio/risk-limits':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Risk limits do not take query options')
+                    return self.send(200,store.portfolio_weight_limits())
+                if path in ('/api/portfolio/activity/reconcile','/api/portfolio/reconciliation'):
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Activity reconciliation does not take query options')
+                    return self.send(200,store.reconcile_portfolio_activity(),headers={'Cache-Control':'no-store'})
+                if path=='/api/portfolio/historical-risk':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Historical portfolio risk does not take query options')
+                    return self.send(200,store.portfolio_historical_risk(),headers={'Cache-Control':'no-store'})
+                if path=='/api/portfolio/activity':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Activity does not take query options')
+                    return self.send(200,store.portfolio_activity_view())
                 if path=='/api/portfolio/correlation':
                     args=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
                     if set(args)-{'sessions','symbols'} or any(len(values)!=1 for values in args.values()):raise ValueError('Use one correlation window and one ticker list')
@@ -306,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200,store.portfolio_return_correlation(int(sessions_raw),symbols),headers={'Cache-Control':'no-store'})
                 if path=='/api/state':
                     snap=store.snapshot();snap['market_price_feeds']=list(PRICE_FEEDS);snap['push']={'available':self.app.push.available,'public_key':self.app.push.public_key};snap['connections']={'market_key_configured':bool(self.app.collector.key),'alpaca_key_configured':bool(self.app.collector.alpaca_key and self.app.collector.alpaca_secret),'credential_notice':self.app.credential_notice}
+                    market_now=dt.datetime.now(dt.timezone.utc).replace(second=0,microsecond=0)
+                    snap['market_session']=market_session_status(market_now)
                     pause_notice=self.app.directory/'ai-paused-disk-space.txt'
                     try:snap['ai_pause_notice']=pause_notice.read_text(encoding='utf-8').strip() if pause_notice.is_file() else ''
                     except OSError:snap['ai_pause_notice']=''
@@ -338,20 +491,58 @@ class Handler(BaseHTTPRequestHandler):
                     try:limit=int(query['limit'][0]) if 'limit' in query else 390
                     except ValueError:raise ValueError('Choose a bar count from 1 to 2000') from None
                     if not 1<=limit<=2000:raise ValueError('Choose a bar count from 1 to 2000')
-                    return self.send(200,{'bars':store.intraday_bars(symbol,limit,feed=store.settings().get('alpaca_price_feed','iex'))})
+                    return self.send(200,{'bars':store.intraday_bars(symbol,limit=limit,feed=store.settings().get('alpaca_price_feed','iex'))})
+                if path=='/api/market-screen/tick-rsi':
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)!={'symbol'} or len(query['symbol'])!=1:raise ValueError('Choose one ticker for trade-sampled RSI')
+                    symbol=query['symbol'][0].upper()
+                    if not re.fullmatch(r'[A-Z0-9.-]{1,20}',symbol):raise ValueError('Invalid ticker')
+                    if not store.instrument(symbol):return self.send(404,{'error':'Unknown instrument'})
+                    return self.send(200,self.app.collector.alpaca_stream.tick_rsi(symbol),headers={'Cache-Control':'no-store'})
                 if path=='/api/market-screen/moves':
                     from .market_screen_moves import hourly_moves
                     return self.send(200,hourly_moves(store),headers={'Cache-Control':'no-store'})
                 if path=='/api/market-screen/charts':
                     from .market_price_feeds import REFERENCE_SYMBOLS
-                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=3)
+                    if set(query)-{'symbols','points','sessions'} or any(len(values)!=1 for values in query.values()):raise ValueError('Invalid market chart query')
                     symbols=list(dict.fromkeys(query.get('symbols',[''])[-1].upper().split(',')))
                     if len(symbols)>25:raise ValueError('Choose at most 25 tickers')
+                    raw_points=query.get('points',[''])[0]
+                    try:points=int(raw_points) if raw_points else None
+                    except ValueError:raise ValueError('Choose between 20 and 160 chart points') from None
+                    if points is not None and not 20<=points<=160:raise ValueError('Choose between 20 and 160 chart points')
+                    raw_sessions=query.get('sessions',[''])[0]
+                    try:sessions=json.loads(raw_sessions) if raw_sessions else {}
+                    except (TypeError,ValueError):raise ValueError('Choose valid market session dates') from None
+                    if not isinstance(sessions,dict) or len(sessions)>len(symbols):raise ValueError('Choose valid market session dates')
+                    for symbol,session in sessions.items():
+                        if symbol not in symbols or not isinstance(session,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',session):raise ValueError('Choose valid market session dates')
+                        try:dt.date.fromisoformat(session)
+                        except ValueError:raise ValueError('Choose valid market session dates') from None
                     active={item['symbol'] for item in store.instruments() if item['verified'] and item['status']=='watching'}
                     allowed=active|set(REFERENCE_SYMBOLS)
                     if any(symbol not in allowed for symbol in symbols):raise ValueError('Unknown or inactive ticker')
                     feed=store.settings().get('alpaca_price_feed','iex')
-                    return self.send(200,{'feed':feed,'bars':{symbol:store.intraday_bars(symbol,feed=feed) for symbol in symbols}},headers={'Cache-Control':'no-store'})
+                    bars_by_symbol={};sampled_by_symbol={}
+                    for symbol in symbols:
+                        session=sessions.get(symbol)
+                        bars=store.intraday_bars(symbol,limit=2000 if session else 390,feed=feed,session=session)
+                        sampled=False
+                        if points is not None and len(bars)>points:
+                            indexes={round(index*(len(bars)-1)/(points-1)) for index in range(points)}
+                            bars=[bars[index] for index in sorted(indexes)]
+                            sampled=True
+                        bars_by_symbol[symbol]=bars;sampled_by_symbol[symbol]=sampled
+                    return self.send(200,{'feed':feed,'bars':bars_by_symbol,'sampled':sampled_by_symbol},headers={'Cache-Control':'no-store'})
+                if path=='/api/market-screen/volume-profile':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Time-of-day volume profile does not take query options')
+                    from .market_screen_volume import time_of_day_volume_profile
+                    return self.send(200,time_of_day_volume_profile(store),headers={'Cache-Control':'no-store'})
+                if path=='/api/market-screen/treemap':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Market-cap treemap does not take query options')
+                    from .market_screen_treemap import market_cap_treemap
+                    return self.send(200,market_cap_treemap(store),headers={'Cache-Control':'no-store'})
                 if path=='/api/market-screen/news':
                     items=self.app.research.recent_market_evidence(limit=200)
                     return self.send(200,{'market_evidence':items},headers={'Cache-Control':'no-store'})
@@ -476,6 +667,22 @@ class Handler(BaseHTTPRequestHandler):
                     collector.reset_live_prices()
                 result=True
             elif path in insights.POST_ROUTES:result=insights.POST_ROUTES[path](store,data)
+            elif path=='/api/portfolio/trade/reverse':
+                if set(data)!={'id'}:raise ValueError('Choose one recorded trade')
+                result=store.reverse_portfolio_trade(data['id'])
+            elif path=='/api/portfolio/trade':result=store.post_portfolio_trade(data)
+            elif path=='/api/portfolio/splits':result=store.post_portfolio_split(data)
+            elif path=='/api/portfolio/risk-limits':
+                store.save_portfolio_weight_limit(data);result=store.evaluate_portfolio_weight_limits()
+            elif path in ('/api/portfolio/cash/import/preview','/api/portfolio/cash-import/preview'):result=self.app.portfolio_cash_import.preview(data)
+            elif path in ('/api/portfolio/cash/import/commit','/api/portfolio/cash-import/commit'):result=self.app.portfolio_cash_import.commit(data)
+            elif path=='/api/portfolio/cash/reverse':
+                if set(data)!={'id'}:raise ValueError('Choose one recorded cash entry')
+                result=store.reverse_portfolio_cash(data['id'])
+            elif path=='/api/portfolio/cash':result=store.post_portfolio_cash_activity(data)
+            elif path=='/api/portfolio/statement/preview':return self.send(200,{'ok':True,'result':compare_holdings_statement(store,data)})
+            elif path=='/api/portfolio/import/preview':result=self.app.portfolio_import.preview(data)
+            elif path=='/api/portfolio/import/commit':result=self.app.portfolio_import.commit(data)
             elif path=='/api/positions':store.save_position(data);result=True
             elif path=='/api/positions/restore':result=store.restore_position(data.get('symbol'))
             elif path=='/api/import/validate':result=extras.validate_import(store,data)
@@ -515,15 +722,38 @@ class Handler(BaseHTTPRequestHandler):
             elif path=='/api/feeds':
                 symbol=str(data.get('symbol','')).upper();i=store.instrument(symbol)
                 if not i or not i['verified']:raise ValueError('Confirm the instrument first')
+                mode=data.get('mode')
+                if mode not in (None,'feed','newsroom','sitemap','jsonfeed','wordpress'):raise ValueError('Choose a supported source type')
                 url=resolve_public(data.get('url',''));label=str(data.get('label','')).strip()[:160]
+                if mode=='wordpress':
+                    from .web_news_crawler import is_wordpress_content_endpoint
+                    if not is_wordpress_content_endpoint(url):raise ValueError('Enter a public WordPress article API URL.')
                 if not label:raise ValueError('Provide a source label')
                 id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
                 with store.db() as c:
-                    other=c.execute('SELECT symbol FROM feeds WHERE url=?',(url,)).fetchone()
-                    if other and other['symbol']!=symbol:raise ValueError(f"This address is already saved for {other['symbol']}")
+                    existing=c.execute('SELECT id,symbol FROM feeds WHERE url=?',(url,)).fetchone()
+                    if existing and existing['symbol']!=symbol:raise ValueError('This source is already connected to another company')
+                    previous_mode='feed'
+                    if existing:
+                        if c.execute('SELECT 1 FROM company_wordpress_sources WHERE feed_id=?',(existing['id'],)).fetchone():previous_mode='wordpress'
+                        elif c.execute('SELECT 1 FROM company_json_feed_sources WHERE feed_id=?',(existing['id'],)).fetchone():previous_mode='jsonfeed'
+                        elif c.execute('SELECT 1 FROM company_sitemap_sources WHERE feed_id=?',(existing['id'],)).fetchone():previous_mode='sitemap'
+                        elif c.execute('SELECT 1 FROM company_newsroom_sources WHERE feed_id=?',(existing['id'],)).fetchone():previous_mode='newsroom'
                     c.execute('INSERT INTO feeds VALUES(?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET label=excluded.label,enabled=excluded.enabled',(id,symbol,url,label,1))
-                    id=c.execute('SELECT id FROM feeds WHERE url=?',(url,)).fetchone()['id'] # an existing row keeps its own id when the address was already saved
+                    if existing:id=existing['id']
+                    if mode is None:
+                        mode=previous_mode
+                    if mode=='newsroom':c.execute('INSERT OR IGNORE INTO company_newsroom_sources(feed_id) VALUES(?)',(id,))
+                    else:c.execute('DELETE FROM company_newsroom_sources WHERE feed_id=?',(id,))
+                    if mode=='sitemap':c.execute('INSERT OR IGNORE INTO company_sitemap_sources(feed_id) VALUES(?)',(id,))
+                    else:c.execute('DELETE FROM company_sitemap_sources WHERE feed_id=?',(id,))
+                    if mode=='jsonfeed':c.execute('INSERT OR IGNORE INTO company_json_feed_sources(feed_id) VALUES(?)',(id,))
+                    else:c.execute('DELETE FROM company_json_feed_sources WHERE feed_id=?',(id,))
+                    if mode=='wordpress':c.execute('INSERT OR IGNORE INTO company_wordpress_sources(feed_id) VALUES(?)',(id,))
+                    else:c.execute('DELETE FROM company_wordpress_sources WHERE feed_id=?',(id,))
                     c.execute('UPDATE feed_polling SET failures=0,next_attempt_at=NULL WHERE source_id=?',('feed:'+id,))
+                    if existing and mode!=previous_mode:
+                        c.execute('UPDATE feed_polling SET etag=NULL,last_modified=NULL WHERE source_id=?',('feed:'+id,))
                 result=id
             elif path=='/api/feeds/discover':
                 symbol=str(data.get('symbol','')).upper();instrument=store.instrument(symbol)
@@ -533,7 +763,47 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(page_url,str) or len(page_url)>2048:
                     raise ValueError('Enter a valid public issuer page URL')
                 page_url=resolve_public(page_url)
-                result={'symbol':symbol,'page_url':page_url,'feeds':discover_feeds(page_url,self.app.research.article_robots_cache)}
+                try:discovered=discover_feeds(page_url,self.app.research.article_robots_cache,include_newsroom=True)
+                except urllib.error.HTTPError as error:
+                    raise ValueError(f'The publisher returned HTTP {error.code}; check access before trying again.') from None
+                result={'symbol':symbol,'page_url':page_url,**discovered,'stories':discovered['stories'][:20]}
+            elif path=='/api/feeds/discover-sitemap':
+                from .providers import discover_news_sitemap
+                symbol=str(data.get('symbol','')).upper();instrument=store.instrument(symbol)
+                if not instrument or not instrument['verified'] or instrument['status']!='watching':
+                    raise ValueError('Choose a confirmed active company first')
+                url=data.get('url','')
+                if not isinstance(url,str) or len(url)>2048:raise ValueError('Enter a valid sitemap URL')
+                try:_,discovered=discover_news_sitemap(url,self.app.research.article_robots_cache)
+                except urllib.error.HTTPError as error:
+                    raise ValueError(f'The publisher returned HTTP {error.code}; check access before trying again.') from None
+                result={'symbol':symbol,**discovered,'items':discovered['items'][:20]}
+            elif path=='/api/feeds/discover-json':
+                from .providers import discover_json_feed
+                symbol=str(data.get('symbol','')).upper();instrument=store.instrument(symbol)
+                if not instrument or not instrument['verified'] or instrument['status']!='watching':
+                    raise ValueError('Choose a confirmed active company first')
+                url=data.get('url','')
+                if not isinstance(url,str) or len(url)>2048:raise ValueError('Enter a valid JSON Feed URL')
+                try:discovered=discover_json_feed(url,self.app.research.article_robots_cache)
+                except urllib.error.HTTPError as error:
+                    raise ValueError(f'The publisher returned HTTP {error.code}; check access before trying again.') from None
+                result={'symbol':symbol,'quality':discovered['quality'],
+                        'stories':[{key:story.get(key) for key in ('title','url','published_at','source_date_precision')}
+                                   for story in discovered['stories'][:20]]}
+            elif path=='/api/feeds/discover-wordpress':
+                from .providers import discover_wordpress_feed
+                symbol=str(data.get('symbol','')).upper();instrument=store.instrument(symbol)
+                if not instrument or not instrument['verified'] or instrument['status']!='watching':
+                    raise ValueError('Choose a confirmed active company first')
+                url=data.get('url','')
+                if not isinstance(url,str) or len(url)>2048:raise ValueError('Enter a valid WordPress API URL')
+                try:discovered=discover_wordpress_feed(url,self.app.research.article_robots_cache)
+                except urllib.error.HTTPError as error:
+                    raise ValueError(f'The publisher returned HTTP {error.code}; check access before trying again.') from None
+                result={'symbol':symbol,'quality':discovered['quality'],'total_pages':discovered['total_pages'],
+                        'stories':[{key:story.get(key) for key in ('title','url','published_at','source_date_precision')}
+                                   for story in discovered['stories'][:20]]}
             elif path=='/api/refresh':
                 result=self.app.collector.request_refresh()
                 discovery=getattr(self.app,'web_discovery',None)
@@ -574,6 +844,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
             if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
             path=urllib.parse.urlsplit(self.path).path
+            if path.startswith('/api/portfolio/risk-limits/'):
+                symbol=urllib.parse.unquote(path.removeprefix('/api/portfolio/risk-limits/'))
+                if not re.fullmatch(r'[A-Za-z0-9.\-]{1,20}',symbol):raise ValueError('Choose a valid ticker')
+                self.app.store.delete_portfolio_weight_limit(symbol)
+                return self.send(200,{'ok':True})
             routes={'/api/rules/':('rules','id'),'/api/feeds/':('feeds','id'),'/api/events/':('events','id'),'/api/saved-searches/':('saved_searches','id')}
             for prefix,(table,key) in routes.items():
                 if path.startswith(prefix):

@@ -721,6 +721,109 @@ CI (`checks.yml`) now has three jobs: the existing tests/build plus a line-endin
 
 Verified here: 423 Python tests passed (8 skipped), 134 frontend tests passed under `TZ=America/New_York` (and under `TZ=Asia/Tokyo` through `pnpm run test:frontend`), TypeScript build and Vite build passed, `node claude-desktop/build.mjs` exited 0 with the bundle check passing, and `verify.mjs --ui-only` passed with no UI problems. Not verified: the GitHub Actions workflows were not run (the YAML parses and each command was run locally; the Playwright install step in the UI job was not), and the hooks installer was only exercised in temporary repositories, not in this clone.
 
+# December 6, 2026 — authenticated live price push
+
+- Connected accepted Alpaca WebSocket quote batches to the browser with an authenticated, bounded server-sent-events route. The UI merges per-symbol quote updates locally and keeps state snapshots for portfolio totals and recovery. The stream ends on session revocation/expiry and closes cleanly on disconnect or app shutdown.
+- TypeScript/Vite production build passed (1,766 modules); Vite reported a 513.86 kB main JavaScript chunk advisory. Python syntax compilation passed for the changed stream/server modules. No tests were run.
+- The active Windows service, saved Alpaca connection, and browser stream have not been runtime-verified; no service was restarted. C: has about 1.08 GiB free. D: is not mounted. No new package or third-party source code was added; the transport uses the standard Fetch API, Python standard library, and published SSE protocol.
+
+# December 6, 2026 — persist article screenshot sets locally
+
+Article screenshots can now be explicitly saved in browser IndexedDB and restored when the screenshot section is reopened. Captures are keyed by article origin and ID, stay in the current browser profile, and are limited to 25 MB per article and 100 MB total. Saving is opt-in; old captures are never evicted automatically, and the user can remove a saved copy from the same article. The reader loads saved sets only when that section is opened, avoiding storage reads for every News card. A changed title or refreshed article timestamp marks a restored image set for review. Dark mode now applies a compensating image filter to counteract Folio's page-wide theme filter.
+
+No package or external endpoint was added. `npm run build` passed (TypeScript and Vite, 1,760 modules). No tests or browser/runtime checks were run; IndexedDB behavior and screenshot color fidelity still need a desktop runtime check. The main JS bundle is 507.13 kB and retains Vite's >500 kB advisory. C: had about 2.67 GiB free after the build; D: was not mounted. No service was started or restarted.
+
+# December 6, 2026 — indexed News archive search (v12)
+
+- Added a built-in SQLite FTS5 candidate index over event symbols, titles, excerpts, sources, and saved article text. Existing escaped `LIKE` checks remain authoritative, so FTS only narrows candidates and does not change substring/punctuation matching. New event, feed-text, and publisher-page writes update the index with database triggers; the first startup builds it from saved rows once.
+- FTS5 is optional at runtime. A Python/SQLite build without FTS5 falls back to the original search. The local system SQLite capability probe reports FTS5 available (3.45.1), but the Folio service did not run, so the existing database migration and search latency are not verified.
+- This reuses SQLite's built-in FTS5; no extra package or public endpoint was added. News article access remains subject to publisher rules. The active service was not restarted and no private data was changed.
+- `python -m py_compile backend/research/engine.py` passed. No automated tests or browser checks were run in this increment. C: showed 2.76 GiB free; D: was not mounted. The previous port check found no listener on 8765/8766.
+
+# December 6, 2026 — after-hours move context and export addendum
+
+- Added an after-hours comparison to the company detail and Market Screen company drawer. It requires a fresh quote after the verified XNYS close, the same ET session date, the same selected feed, and that feed's saved final regular-session one-minute bar. The UI explicitly labels the baseline as a saved one-minute bar, not the official consolidated close; unsupported or missing data stays unavailable.
+- Added a validated `limit` option to `/api/intraday/{symbol}` (1–2,000; existing default remains 390). The two company-detail views request 700 recent bars so evening after-hours activity is less likely to evict the close reference.
+- No new package, external data endpoint, or scraper was introduced. Updated the code map, side-build audit, and a separate v10 export with an explicit omissions/verification ledger.
+- `python -m py_compile backend/server.py` passed. `npm run build` passed (1,759 modules); Vite emitted a large-chunk advisory for the 501.37 kB main JS bundle. No tests were run. Port 8766 had no listener, so live service and browser behavior remain unverified; nothing was restarted.
+- C: had 2.81 GiB free. D: was not mounted, so its reserve could not be checked. The export excludes private databases, credentials, models, installed environments, logs, and runtime state.# December 5, 2026 — refreshed portable Mac package
+
+Created `Folio-Mac-Portable-2026-12-05-Updated.zip` from the current backend and production frontend. The archive has 117 entries, passes ZIP integrity, contains matching server, discovery code and frontend index, and gives the Mac launcher executable permissions. It excludes private data, credentials, installed dependencies and model weights. SHA-256: `4755e164c68f2e67825d8c14abfd8e8ada711afbc7d4eda894bab92cb1a461c0`. The portable package is not a native installer; it requires Python 3.11+ and a Mac runtime check. Its Mac data and AI setup are separate and do not require Windows D:. The full tracking suite passed 62 tests with one skipped after the fixture repairs.
+
+# December 5, 2026 — verify VCX identity and repair stale tracking checks
+
+Fundrise's listing announcement and the fund's SEC shareholder report confirm that the Fundrise Innovation Fund began NYSE trading as VCX on March 19, 2026. The existing VCX listed-fund identification is correct; setup now includes those two primary references in its identity sources. Existing private data and holdings were not modified. These are reference links only and are not new polling endpoints.
+
+The broader tracking suite initially reported an NVIDIA calendar fixture whose event was now past and an outdated expected count of seeded research feeds. The fixtures were updated to use a future date and the current 10-feed count; the two repaired checks and the VCX identity check passed. The earlier full run had 62 checks with one failure, one error, and one skip; a complete rerun was not performed. The monitor was not restarted and existing saved instrument metadata is not automatically rewritten by this source change.
+
+# December 5, 2026 — live monitor compatibility notice
+
+The monitor health response now exposes an API revision. The frontend checks it and displays an update notice when connected to a monitor without the current revision. This distinguishes an updated frontend from an older backend even when both share Folio's existing version and article-reader version. No external code, package, or public endpoint was added.
+
+The browser reached the existing monitor at `127.0.0.1:8766`; its health response reported network monitoring enabled and article-reader version 3, but the new Useful-leads API returned Not found. After the frontend build, the live dashboard displayed the older-monitor notice. The dashboard reported AI waiting for the configured D: model. The existing service and database were not restarted or modified for this check. Worker tests passed (4); TypeScript and Vite production build passed. The updated backend has not been activated.
+
+# December 5, 2026 — discovery worker cycle health
+
+Each of the three discovery workers now reports cycle timing and repeated unhandled failures through the existing redacted health snapshot. A discovery worker continues its scheduled loop if both a poll and the attempt to record its error fail. Schedule checks can complete without a provider request, so a running worker is not evidence of a reachable source or fresh news. No external code, package, or public endpoint was added.
+
+The focused worker and discovery suites passed 19 checks, including an error-reporting failure case. TypeScript and the Vite production build passed. The running monitor was not restarted; activation is unverified. C: had 3.76 GiB free and D: was not visible at the start of this change.
+
+# December 5, 2026 — discovery and grouped news verification
+
+The combined discovery and news-reading suites passed 24 checks. New regression cases cover filtering saved discovery search by rating before pagination and retaining an older Useful lead while expiring an older unrated lead. These checks use temporary databases; the running monitor was not restarted or verified. No external code, package, or endpoint was added.
+
+# December 5, 2026 — correct shared tickers for identical article links
+
+News archive shared-ticker associations are now keyed by saved event ID instead of article URL. When two company records have the exact same URL, each correctly lists the other company's ticker instead of receiving the last record's associations. This fixes a duplicate-story display error without changing source records or inferring market impact. No external code, package, or endpoint was added.
+
+The focused news-reading suite passed all 9 checks, including a new identical-URL regression case. Python syntax compilation passed. The running monitor was not restarted; activation is unverified. C: had 3.76 GiB free and D: was not visible at the start of this change.
+
+# December 5, 2026 — search discovery archive by rating
+
+Saved discovery search accepts a rating filter across the complete archive, before pagination, and displays each result's saved rating. Page requests retain the original query and rating. It reuses existing records and the authenticated local search endpoint; no public endpoint, package, or external code was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and this feature is not verified in the live app. C: had 3.76 GiB free and D: was not visible at the start of the change.
+
+# December 5, 2026 — grouped source health
+
+The Settings health snapshot groups saved source status counts into discovery, SEC, company feeds, research/topic feeds, prices, and calendar/macro areas. It labels partial, paused, and failed checks as needing attention and notes that saved states can include disabled or historical sources. The diagnostic export still omits source identities and private details. No source, package, or public endpoint was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and this view is not verified in the live app. C: had 3.77 GiB free and D: was not visible at the start of this change.
+
+# December 5, 2026 — read Useful leads in Folio
+
+The Useful leads archive view can filter its loaded links by title, publisher, or preview and open one at a time in the existing source reader, with the same publisher access checks and local AI controls as other saved leads. Removing a Useful rating from the main lead list removes that item from the loaded Useful view. No external code, package, or public endpoint was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and this feature is not verified in a running app.
+
+# December 5, 2026 — useful leads across the archive
+
+Background discovery now offers a direct, on-demand list of up to 1,000 most recently rated Useful leads across the saved archive. It uses an authenticated local API and validated original public URLs; the list remains explicitly labeled as search results needing verification. The user can refresh the list after changing ratings. No new public endpoint, package, or external code was introduced.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The monitor was not restarted and the feature is not verified in a running app. C: had 3.79 GiB free and D: was not visible at the start of the check.
+
+# December 5, 2026 — retain useful discovery leads
+
+Discovery cleanup now protects up to the 1,000 most recently rated Useful leads from the normal 90-day and overall capacity eviction, while keeping the total lead limit at 25,000. Other leads retain the existing age and capacity policy. Changing or clearing a Useful rating removes this protection. The background discovery screen explains the policy. No source, endpoint, package, or external code was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and activation is unverified. At the start of this change C: had 3.48 GiB free and D: was not visible.
+
+# December 5, 2026 — protect transcript drafts during public imports
+
+Public transcript reads now open a separate preview and require an explicit **Replace draft with this text** action. The company selector is disabled during the read so a delayed response cannot be assigned to a newly selected company. The preview labels a truncated public page. This reuses existing code and adds no package or external endpoint. Python syntax, TypeScript, and the Vite production build passed. Runtime activation was not verified and the monitor was not restarted. Tests were not run.
+
+# December 5, 2026 — review public earnings transcript leads before saving
+
+Reports → Earnings call transcripts can load a user-selected public transcript page or PDF into the editable draft. The text remains unsaved until the user explicitly chooses Save or Save and analyze. Reads use Folio's existing public-HTTPS validation, redirect checks, robots policy, and host pacing. PDFs are limited to 5 MB, 100 pages, and 118,000 extracted characters; scanned-only and encrypted PDFs remain unavailable without manual OCR/unlocking. The existing `pypdf` dependency handles text extraction; no package or public endpoint was added. Manual paste/upload remains available when publishers block access.
+
+Python syntax compilation, the TypeScript check, and the Vite production build passed. No tests were run because the user did not request them. The live monitor was not restarted, and its behavior is not confirmed active. C: had 1.58 GiB free; D: was absent. The source-only supplement and continuation addendum were exported separately.
+
+# December 4, 2026 — safer Windows startup when the default port is unavailable
+
+Updated the guarded Windows launcher to reuse a healthy Folio service when found, then try ports 8766, 8767, 8768, and 18766 in order for a new service. It does not use 8765, which Folio reserves for the separate Reflexio bridge, and it does not start a second monitor when all candidates are unavailable. The README and Windows setup guide describe the selected URL. No packages or external endpoints were added.
+
+The PowerShell parser accepted the launcher. An isolated backend using temporary data reached its ready state on 8767, but this shell could not complete a local HTTP request, so the API and dashboard were not independently verified. No production monitor was started or restarted. The desktop inventory showed no Folio window; the existing private database's modification time was changing while its writer was not identifiable, so it was left untouched. A private prelaunch SQLite backup passed `quick_check` and remains outside the shareable archive. C: had 1.099 GiB free after the source export, just above the user's 1 GiB reserve; D: was not mounted. Do not load a model or create a large build until disk headroom is restored. Tests and a production build were not run for this launcher/documentation-only change.
+
 # November 22, 2026 — show article text availability in News
 
 News Pulse now reports whether an item has publisher-provided feed text, a recently saved public-page capture, a blocked/unavailable page, an expired capture, or no access check. **More filters → Article text** lets you find stories by those states. Company-feed text and market-feed text both open in the existing expandable reader; its labels distinguish publisher feed excerpts from publicly readable page captures and link back to the original source.
@@ -2088,3 +2191,104 @@ Refreshed `outputs/Folio-Mac-source.zip` and `outputs/Folio-Mac-source-20261122.
 - Removed duplicate Watchlists and Events header actions. Alerts now has one clearly labeled Add rule action; Technicals retains its Create alert rule shortcut.
 - No backend, data-provider, or alert behavior changed; no new dependencies or external services added.
 - npm run build passed (TypeScript and Vite; 1,708 modules). No tests were run. The in-app browser review covered the main pages and left Folio open on News → Market feed.
+
+## December 5, 2026 — actionable queue access and Alpaca top-of-book quotes
+
+- Settings → Data & privacy now links directly to Analysis, expands the Local AI review queue, and scrolls it into view. The existing queue search/retry tools handle the work; the diagnostics panel does not duplicate queue controls.
+- Existing Alpaca snapshot responses already contain `latestQuote`. Folio now saves its bid/ask, sizes, exchange codes and separate quote timestamp in nullable `live_quotes` columns. The detail panel and shared company hover preview show a timestamped top-of-book spread and midpoint percentage. Stale quotes are labeled. This is not depth-of-book data. Massive snapshots and historical delayed-SIP bars do not populate the field, so those feeds correctly show quote context as unavailable.
+- No new package or public API endpoint was added. Folio reuses the configured Alpaca `/v2/stocks/snapshots` request. Official response details: [Snapshots](https://docs.alpaca.markets/us/reference/stocksnapshots-1) and [latest quote fields](https://docs.alpaca.markets/us/reference/stocklatestquotesingle-1).
+- The SQLite change is additive: startup adds seven nullable columns if they are missing. No live database was migrated or service restarted in this pass.
+- `python -m py_compile backend/store.py backend/providers.py` passed. `npm run build` passed (1,750 modules). Tests were not run. The running service and D: model were not verified during this pass; use the previous runtime snapshot only as dated context.
+
+
+## Unified ingestion health dashboard — December 5, 2026
+
+- Expanded the existing redacted diagnostics response with oldest queued and running ages plus completed and error totals over the last hour/day. Public-page reads also report blocked and unavailable attempts. Metrics are aggregate only; no job IDs, article text, source URLs, or error payloads are returned. Table/column inspection keeps older database schemas explicit instead of assuming the new telemetry exists.
+- Reworked Settings → Data & privacy into a live operations panel for background workers, source groups, SearXNG/GDELT/Google News status and next checks, page-reader/research backlogs, recent outcomes, storage reserves, and saved-record totals. It polls every 30 seconds only while the panel is selected and the browser window is visible.
+- No new package, public endpoint, scraper, or database migration was introduced. The panel reuses `/api/diagnostics` and the existing discovery-status endpoint.
+- Validation: `python -m py_compile backend/diagnostics.py` passed. `npm run build` passed (TypeScript and Vite; 1,751 modules). No tests were run. No live monitor, database, model, or container was started or restarted. D: was not mounted in this session.
+
+## December 5, 2026 — publisher article coverage
+
+- News → Coverage and activity now includes a 7/30/90-day publisher access summary for distinct URLs already checked or saved by Folio. It groups outcomes by host and reports public text saved, blocked pages, unavailable pages, capture-limit hits, and the latest check. Repeated ticker links to one source URL count once.
+- Added a read-only local endpoint, `/api/research/news/publisher-coverage`. It returns aggregate domains and counts only; no URLs, article text, or stored access messages. It does not crawl publishers or issue new article requests.
+- Corrected the market-screen audit: drag ordering, presets, panel visibility, and width/height settings already exist; the open dashboard gaps are the market-cap treemap and time-of-day volume view.
+- Validation: `python -m py_compile backend/research/engine.py backend/server.py` passed. `npm run build` passed (TypeScript + Vite; 1,751 modules). Tests were not run. Global `git diff --check` reported only a pre-existing trailing blank line in `backend/financials.py`; focused changes are checked separately. No service was started or restarted.
+
+## Same-session Market Pulse charts — December 5, 2026
+
+Market Pulse opens with the tracked-name heatmap and adds a small same-session close chart to each session tile. Charts use saved minute bars from Folio’s existing local chart endpoint, refresh every minute while the heatmap is open and session view is selected, and offer a manual refresh. The endpoint can return up to 80 evenly sampled close points per ticker, reducing transfer size while preserving first and last points; chart labels identify sampled data. If a symbol has no same-session bars or the feed does not match, Folio labels its chart unavailable instead of drawing a misleading line. No live quote feed was activated.
+
+- Reused `/api/market-screen/charts` and the existing `SessionSparkline` component; no package or public endpoint was added.
+- `npm run build` passed (TypeScript + Vite; 1,751 modules). `python -m py_compile backend/server.py` passed. Focused `git diff --check` passed with line-ending notices only. Tests and runtime/browser checks were not run; the service was not restarted.
+
+## December 5, 2026 — time-of-day volume panel and refreshed export
+
+- Added a Market Screen panel that compares tracked symbols' completed 15-minute regular-session volume with each symbol's same-time mean across up to five previous saved sessions. A median across symbols is shown; each symbol needs at least three prior-session samples. Stale symbols and incomplete current buckets are excluded at the session level. The panel reads existing saved bars only and refreshes its display every five minutes while visible.
+- Added the `/api/market-screen/volume-profile` local API response and a responsive dark/light SVG chart. No external code, package, provider, or scraper was introduced in this feature.
+- Verification for this pass: `npm run build` passed (1,752 modules); `python -m py_compile backend/market_screen_volume.py` passed. Tests were not run. The local service and market data freshness were not checked or restarted; D: was unavailable. A production build is not evidence of live functionality.
+- Added a separate current-source export addendum with exclusions, feature coverage, open work, package/endpoint notes, and a source-file manifest. The source archive deliberately excludes private database/data folders, credentials, models, dependencies, logs, and the project `work/` directory.
+
+## December 5, 2026 — market-cap treemap and export supplement
+
+- Added standard SEC DEI `EntityCommonStockSharesOutstanding` normalization for instant shares facts. Folio's existing daily CompanyFacts collection will store these when available; the treemap itself makes no outbound SEC request.
+- Added `/api/market-screen/treemap` and a lazily loaded, filterable Market Screen panel. Tile area is estimated from the latest eligible reported common shares multiplied by Folio's saved price; colors show saved daily change and filing links/as-of dates are shown. Missing or stale shares/prices are excluded with coverage counts. Estimates are not official real-time market caps and may not resolve multiple share classes.
+- Adapted D3 `d3-hierarchy` squarify layout logic under its ISC license; attribution is included in source and `THIRD-PARTY-NOTICES.md`. No dependency or provider was added.
+- Checks: `npm run build` passed (TypeScript + Vite; 1,754 modules); `python -m py_compile backend/financials.py backend/market_screen_treemap.py backend/server.py` passed. Tests were not run. The service was not started or restarted and no browser/runtime check was performed. C: had 3.01 GiB free; D: was not detected.
+- The supplemental export documents the latest source delta, verification limits, and items kept separate. It excludes personal data, credentials, model weights, installed dependencies, logs, and generated build output.
+
+## December 5, 2026 — regular-session VWAP chart study
+
+- Added shared `src/intradayIndicators.ts` logic for Eastern regular-session VWAP using each saved one-minute bar's typical price (HLC3) weighted by volume. It resets on each session, ignores pre/post-market bars, invalid OHLC, and zero-volume bars, and produces volume-weighted standard-deviation bands.
+- The 1D company chart now has toggles for Session VWAP and VWAP σ bands (±1σ and ±2σ). Company intraday context uses the same calculation and labels it as a bar estimate. Exact trade-by-trade VWAP is still unavailable because Folio stores minute bars, not every trade.
+- `npm run build` passed (TypeScript + Vite; 1,755 modules). Tests were not run. No browser/service check was done and the live service was not restarted. This feature adds no dependency or external endpoint; it reuses saved bars from the selected provider.
+
+## December 5, 2026 — exchange-session status in price views
+
+- Added a minute-rounded XNYS market schedule to the authenticated `/api/state` response. The shared calendar reports pre-market, regular session, after-hours, and closed states, uses exchange holiday/early-close dates, and returns unavailable rather than guessing when the calendar cannot verify a session.
+- Added a compact status badge to the main price tape and Market Screen. It shows the regular open/close or next open; its tooltip says that the exchange clock does not guarantee extended-hours quotes and that provider timestamps remain the quote freshness source.
+- Added `exchange-calendars>=4.13.4,<5` to `requirements.txt`. The package is Apache-2.0 and uses its existing XNYS schedule. No new market-data endpoint or scraper was added.
+- Python syntax compilation and the TypeScript/Vite production build passed (1,757 modules). Installed `exchange-calendars` 4.13.4 and its declared dependencies into Folio's existing `.venv`; a focused runtime smoke check resolved pre-market, regular, after-hours, weekend-next-session, and Black Friday early-close cases. That check exposed and fixed an empty-calendar truthiness bug. Tests and browser checks were not run. The default global Python remains without the package; the app launcher uses the updated project `.venv`. The health endpoint on the launcher port 8766 did not respond, so no service was restarted. C: had about 2.82 GiB free afterward; D: was not mounted.
+# December 6, 2026 — same-time intraday volume pace alerts and v11 export
+
+- Added `intraday_volume_pace` rules to Alerts and the Market Screen company drawer. Completed 15-minute regular-session volume is compared with that ticker's same-feed volume in the same clock-time bucket across up to five prior saved sessions; three samples are required. Rules can target one company, a group, or all confirmed active companies, and emit at most one alert for each ticker/rule/session.
+- The signal requires the exchange calendar to confirm an open XNYS session, a fresh minute bar, and an enabled matching rule. Alert copy labels the provider and says volume activity does not establish direction, cause, or return. Daily rule preview identifies this as intraday-only; daily historical replay does not include it.
+- Reuses Folio's saved Alpaca/Massive minute bars and existing exchange-calendar integration. No new package, public code, endpoint, or scraper was added. Updated the code map and Antigravity feature audit.
+- Static Python compilation and the production frontend build are the planned checks; tests will not be run. Service/browser activation is separate and will not be claimed unless directly verified. D: is currently unavailable.
+## December 6, 2026 — mover and market-backdrop chart reliability
+
+- The Market Screen chart endpoint now filters minute bars to each symbol's requested New York session in SQLite before downsampling, and the mover/backdrop cards request up to 120 points per symbol. The shared SVG styles now keep winners, losers, and the market-backdrop charts visible in light and dark themes. Existing `SessionSparkline` remains in use; no package, provider, or public endpoint was added.
+- Verification: `npm run build` passed (TypeScript + Vite; 1,761 modules), and `python -m py_compile backend/server.py backend/store.py` passed. Tests were not run. The running service and browser were not checked or restarted; source/build success does not verify live chart data. C: has about 2.46 GiB free after the v15 export; D: was not detected.
+
+## December 6, 2026 — Windows Tauri monitor integration
+
+- Added Windows desktop resource staging for the current Python backend, production frontend, and guarded launcher. Tauri now starts or reuses that monitor without opening a separate browser, receives the actual chosen loopback port from the launcher, and persists that local address for the main and Market Screen windows.
+- A newly started Windows desktop monitor uses Tauri's per-user local-app-data path. A healthy existing source-install service is reused; source `data/` is not copied or changed. The Mac's separate data path remains independent of the Windows D: model drive.
+- No external code or package was added. The native installer could not be built here: Rust/Cargo and Microsoft C++ Build Tools are absent. Frontend/Python/config/staging checks are required; no native runtime/browser check has been claimed.
+
+## December 6, 2026 — Alpaca WebSocket and v17 platform resources
+
+- Added an optional authenticated `alpaca-py` 0.45.0 stream for stock trades, quotes, and minute bars. Basic IEX prioritizes at most 30 active symbols; REST snapshots remain as fallback for the rest. Stream subscriptions refresh once a minute when the selected feed or prioritized watchlist changes. Current live connection and alert delivery were not verified.
+- Added the official SDK package under Apache-2.0, updated third-party notices, and included those notices in the Windows monitor and D:-independent Mac portable packages. The v17 export adds source, verification, coverage, and continuation files alongside refreshed source/build/platform bundles.
+- Python compilation and the TypeScript/Vite production build passed; Windows/Mac resource ZIPs and SHA-256 manifests were verified. Tests were not run and no service was started or restarted. C: had about 2.67 GiB free; D: and the local Folio/SearXNG listeners were not detected.
+
+
+## December 6, 2026 — fresh-quote Portfolio P/L and v19 desktop resources
+
+- Added a lazy-loaded Portfolio P/L panel for fresh position value, movement versus previous close, unrealized P/L, and quote coverage. Calculations use only saved `market_quote` values within each provider's existing freshness window. Partial totals are explicit; stale quotes and daily-bar fallback values are excluded, and average cost is required for unrealized P/L. Fees, dividends, and taxes are excluded.
+- Reused existing Folio polling/Alpaca-stream state, provider freshness metadata, and UI libraries; no new endpoint, external code, or package was added. Updated the code map and side-build audit.
+- `npm run build` passed: TypeScript and Vite transformed 1,763 modules. The main JS chunk is 508.45 kB and triggered Vite's existing 500 kB advisory. Tests were not run.
+- Refreshed the Windows monitor resource stage (126 files) and produced v19 Windows resource and D:-independent Mac portable runtime ZIPs, plus a v18-to-v19 source delta with the full replacement `dist/`. ZIP integrity and source/package manifests passed. The Windows ZIP is not an installer; the Mac ZIP is not a native `.app` or `.dmg`.
+- Ports 8765 and 8766 had no listener. The running app and stream were not started, restarted, or verified; source/build/package success does not prove runtime activation. C: had about 1.11 GiB free after packaging; D: was not detected.
+
+## December 6, 2026 — short-horizon price pace context
+
+- Company detail now labels short-term price pace by comparing the latest completed one-minute move with the average per-minute move over five minutes. It distinguishes quickening/easing moves, brief counter-moves, and quiet or near-pace readings; the existing 1m/5m/15m returns remain visible for context.
+- The interpretation uses only aligned completed bars from the selected feed and suppresses itself when the quote is outside that provider's freshness window or when the required 1m/5m comparisons are unavailable. Copy describes a heuristic, not a forecast or trading signal.
+- Reuses Folio's existing chart bars and feed freshness metadata. No new package, public endpoint, data provider, or copied external code was introduced. Tests were not run. A production build is still required; live prices and runtime behavior were not checked.
+
+## December 6, 2026 — historical portfolio risk estimate
+
+- Added an on-demand authenticated `/api/portfolio/historical-risk` summary and a lazily loaded Portfolio panel. It computes empirical one-session 95% VaR, worst-5% average loss, annualized close-to-close volatility, worst observed session, and maximum drawdown from current entered share quantities held constant across the historical sample.
+- The calculation uses saved daily closes only, requires every current holding to share adjacent verified XNYS sessions, skips gaps instead of treating them as one-day returns, reports per-holding price coverage, and requires at least 20 observations. Dollar estimates use the latest common saved-close value and date. The UI explains static-share and historical-model limitations.
+- Reuses Folio's existing SQLite bars and `exchange-calendars` schedule. OCC/BIS public risk-method references were consulted and included in the implementation notes; no external code, package, market endpoint, or credential was added. Tests were not run. Build and static Python checks remain required; runtime and private database coverage are unverified.

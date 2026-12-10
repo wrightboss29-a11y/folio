@@ -8,5 +8,11 @@ pywebpush>=2.0.3,<3
 # Windows does not ship the IANA timezone database.
 tzdata>=2025.2; sys_platform == "win32"
 
+# Exchange-session status and holiday/early-close handling for U.S. market hours.
+exchange-calendars>=4.13.4,<5
+
+# Official Alpaca SDK for the optional live stock WebSocket stream.
+alpaca-py==0.45.0
+
 # Optional text extraction for uploaded company-report PDFs.
 pypdf>=6.0,<7

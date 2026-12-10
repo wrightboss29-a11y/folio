@@ -7,12 +7,12 @@ export const VIEW_KEY = 'folio-market-screen-view-v1';
 /** Priority order for each preset; "all" keeps the user's own arranged layout. */
 export const VIEW_PANELS: Record<Exclude<ScreenView, 'all'>, readonly string[]> = {
   overview: ['breakdown', 'winners', 'losers', 'news', 'alerts', 'events'],
-  movers: ['winners', 'losers', 'active', 'hourly', 'heatmap'],
+  movers: ['winners', 'losers', 'active', 'hourly', 'volume', 'cap', 'heatmap'],
   news: ['news', 'alerts', 'events'],
 };
 
 /** Panels drawn across the full width in each preset; the rest sit two to a row. */
-export const VIEW_FULL: Record<Exclude<ScreenView, 'all'>, readonly string[]> = { overview: ['breakdown', 'events'], movers: ['heatmap'], news: ['events'] };
+export const VIEW_FULL: Record<Exclude<ScreenView, 'all'>, readonly string[]> = { overview: ['breakdown', 'events'], movers: ['volume', 'cap', 'heatmap'], news: ['events'] };
 
 type ReadStorage = Pick<Storage, 'getItem'>;
 const browserStorage = (): ReadStorage | null => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
@@ -28,7 +28,7 @@ export function readView(storage: ReadStorage | null = browserStorage()): Screen
 export const viewForKey = (key: string): ScreenView | null => SCREEN_VIEWS[Number(key) - 1] ?? null;
 
 export const WALL_ROTATE_MS = 20_000;
-const WALL_PAGES: readonly (readonly string[])[] = [['breakdown'], ['winners', 'losers'], ['active', 'hourly'], ['news'], ['alerts', 'events'], ['heatmap']];
+const WALL_PAGES: readonly (readonly string[])[] = [['breakdown'], ['winners', 'losers'], ['active', 'hourly'], ['volume'], ['cap'], ['news'], ['alerts', 'events'], ['heatmap']];
 
 /** Wall display pages, each a set of panels; panels with nothing to show are skipped so the rotation never lingers on an empty page. */
 export function wallPages(has: Record<string, boolean>): string[][] {

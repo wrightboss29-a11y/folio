@@ -203,7 +203,7 @@ class HttpExtras(unittest.TestCase):
         cls.server.app = cls.app
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.port = cls.server.server_port
-        _, _, body = raw_request(cls.port, b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}')
+        _, _, body = raw_request(cls.port, b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}')
         cls.token = json.loads(body)['token']
 
     @classmethod
@@ -214,11 +214,11 @@ class HttpExtras(unittest.TestCase):
         cls.tmp.cleanup()
 
     def get(self, path, extra=''):
-        return raw_request(self.port, f'GET {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {self.token}\r\n{extra}\r\n'.encode())
+        return raw_request(self.port, f'GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nAuthorization: Bearer {self.token}\r\n{extra}\r\n'.encode())
 
     def post(self, path, payload):
         body = json.dumps(payload).encode()
-        return raw_request(self.port, (f'POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nAuthorization: Bearer {self.token}\r\nContent-Length: {len(body)}\r\n\r\n').encode() + body)
+        return raw_request(self.port, (f'POST {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nAuthorization: Bearer {self.token}\r\nContent-Length: {len(body)}\r\n\r\n').encode() + body)
 
     def test_state_supports_conditional_get_and_gzip(self):
         status, headers, body = self.get('/api/state')
@@ -242,7 +242,7 @@ class HttpExtras(unittest.TestCase):
         self.assertIn('404', status)
         self.assertNotIn('content-encoding', headers)
         self.assertEqual(json.loads(body)['code'], 'not_found')
-        _, _, body = raw_request(self.port, b'GET /api/state HTTP/1.1\r\nHost: localhost\r\n\r\n')
+        _, _, body = raw_request(self.port, b'GET /api/state HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
         self.assertEqual(json.loads(body), {'error': 'Sign in to your monitor', 'code': 'unauthorized'})
 
     def test_capabilities_explain_every_missing_piece(self):

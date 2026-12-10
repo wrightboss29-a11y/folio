@@ -1,8 +1,12 @@
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import { useEffect, useRef, useState } from 'react';
 import { marketPriceFeedInfo } from './marketPriceFeed';
+import TopOfBook from './TopOfBook';
+import MarketSessionBadge from './MarketSessionBadge';
+import AfterHoursMove from './AfterHoursMove';
 import { quoteSessionKey } from './marketBreadth';
-import type { Bar, Instrument } from './types';
+import { sessionBarVwap } from './intradayIndicators';
+import type { Bar, Instrument, MarketSessionStatus } from './types';
 import './price-desk.css';
 import './session-sparkline.css';
 
@@ -55,9 +59,10 @@ export function QuoteValue({ quote, fallback }: { quote?: Quote | null; fallback
   return <strong className={flash}>{value == null ? '—' : usd.format(value)}</strong>;
 }
 
-export function PriceTape({ instruments, serverTime, onCompany, onConnect, moversOnly = false }: {
+export function PriceTape({ instruments, serverTime, marketSession, onCompany, onConnect, moversOnly = false }: {
   instruments: Instrument[];
   serverTime: string;
+  marketSession?: MarketSessionStatus | null;
   onCompany: (symbol: string) => void;
   onConnect: () => void;
   moversOnly?: boolean;
@@ -78,6 +83,7 @@ export function PriceTape({ instruments, serverTime, onCompany, onConnect, mover
   return <section className="price-tape" aria-label={label}>
     <div className="price-tape-heading"><strong>{label}</strong>
       {displayed.length > 0 && <small>{moversOnly ? latestSession : `${priced.length} of ${watched.length} tracked`}</small>}
+      <MarketSessionBadge marketSession={marketSession}/>
     </div>
     {displayed.length ? <div className="price-tape-track" tabIndex={0} aria-label="Scrollable price list">
       {displayed.map(item => <QuotePreviewTarget key={item.symbol} instrument={item} onOpen={onCompany}>
@@ -128,23 +134,74 @@ function windowChange(samples: ReturnType<typeof sessionSamples>, quote: Quote, 
   return (quote.close / reference.bar.close - 1) * 100;
 }
 
-export function IntradayPriceContext({ instrument, bars, serverTime, onAlert }: {
+type MomentumTone = 'up' | 'down' | 'mixed' | 'quiet' | 'unavailable';
+type MomentumReading = { label: string; detail: string; tone: MomentumTone };
+
+function quoteIsFresh(quote: Quote, serverTime: string) {
+  const timestamp = Date.parse(quote.timestamp);
+  const now = Date.parse(serverTime);
+  if (!Number.isFinite(timestamp) || !Number.isFinite(now)) return false;
+  const age = now - timestamp;
+  return age >= -3000 && age <= marketPriceFeedInfo(quote.feed).freshnessMinutes * 60000;
+}
+
+function shortHorizonMomentum(oneMinute: number | null, fiveMinutes: number | null, fifteenMinutes: number | null): MomentumReading {
+  const detail = oneMinute == null || fiveMinutes == null
+    ? 'Waiting for aligned, completed one-minute bars from the selected price feed.'
+    : `1m ${percent(oneMinute)} · 5m ${percent(fiveMinutes)} (${percent(fiveMinutes / 5)} average per minute) · 15m ${percent(fifteenMinutes)}.`;
+  if (oneMinute == null || fiveMinutes == null) {
+    return { label: 'Not enough aligned bars', detail, tone: 'unavailable' };
+  }
+
+  // Small percent changes are treated as noise; the pace comparison is a descriptive heuristic.
+  const quietOneMinutePct = 0.02;
+  const quietFiveMinutePct = 0.06;
+  const oneMagnitude = Math.abs(oneMinute);
+  const fiveMagnitude = Math.abs(fiveMinutes);
+  const oneDirection = Math.sign(oneMinute);
+  const fiveDirection = Math.sign(fiveMinutes);
+  if (oneMagnitude < quietOneMinutePct && fiveMagnitude < quietFiveMinutePct) {
+    return { label: 'Quiet / mixed', detail, tone: 'quiet' };
+  }
+  if (fiveMagnitude >= quietFiveMinutePct && oneMagnitude >= quietOneMinutePct && oneDirection !== fiveDirection) {
+    return {
+      label: fiveDirection > 0 ? 'Short-term pullback' : 'Short-term bounce',
+      detail,
+      tone: 'mixed',
+    };
+  }
+  if (fiveMagnitude >= quietFiveMinutePct && oneMagnitude < quietOneMinutePct) {
+    return { label: fiveDirection > 0 ? 'Easing after an upward move' : 'Easing after a downward move', detail, tone: 'mixed' };
+  }
+  if (fiveMagnitude < quietFiveMinutePct) {
+    return {
+      label: oneDirection > 0 ? 'Brief upward move' : 'Brief downward move',
+      detail,
+      tone: oneDirection > 0 ? 'up' : 'down',
+    };
+  }
+
+  const fiveMinuteAveragePerMinute = fiveMagnitude / 5;
+  if (oneDirection === fiveDirection && oneMagnitude >= fiveMinuteAveragePerMinute * 1.5 + quietOneMinutePct) {
+    return { label: oneDirection > 0 ? 'Quickening higher' : 'Quickening lower', detail, tone: oneDirection > 0 ? 'up' : 'down' };
+  }
+  if (oneDirection === fiveDirection && fiveMinuteAveragePerMinute > quietOneMinutePct && oneMagnitude <= fiveMinuteAveragePerMinute * 0.5) {
+    return { label: oneDirection > 0 ? 'Easing higher' : 'Easing lower', detail, tone: 'mixed' };
+  }
+  return { label: 'Near recent pace', detail, tone: oneDirection > 0 ? 'up' : oneDirection < 0 ? 'down' : 'mixed' };
+}
+
+export function IntradayPriceContext({ instrument, bars, serverTime, marketSession, onAlert }: {
   instrument: Instrument;
   bars: Bar[];
   serverTime: string;
+  marketSession?: MarketSessionStatus | null;
   onAlert: () => void;
 }) {
   const quote = instrument.market_quote;
   const samples = quote ? sessionSamples(bars, quote) : [];
-  const weighted = samples.filter(({ bar }) => Number.isFinite(bar.volume) && bar.volume > 0);
-  const volumes = weighted.reduce((sum, { bar }) => sum + bar.volume, 0);
-  const mean = volumes ? weighted.reduce((sum, { bar }) => sum + bar.volume * bar.close, 0) / volumes : NaN;
-  const average = Number.isFinite(mean) ? mean : null;
-  // Adapted from Antigravity. Use this feed's completed minute closes and their
-  // volumes so the bands describe the same sampled prices as the mean.
-  const deviation = average != null && weighted.length >= 2
-    ? Math.sqrt(weighted.reduce((sum, { bar }) => sum + bar.volume * (bar.close - average) ** 2, 0) / volumes)
-    : NaN;
+  const sessionVwap = sessionBarVwap(samples.map(({ bar }) => bar));
+  const latestVwap = [...sessionVwap.points].reverse().find(point => point != null) || null;
   const opening = quote?.open;
   const prior = quote?.previous_close;
   const high = quote?.high;
@@ -156,6 +213,16 @@ export function IntradayPriceContext({ instrument, bars, serverTime, onAlert }: 
     [high, low, prior].every(value => Number.isFinite(value) && value > 0) && high >= low
     ? Math.max(high - low, Math.abs(high - prior), Math.abs(low - prior))
     : null;
+  const minuteMoves = quote ? {
+    one: windowChange(samples, quote, 1),
+    five: windowChange(samples, quote, 5),
+    fifteen: windowChange(samples, quote, 15),
+  } : null;
+  const momentum = !quote
+    ? null
+    : !quoteIsFresh(quote, serverTime)
+      ? { label: 'Waiting for a fresh quote', detail: 'The latest snapshot is outside the selected feed freshness window.', tone: 'unavailable' as const }
+      : shortHorizonMomentum(minuteMoves!.one, minuteMoves!.five, minuteMoves!.fifteen);
   return <section className="intraday-context" aria-label="Intraday price context">
     <div className="intraday-context-header">
       <div><span>Latest intraday price</span><QuoteValue key={instrument.symbol} quote={quote}/>
@@ -163,6 +230,7 @@ export function IntradayPriceContext({ instrument, bars, serverTime, onAlert }: 
       </div>
       <button className="button secondary" onClick={onAlert}>Set price alert</button>
     </div>
+    <AfterHoursMove quote={quote} bars={bars} marketSession={marketSession} serverTime={serverTime}/>
     {quote && <div className="intraday-context-data">
       <dl>
         <div><dt>Session range position</dt><dd>{range == null ? '—' : `${range.toFixed(0)}%`}</dd>
@@ -170,18 +238,24 @@ export function IntradayPriceContext({ instrument, bars, serverTime, onAlert }: 
         <div><dt>Opening gap</dt><dd>{percent(gap)}</dd></div>
         <div><dt>Intraday true range</dt><dd>{trueRange == null ? '—' : usd.format(trueRange)}</dd>
           {trueRange != null && prior != null && <small>{(trueRange / prior * 100).toFixed(2)}% of prior close</small>}</div>
-        <div><dt>Volume-weighted sampled close</dt><dd>{average == null ? '—' : usd.format(average)}</dd>
-          {average != null && <small>{weighted.length} saved bars · partial-session estimate</small>}</div>
-        {average != null && Number.isFinite(deviation) && <div><dt>Sampled price bands</dt>
-          <dd>{usd.format(average - deviation)} to {usd.format(average + deviation)}</dd>
-          <small>±1 standard deviation · ±2: {usd.format(average - 2 * deviation)} to {usd.format(average + 2 * deviation)}</small>
+        <div><dt>Regular-session bar VWAP</dt><dd>{latestVwap ? usd.format(latestVwap.value) : '—'}</dd>
+          <small>{sessionVwap.barCount ? `${sessionVwap.barCount} saved one-minute bars · ${sessionVwap.sessionDate} ET · HLC3 × volume estimate` : 'No completed regular-session bars from the selected feed'}</small></div>
+        {latestVwap && <div><dt>VWAP price bands</dt>
+          <dd>{usd.format(latestVwap.lower1)} to {usd.format(latestVwap.upper1)}</dd>
+          <small>±1 volume-weighted standard deviation · ±2: {usd.format(latestVwap.lower2)} to {usd.format(latestVwap.upper2)}</small>
         </div>}
       </dl>
+      <TopOfBook quote={quote} showUnavailable/>
       <Sparkline samples={samples}/>
     </div>}
     {quote && <div className="intraday-window-moves" aria-label="Price change from saved minute bars">
       <span>Change from saved minute bars</span>
-      {[1, 5, 15].map(minutes => <strong key={minutes}>{minutes}m {percent(windowChange(samples, quote, minutes))}</strong>)}
+      {[{ label: '1m', value: minuteMoves!.one }, { label: '5m', value: minuteMoves!.five }, { label: '15m', value: minuteMoves!.fifteen }]
+        .map(move => <strong key={move.label}>{move.label} {percent(move.value)}</strong>)}
+    </div>}
+    {momentum && <div className="intraday-momentum" data-tone={momentum.tone} aria-label="Short-term momentum context">
+      <div><span>Short-term pace</span><strong>{momentum.label}</strong></div>
+      <small>{momentum.detail} Compares the latest minute with the five-minute average; descriptive only, not a forecast.</small>
     </div>}
   </section>;
 }

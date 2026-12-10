@@ -93,7 +93,7 @@ fn install_crash_log() {
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-async fn start_local_monitor(app: AppHandle) -> Result<(), String> {
+async fn start_local_monitor(app: AppHandle) -> Result<String, String> {
     let launcher = app
         .path()
         .resource_dir()
@@ -101,7 +101,7 @@ async fn start_local_monitor(app: AppHandle) -> Result<(), String> {
         .join("folio-monitor/scripts/Open Folio.command");
     // Development still uses the monitor started by the developer.
     if !launcher.is_file() {
-        return Ok(());
+        return Ok("http://127.0.0.1:8766".to_string());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let output = std::process::Command::new("/bin/sh")
@@ -110,7 +110,7 @@ async fn start_local_monitor(app: AppHandle) -> Result<(), String> {
             .output()
             .map_err(|error| error.to_string())?;
         if output.status.success() {
-            Ok(())
+            Ok("http://127.0.0.1:8766".to_string())
         } else {
             Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
         }
@@ -119,53 +119,65 @@ async fn start_local_monitor(app: AppHandle) -> Result<(), String> {
     .map_err(|error| error.to_string())?
 }
 
-/// Windows: start the bundled service with the user's own Python 3.11+, or reuse one already on port 8766.
-#[cfg(windows)]
+#[cfg(target_os = "windows")]
 #[tauri::command]
-async fn start_local_monitor(app: AppHandle) -> Result<(), String> {
-    let root = app.path().resource_dir().map_err(|error| error.to_string())?.join("folio-monitor");
-    // Development still uses the monitor started by the developer.
-    if !root.join("scripts/open_folio_mac.py").is_file() {
-        return Ok(());
+async fn start_local_monitor(app: AppHandle) -> Result<String, String> {
+    let launcher = app
+        .path()
+        .resource_dir()
+        .map_err(|error| error.to_string())?
+        .join("folio-monitor/scripts/Open-Folio-Windows.ps1");
+    // `tauri dev` has no staged monitor; developers can run the existing service separately.
+    if !launcher.is_file() {
+        return Ok("http://127.0.0.1:8766".to_string());
     }
-    let data = app.path().app_data_dir().map_err(|error| error.to_string())?.join("data");
+    let data_dir = app.path().app_local_data_dir().map_err(|error| error.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         use std::os::windows::process::CommandExt;
-        const NO_WINDOW: u32 = 0x0800_0000;
-        let mut last = String::new();
-        for (program, prefix) in [("py", Some("-3")), ("python", None), ("python3", None)] {
-            let mut command = std::process::Command::new(program);
-            command.args(prefix);
-            command
-                .arg(root.join("scripts/open_folio_mac.py"))
-                .arg("--service-only")
-                .arg("--data-dir")
-                .arg(&data)
-                .current_dir(&root)
-                .env("PYTHONPATH", root.join("vendor"))
-                .creation_flags(NO_WINDOW);
-            match command.output() {
-                Ok(output) if output.status.success() => return Ok(()),
-                // The launcher itself answered (its messages start with "Folio"): another Python would fail the same way.
-                // Anything else is "no usable Python" (py launcher, Microsoft Store stub), so try the next name.
-                Ok(output) => {
-                    let text = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-                    if text.starts_with("Folio") {
-                        return Err(text);
-                    }
-                }
-                Err(error) => last = error.to_string(),
-            }
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let output = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-WindowStyle", "Hidden", "-File",
+            ])
+            .arg(launcher)
+            .args(["-NoBrowser", "-SkipAutoStartSetup", "-DataDirectory"])
+            .arg(data_dir)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|error| error.to_string())?;
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let address = stdout
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("FOLIO_MONITOR_ADDRESS="))
+            .last()
+            .unwrap_or("");
+        if output.status.success()
+            && address.starts_with("http://127.0.0.1:")
+            && address["http://127.0.0.1:".len()..]
+                .parse::<u16>()
+                .is_ok_and(|port| [8766, 8767, 8768, 18766].contains(&port))
+        {
+            Ok(address.to_string())
+        } else {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let detail = if !stderr.trim().is_empty() { stderr.trim() } else { stdout.trim() };
+            Err(if detail.is_empty() {
+                "The Windows monitor did not report a healthy local address.".to_string()
+            } else {
+                detail.to_string()
+            })
         }
-        Err(format!("Folio needs Python 3.11 or newer (python.org). {last}").trim().to_owned())
     })
     .await
     .map_err(|error| error.to_string())?
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[tauri::command]
-fn start_local_monitor() {}
+fn start_local_monitor() -> Result<String, String> {
+    Ok("http://127.0.0.1:8766".to_string())
+}
 
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
