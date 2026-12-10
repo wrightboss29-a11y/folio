@@ -1,0 +1,12 @@
+.pgc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0 0 14px; padding: 8px 12px; max-width: 100%; box-sizing: border-box; border: 1px solid #e6ebe2; border-radius: 10px; background: #fbfcf9; color: #26342c; font-size: 13px; min-width: 0; }
+.pgc-title { color: #5c675a; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.pgc-list { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.pgc-list li { min-width: 0; max-width: 100%; }
+.pgc-link { display: inline-block; max-width: 100%; padding: 3px 8px; border: 1px solid #e6ebe2; border-radius: 999px; color: #26342c; text-decoration: none; overflow-wrap: anywhere; line-height: 1.3; }
+.pgc-link:hover { border-color: #5c675a; text-decoration: underline; }
+.pgc-link:focus-visible, .pgc-summary:focus-visible { outline: 2px solid #26342c; outline-offset: 2px; }
+.pgc-details { width: 100%; min-width: 0; }
+.pgc-summary { cursor: pointer; color: #26342c; font-weight: 600; }
+.pgc-details[open] .pgc-list { margin-top: 8px; }
+#main-content h2[id] { scroll-margin-top: 80px; }
+#main-content h2[id]:focus-visible { outline: 2px solid #26342c; outline-offset: 2px; }
