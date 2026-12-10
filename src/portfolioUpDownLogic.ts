@@ -23,9 +23,10 @@ export function upDownView(data: unknown): UpDownView | null {
     const best = num(r.best_pct) && date(r.best_date) ? `best ${signed(r.best_pct)} on ${day(r.best_date)}` : '';
     const worst = num(r.worst_pct) && date(r.worst_date) ? `worst ${signed(r.worst_pct)} on ${day(r.worst_date)}` : '';
     const total = r.up + r.down + r.flat;
+    const behind = date(r.last_date) && date(d.as_of) && r.last_date < d.as_of ? `saved closes end ${day(r.last_date)}` : '';
     rows.push({ symbol: r.symbol, name: typeof r.name === 'string' && r.name !== r.symbol ? r.name : '', up: String(r.up), down: String(r.down),
       avgUp: opt(r.avg_up_pct), avgDown: opt(r.avg_down_pct),
-      range: total === 0 ? 'no back-to-back saved closes in this period' : [best, worst, r.flat ? `${r.flat} unchanged` : ''].filter(Boolean).join(' · ') });
+      range: total === 0 ? 'no back-to-back saved closes in this period' : [best, worst, r.flat ? `${r.flat} unchanged` : '', behind].filter(Boolean).join(' · ') });
   }
   const reason = typeof d.reason === 'string' ? REASONS[d.reason] ?? 'Not available right now.' : null;
   return { reason, asOf: date(d.as_of) ? d.as_of : null, note: typeof d.note === 'string' ? d.note : '', rows };

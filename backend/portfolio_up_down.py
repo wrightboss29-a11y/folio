@@ -52,7 +52,8 @@ def get_up_down(store, query):
     out['as_of'] = as_of
     for r in held:
         row = split(closes[r['symbol']], sessions)
-        out['rows'].append({'symbol': r['symbol'], 'name': r['name'], **row})
+        own = closes[r['symbol']]
+        out['rows'].append({'symbol': r['symbol'], 'name': r['name'], 'last_date': own[-1][0] if own else None, **row})
     out['rows'].sort(key=lambda r: r['symbol'])
     return out
 

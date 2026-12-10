@@ -34,6 +34,7 @@ class UpDownCase(unittest.TestCase):
         self.assertAlmostEqual(row['avg_up_pct'], 10)
         self.assertIsNone(row['avg_down_pct'])
         self.assertEqual(row['worst_pct'], 0)
+        self.assertEqual(row['last_date'], LAST.isoformat())
         self.assertEqual(row['best_date'], (LAST - dt.timedelta(days=4)).isoformat())  # ties: the earlier date stays best
 
     def test_holding_without_closes_reads_zero(self):

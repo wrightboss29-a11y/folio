@@ -11,7 +11,7 @@ test('missing or garbage data hides the panel', () => {
 test('labels say which window and kind, and flag a close behind the newest', () => {
   const v = extremesView({ as_of: '2026-03-09', rows: [r('UP', 'high'), r('DN', 'low', '2026-03-06'), r('BAD', 'middle'), { symbol: 'X' }] });
   assert.deepEqual(v.rows.map(x => [x.symbol, x.close, x.label, x.detail]), [
-    ['UP', '359.00', '250‑session high', 'previous high 358.00 on 2026‑03‑08'],
-    ['DN', '359.00', '250‑session low', 'previous low 358.00 on 2026‑03‑08 · close of 2026‑03‑06'],
+    ['UP', '359.00', '250‑session high', 'previous high 358.00 on 2026‑03‑08 · window from 2025‑07‑03'],
+    ['DN', '359.00', '250‑session low', 'previous low 358.00 on 2026‑03‑08 · window from 2025‑07‑03 · close of 2026‑03‑06'],
   ]);
 });

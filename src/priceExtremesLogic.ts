@@ -13,11 +13,11 @@ export function extremesView(data: unknown): ExtremesView | null {
   const rows: ExtremeRow[] = [];
   for (const r of d.rows as Record<string, unknown>[]) {
     if (!r || typeof r.symbol !== 'string' || !r.symbol || (r.kind !== 'high' && r.kind !== 'low') || !num(r.sessions) || !num(r.close)
-      || !num(r.prev_extreme) || !date(r.prev_date) || !date(r.date)) continue;
+      || !num(r.prev_extreme) || !date(r.prev_date) || !date(r.date) || !date(r.first_date)) continue;
     const word = r.kind === 'high' ? 'high' : 'low';
     rows.push({ symbol: r.symbol, name: typeof r.name === 'string' && r.name !== r.symbol ? r.name : '', close: r.close.toFixed(2),
       label: `${r.sessions}‑session ${word}`,
-      detail: `previous ${word} ${r.prev_extreme.toFixed(2)} on ${day(r.prev_date)}${asOf && r.date < asOf ? ` · close of ${day(r.date)}` : ''}` });
+      detail: `previous ${word} ${r.prev_extreme.toFixed(2)} on ${day(r.prev_date)} · window from ${day(r.first_date)}${asOf && r.date < asOf ? ` · close of ${day(r.date)}` : ''}` });
   }
   return { asOf, rows };
 }

@@ -47,8 +47,8 @@ def get_extremes(store, query):
             kind, n, prev, prev_date = hit
             out['rows'].append({'symbol': symbol, 'name': names[symbol], 'date': closes[-1][0], 'close': closes[-1][1], 'kind': kind,
                                 'sessions': n, 'prev_extreme': prev, 'prev_date': prev_date, 'first_date': closes[-n][0]})
-    out['rows'].sort(key=lambda r: (r['kind'] != 'high', -r['sessions'], r['symbol']))
-    out['rows'] = out['rows'][:limit]
+    rows = sorted(out['rows'], key=lambda r: (-r['sessions'], r['symbol']))
+    out['rows'] = [r for r in rows if r['kind'] == 'high'][:limit] + [r for r in rows if r['kind'] == 'low'][:limit]  # limit each, so lows are never crowded out
     return out
 
 

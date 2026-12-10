@@ -43,6 +43,7 @@ class ExtremesCase(unittest.TestCase):
         self.assertEqual([(r['symbol'], r['kind'], r['sessions']) for r in out['rows']], [('UP', 'high', 250), ('DN', 'low', 250)])
         up = out['rows'][0]
         self.assertEqual((up['close'], up['prev_extreme'], up['prev_date']), (359, 358, (LAST - dt.timedelta(days=1)).isoformat()))
+        self.assertEqual([r['symbol'] for r in price_extremes.get_extremes(self.s, 'limit=1')['rows']], ['UP', 'DN'])  # limit applies to highs and lows separately
         self.assertEqual(up['first_date'], (LAST - dt.timedelta(days=249)).isoformat())
 
 
