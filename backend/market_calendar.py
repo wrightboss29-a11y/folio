@@ -68,13 +68,14 @@ def completed_sessions_since(start, moment):
 
 
 def market_session_status(moment):
-    """Describe the current/next XNYS regular session without a provider call."""
+    """Describe the current/next XNYS session and U.S. equity clock window."""
     try:
         if not isinstance(moment, dt.datetime) or moment.tzinfo is None:
             return {'exchange': 'XNYS', 'state': 'unavailable', 'checked_at': None,
                     'session_date': None, 'open_at': None, 'close_at': None}
         now_utc = moment.astimezone(dt.timezone.utc)
-        today = moment.astimezone(ZoneInfo('America/New_York')).date()
+        local_now = moment.astimezone(ZoneInfo('America/New_York'))
+        today = local_now.date()
         calendar = _calendar()
         if calendar.is_session(today.isoformat()):
             session = today.isoformat()
@@ -88,19 +89,27 @@ def market_session_status(moment):
                 raise ValueError('Invalid XNYS session timestamp')
             if open_at.tzinfo is None or close_at.tzinfo is None:
                 raise ValueError('XNYS session timestamps must be timezone-aware')
-            if now_utc < open_at.astimezone(dt.timezone.utc):
-                state = 'pre_market'
-            elif now_utc < close_at.astimezone(dt.timezone.utc):
+            open_utc = open_at.astimezone(dt.timezone.utc)
+            close_utc = close_at.astimezone(dt.timezone.utc)
+            local_clock = local_now.time()
+            if now_utc < open_utc:
+                # Most U.S. equity venues begin pre-market trading at 04:00 ET.
+                state = 'pre_market' if local_clock >= dt.time(4, 0) else 'closed'
+            elif now_utc < close_utc:
                 state = 'open'
+            elif local_clock < dt.time(20, 0):
+                # Show the broad post-close clock window without claiming every
+                # venue or the user's provider supports extended-hours quotes.
+                state = 'after_hours'
             else:
                 state = 'closed'
-            if state != 'closed':
+            if state != 'closed' or (now_utc < open_utc and local_clock < dt.time(4, 0)):
                 return {'exchange': 'XNYS', 'state': state, 'checked_at': now_utc.isoformat(),
                         'session_date': session, 'open_at': open_at.isoformat(), 'close_at': close_at.isoformat()}
         start = (today + dt.timedelta(days=1)).isoformat()
         end = (today + dt.timedelta(days=14)).isoformat()
         next_sessions = calendar.sessions_in_range(start, end)
-        if not next_sessions:
+        if len(next_sessions) == 0:
             raise ValueError('No bounded future XNYS session')
         session = next_sessions[0]
         open_at = calendar.session_open(session)

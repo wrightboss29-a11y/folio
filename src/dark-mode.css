@@ -1,5 +1,7 @@
 html[data-theme="dark"]:not([data-screen="true"]) { background: #101712; color-scheme: light; filter: invert(.9) hue-rotate(180deg) brightness(1.18); }
 html[data-theme="dark"]:not([data-screen="true"]) img, html[data-theme="dark"]:not([data-screen="true"]) video, html[data-theme="dark"]:not([data-screen="true"]) canvas { filter: brightness(.847) hue-rotate(180deg) invert(1.11); }
+/* Cancel the app-wide dark-mode filter for stored article screenshots so their saved colors remain legible. */
+html[data-theme="dark"]:not([data-screen="true"]) .article-image-pages img { filter: brightness(.8474576271) hue-rotate(180deg) invert(1.1111111111); }
 .folio-theme-switch { position: fixed; bottom: 12px; right: 14px; z-index: 110; background: #fff; border: 1px solid #cbd7cb; color: #264e36; padding: 8px 12px; border-radius: 7px; cursor: pointer; }
 
 /* Keep dense market tables and the company chart legible after the app-wide dark filter. */
@@ -44,6 +46,8 @@ html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart .price-act
 }
 html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart :is(.price-action-gridline,.price-action-divider,.price-action-crosshair) { stroke: #8193a8; }
 html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart :is(.price-action-axis-label,.price-action-date-label) { fill: #253a51; }
+html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart .price-action-overlays button.active.vwap { color: #155f98; background: #d4e8f6; }
+html[data-theme="dark"]:not([data-screen="true"]) .price-action-chart .price-action-overlays button.active.vwap-band { color: #534879; background: #e3dff2; }
 
 /* The app-wide dark-mode filter also affects the body-level quote-preview portal.
    Give it light source colors so it renders as a dark, readable tooltip. */
@@ -55,3 +59,13 @@ html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview {
 html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview svg { color: #174f68; }
 html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview .positive { color: #155b38; }
 html[data-theme="dark"]:not([data-screen="true"]) .company-quote-preview .negative { color: #8a303b; }
+
+html[data-theme="dark"]:not([data-screen="true"]) .pulse-publisher-coverage{background:#e8eef5;border-color:#cbd6e3;color:#172a40}
+html[data-theme="dark"]:not([data-screen="true"]) .pulse-publisher-coverage :is(header small,.pulse-publisher-note,p,.pulse-publisher-actions label){color:#293e54}
+html[data-theme="dark"]:not([data-screen="true"]) .pulse-publisher-coverage :is(.pulse-publisher-actions select,.pulse-publisher-totals span,.pulse-publisher-table){background:#dce5ef;border-color:#bccbdc;color:#1d3045}
+html[data-theme="dark"]:not([data-screen="true"]) .pulse-publisher-coverage :is(.pulse-publisher-totals b,.pulse-publisher-table tbody th){color:#172a40}
+html[data-theme="dark"]:not([data-screen="true"]) .pulse-publisher-table :is(th,td){border-color:#b9c8d8}
+html[data-theme="dark"]:not([data-screen="true"]) .pulse-publisher-table thead th{background:#cbd8e5;color:#253a51}
+html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .market-heatmap-tiles .heatmap-tile{background:#dce5ef;border-color:#b9c8d8;color:#172a40}
+html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .heatmap-tile.with-session-chart .session-sparkline-empty{background:transparent;color:#293e54}
+html[data-theme="dark"]:not([data-screen="true"]) .market-pulse .heatmap-chart-status{color:#293e54}

@@ -36,7 +36,14 @@
 .intraday-context meter { width: 100%; max-width: 110px; }
 .price-sparkline { width: 140px; height: 40px; color: #087d70; }
 .intraday-window-moves { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 12px; }
-.intraday-window-moves > span { color: #52634f; }
+.intraday-window-moves > span { color: var(--muted, #55616d); }
+.intraday-momentum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line, #dce3e8); border-radius: 7px; background: var(--panel, #fff); }
+.intraday-momentum > div { display: flex; align-items: baseline; gap: 8px; }
+.intraday-momentum > div span { color: var(--muted, #55616d); font-size: 11px; }
+.intraday-momentum > div strong { font-size: 12px; }
+.intraday-momentum small { flex-basis: 100%; line-height: 1.45; }
+.intraday-momentum[data-tone="up"] > div strong { color: var(--positive, #167348); }
+.intraday-momentum[data-tone="down"] > div strong { color: var(--negative, #a62e3a); }
 .quote-uptick, .quote-downtick { border-radius: 3px; }
 .quote-uptick { animation: folio-quote-up 800ms ease-out; }
 .quote-downtick { animation: folio-quote-down 800ms ease-out; }

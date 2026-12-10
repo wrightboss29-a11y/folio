@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, RefreshCw } from 'lucide-react';
 import { isFreshMarketSnapshot, quoteSessionKey } from './marketBreadth';
 import { marketPriceFeedInfo } from './marketPriceFeed';
 import { QuotePreviewTarget } from './CompanyQuotePreview';
-import type { Instrument } from './types';
+import SessionSparkline from './SessionSparkline';
+import { request } from './api';
+import type { Bar, Instrument } from './types';
 import './market-pulse.css';
 
 const MARKET_ZONE = 'America/New_York';
@@ -15,10 +17,11 @@ const WINDOWS = {
 } as const;
 type Window = keyof typeof WINDOWS;
 
-export default function MarketHeatmap({ instruments, onCompany, defaultOpen = false }: {
+export default function MarketHeatmap({ instruments, onCompany, defaultOpen = false, showSessionCharts = false }: {
   instruments: Instrument[];
   onCompany: (symbol: string) => void;
   defaultOpen?: boolean;
+  showSessionCharts?: boolean;
 }) {
   const [window,setWindow]=useState<Window>('session');
   const [group,setGroup]=useState('');
@@ -26,8 +29,34 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
   const [sort,setSort]=useState<'ticker'|'largest'|'smallest'>('ticker');
   const [hideMissing,setHideMissing]=useState(false);
   const [expanded,setExpanded]=useState(defaultOpen);
+  const [sessionCharts,setSessionCharts]=useState<{feed:string;bars:Record<string,Bar[]>;sampled:Record<string,boolean>}|null>(null);
+  const [chartStatus,setChartStatus]=useState<'idle'|'loading'|'ready'|'error'>('idle');
+  const [chartRefresh,setChartRefresh]=useState(0);
   const tracked=useMemo(()=>instruments.filter(item=>item.verified&&item.status==='watching'),[instruments]);
   const groups=[...new Set(tracked.flatMap(item=>item.groups))].sort();
+  useEffect(()=>{
+    if(!showSessionCharts||!expanded||window!=='session'||tracked.length===0){setChartStatus('idle');return;}
+    let active=true;
+    const symbols=tracked.map(item=>item.symbol).sort();
+    const chunks=Array.from({length:Math.ceil(symbols.length/25)},(_,index)=>symbols.slice(index*25,(index+1)*25));
+    const refresh=async()=>{
+      setChartStatus('loading');
+      try{
+        const results=await Promise.all(chunks.map(batch=>request<{feed:string;bars:Record<string,Bar[]>;sampled?:Record<string,boolean>}>(`/api/market-screen/charts?${new URLSearchParams({symbols:batch.join(','),points:'80'})}`)));
+        if(!active)return;
+        const feeds=new Set(results.map(result=>result.feed));
+        const bars=Object.assign({},...results.map(result=>result.bars));
+        const sampled=Object.assign({},...results.map(result=>result.sampled||{}));
+        setSessionCharts(feeds.size===1?{feed:results[0].feed,bars,sampled}:null);
+        setChartStatus(feeds.size===1?'ready':'error');
+      }catch{if(active)setChartStatus('error');}
+    };
+    void refresh();
+    const timer=globalThis.setInterval(()=>{if(!document.hidden)void refresh();},60000);
+    const visible=()=>{if(!document.hidden)void refresh();};
+    document.addEventListener('visibilitychange',visible);
+    return()=>{active=false;globalThis.clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
+  },[showSessionCharts,expanded,window,tracked,chartRefresh]);
   const metric=WINDOWS[window].metric;
   const readings=tracked.map(item=>{
     const quote=window==='session'?item.quote:item.daily_quote;
@@ -80,9 +109,10 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
       <label className="market-heatmap-missing"><input type="checkbox" checked={hideMissing} onChange={e=>setHideMissing(e.target.checked)}/>Hide names without a reading</label>
       <button type="button" onClick={()=>{setWindow('session');setGroup('');setQuery('');setSort('ticker');setHideMissing(false);}}>Reset</button>
       <button type="button" onClick={exportView}><Download size={14}/>Export view</button>
-      <p>{covered} of {rows.length} with a reading{latest?` · ${latest} ET`:''}{window==='session'&&sessionReadings.length>0?` · ${freshCount} fresh · ${olderCount} older snapshots · ${closeCount} daily closes`:''}</p>
+       <p>{covered} of {rows.length} with a reading{latest?` · ${latest} ET`:''}{window==='session'&&sessionReadings.length>0?` · ${freshCount} fresh · ${olderCount} older snapshots · ${closeCount} daily closes`:''}</p>
+       {showSessionCharts&&window==='session'&&expanded&&<><button type="button" onClick={()=>setChartRefresh(value=>value+1)} disabled={chartStatus==='loading'}><RefreshCw size={13} className={chartStatus==='loading'?'spin':''}/>Refresh day charts</button><p className="heatmap-chart-status" role="status">{chartStatus==='loading'?'Loading saved minute bars…':chartStatus==='error'?'Day charts could not refresh; saved readings remain visible.':chartStatus==='ready'?`${rows.filter(row=>row.date===latest&&(!row.marketQuote||row.marketQuote.feed===sessionCharts?.feed)&&(sessionCharts?.bars[row.item.symbol]||[]).filter(bar=>quoteSessionKey(bar.date)===latest).length>=2).length} of ${rows.length} rows have same-session chart data; unavailable charts are labeled.`:'Day charts load when this view is open.'}</p></>}
     </div>
-    <div className="market-heatmap-tiles">
+    <div className={`market-heatmap-tiles${showSessionCharts&&window==='session'&&expanded?' with-session-charts':''}`}>
       {rows.map(({item,date,source,value,marketQuote,fresh,observedAt})=>{
         const reading=date===latest?value:null;
         const tone=reading==null?'missing':reading===0?'flat':reading>0?'up':'down';
@@ -90,10 +120,11 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
         const text=reading==null?'—':`${reading>0?'+':''}${reading.toFixed(1)}%`;
         const freshness=marketQuote?(fresh?'fresh snapshot':'older saved snapshot'):'daily close';
         const detail=reading==null?'No comparable reading':`${source} · ${date} · ${freshness}${observedAt?` · ${observedAt} ET`:''}`;
-        return <QuotePreviewTarget key={item.symbol} instrument={item} className={`heatmap-tile heatmap-${tone} heatmap-level-${intensity}`}
+        const bars=showSessionCharts&&window==='session'&&date===latest&&(!marketQuote||!sessionCharts||marketQuote.feed===sessionCharts.feed)?sessionCharts?.bars[item.symbol]||[]:[];
+        return <QuotePreviewTarget key={item.symbol} instrument={item} className={`heatmap-tile heatmap-${tone} heatmap-level-${intensity}${showSessionCharts&&window==='session'&&expanded?' with-session-chart':''}`}
           title={detail}
           label={`${item.symbol}, ${item.name}, ${reading==null?'no comparable reading':`${text}, ${detail}`}`}
-          onOpen={onCompany}><strong>{item.symbol}</strong><span>{text}</span></QuotePreviewTarget>;
+          onOpen={onCompany}><strong>{item.symbol}</strong><span>{text}</span>{showSessionCharts&&window==='session'&&expanded&&<SessionSparkline symbol={item.symbol} bars={bars} session={latest} sampled={!!sessionCharts?.sampled[item.symbol]}/>}</QuotePreviewTarget>;
       })}
     </div>
     {!rows.length&&<p className="group-trend-empty">No tracked companies match these heatmap filters.</p>}

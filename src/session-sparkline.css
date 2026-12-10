@@ -1,0 +1,52 @@
+.session-sparkline {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.session-sparkline-grid {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: .7;
+  stroke-dasharray: 2 4;
+  opacity: .22;
+}
+
+.session-sparkline-area {
+  fill: currentColor;
+  opacity: .14;
+}
+
+.session-sparkline polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.session-sparkline.up { color: #217548; }
+.session-sparkline.down { color: #a33434; }
+
+.market-screen-tiles .session-sparkline,
+.market-screen-tiles .session-sparkline-empty,
+.market-benchmark-card .session-sparkline,
+.market-benchmark-card .session-sparkline-empty { grid-column: 1 / -1; }
+
+.session-sparkline-empty {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: #5b7062;
+  font-size: 9px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .session-sparkline.up { color: #75e6ad; }
+html[data-theme="dark"] .session-sparkline.down { color: #ff9b9b; }
+html[data-theme="dark"] .session-sparkline-empty { color: #c3d0e1; }

@@ -30,6 +30,7 @@ BACKGROUND_INTERVAL = timedelta(minutes=15)
 GDELT_BACKGROUND_INTERVAL = timedelta(minutes=15)
 GOOGLE_NEWS_BACKGROUND_INTERVAL = timedelta(minutes=15)
 LEAD_LIMIT = 25000
+USEFUL_LEAD_LIMIT = 1000
 LEAD_PAGE_LIMIT = 500
 LEAD_RETENTION = timedelta(days=90)
 UTC = timezone.utc
@@ -222,6 +223,7 @@ class LocalWebDiscovery:
         self._lock = threading.Lock()
         self._last_request = 0.0
         self._busy = False
+        self._last_local_probe = 0.0
         self._last_google_request = 0.0
         self._google_busy = False
         if store:
@@ -251,6 +253,8 @@ class LocalWebDiscovery:
                         first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL);
                     CREATE INDEX IF NOT EXISTS web_discovery_seen_idx
                         ON web_discovery_leads(last_seen_at DESC);
+                    CREATE INDEX IF NOT EXISTS web_discovery_seen_id_idx
+                        ON web_discovery_leads(last_seen_at DESC,id DESC);
                     CREATE TABLE IF NOT EXISTS web_discovery_lead_reviews(
                         lead_id TEXT PRIMARY KEY REFERENCES web_discovery_leads(id) ON DELETE CASCADE,
                         status TEXT NOT NULL CHECK(status IN ('useful','wrong_match','duplicate','stale')),
@@ -626,8 +630,21 @@ class LocalWebDiscovery:
                 continue
             query = ' '.join(part for part in (symbol, name, 'news') if part)
             queries.append({'query': query[:MAX_QUERY_CHARS], 'symbol': symbol, 'theme': '', 'name': name})
-        queries.extend({'query': query, 'symbol': '', 'theme': label} for label, query in DISCOVERY_THEMES)
-        return queries
+        themes = [{'query': query, 'symbol': '', 'theme': label} for label, query in DISCOVERY_THEMES]
+        if not queries:
+            return themes
+        # Distribute broad themes throughout the company rotation. Appending
+        # them all at the end creates a long gap between market-wide checks.
+        # Preserve each target exactly once and retain the same request rate.
+        combined = []
+        theme_index = 0
+        for index, query in enumerate(queries, 1):
+            combined.append(query)
+            desired = index * len(themes) // len(queries)
+            while theme_index < desired:
+                combined.append(themes[theme_index])
+                theme_index += 1
+        return combined
 
     @staticmethod
     def _query_index(queries, cursor, provider_lane=0):
@@ -682,6 +699,16 @@ class LocalWebDiscovery:
                     canonical = _canonical_url(original_url)
                 except (TypeError, ValueError):
                     continue
+                # Provider metadata is untrusted: a malformed field must not
+                # roll back other valid leads in the same discovery batch.
+                def text_field(name, limit):
+                    value = item.get(name)
+                    return value[:limit] if isinstance(value, str) else ''
+                title = text_field('title', 300)
+                snippet = text_field('snippet', 1200)
+                site = text_field('site', 180)
+                published_at = text_field('published_at', 100) or None
+                published_label = text_field('published_label', 100)
                 identity = hashlib.sha256(canonical.encode('utf-8')).hexdigest()
                 old = connection.execute('SELECT * FROM web_discovery_leads WHERE canonical_url=?', (canonical,)).fetchone()
                 if old:
@@ -692,6 +719,9 @@ class LocalWebDiscovery:
                     def add_values(column, value):
                         try:values = json.loads(old[column])
                         except (TypeError, ValueError):values = []
+                        if not isinstance(values, list):
+                            values = []
+                        values = [entry for entry in values if isinstance(entry, str) and entry]
                         if value and value not in values:values.append(value)
                         return json.dumps(values[-40:], ensure_ascii=False)
                     original_urls = add_values('original_urls', original_url)
@@ -706,24 +736,29 @@ class LocalWebDiscovery:
                             (original_urls, engines, queries, symbols, themes, last_seen, canonical))
                     else:
                         connection.execute('''UPDATE web_discovery_leads SET original_urls=?,title=?,snippet=?,site=?,engines=?,queries=?,symbols=?,themes=?,published_at=COALESCE(?,published_at),published_label=CASE WHEN ?<>'' THEN ? ELSE published_label END,last_seen_at=? WHERE canonical_url=?''',
-                            (original_urls, (item.get('title') or old['title'])[:300],
-                             (item.get('snippet') or old['snippet'])[:1200],
-                             (item.get('site') or old['site'])[:180], engines, queries, symbols, themes,
-                             item.get('published_at') or None, item.get('published_label',''), item.get('published_label','')[:100], last_seen, canonical))
+                            (original_urls, title or old['title'], snippet or old['snippet'],
+                             site or old['site'], engines, queries, symbols, themes,
+                             published_at, published_label, published_label, last_seen, canonical))
                 else:
                     connection.execute('''INSERT INTO web_discovery_leads
                         (id,canonical_url,original_urls,title,snippet,site,engines,queries,symbols,themes,published_at,published_label,source_type,first_seen_at,last_seen_at)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                        (identity,canonical,json.dumps([original_url],ensure_ascii=False),item.get('title','')[:300],
-                         item.get('snippet','')[:1200],item.get('site','')[:180],json.dumps(_string_values(item.get('engines','')),ensure_ascii=False),
+                        (identity,canonical,json.dumps([original_url],ensure_ascii=False),title,
+                         snippet,site,json.dumps(_string_values(item.get('engines','')),ensure_ascii=False),
                          json.dumps([target['query']],ensure_ascii=False),json.dumps([target.get('symbol','')] if target.get('symbol') else [],ensure_ascii=False),
                          json.dumps([target.get('theme','')] if target.get('theme') else [],ensure_ascii=False),
-                         item.get('published_at') or None,item.get('published_label','')[:100],'search_result',fetched_at,fetched_at))
+                         published_at,published_label,'search_result',fetched_at,fetched_at))
                 saved += 1
             expiry = _iso(datetime.now(UTC) - LEAD_RETENTION)
-            connection.execute('DELETE FROM web_discovery_leads WHERE last_seen_at<?', (expiry,))
+            # Retain a bounded set the user explicitly marked useful, even when
+            # the search providers stop rediscovering those links.
+            protected = '''SELECT lead_id FROM web_discovery_lead_reviews WHERE status='useful'
+                ORDER BY reviewed_at DESC,lead_id DESC LIMIT ?'''
+            connection.execute('DELETE FROM web_discovery_leads WHERE last_seen_at<? AND id NOT IN ('+protected+')',
+                               (expiry,USEFUL_LEAD_LIMIT))
             connection.execute('''DELETE FROM web_discovery_leads WHERE id IN
-                (SELECT id FROM web_discovery_leads ORDER BY last_seen_at DESC,id DESC LIMIT -1 OFFSET ?)''', (LEAD_LIMIT,))
+                (SELECT id FROM web_discovery_leads ORDER BY CASE WHEN id IN ('''+protected+''') THEN 0 ELSE 1 END,
+                 last_seen_at DESC,id DESC LIMIT -1 OFFSET ?)''', (USEFUL_LEAD_LIMIT,LEAD_LIMIT))
         return saved
 
     def review_lead(self, data):
@@ -807,6 +842,16 @@ class LocalWebDiscovery:
             key=lambda record: (-record['reviewed'], record['engine'].casefold()))
         return summary
 
+    def _local_connection_recovered(self):
+        """Occasionally detect a local listener after a connection-refused error."""
+        with self._lock:
+            clock=time.monotonic()
+            if clock-self._last_local_probe<60:return False
+            self._last_local_probe=clock
+        try:
+            with socket.create_connection(('127.0.0.1',8080),timeout=0.3):return True
+        except OSError:return False
+
     def poll_background(self, moment=None):
         """Search one tracked name or theme every 15 minutes; save leads only."""
         if not self.store:
@@ -818,7 +863,13 @@ class LocalWebDiscovery:
         state = self.store.rows('SELECT * FROM web_discovery_state WHERE id=1')[0]
         next_run = _parse_time(state['next_run_at'])
         if next_run and moment < next_run:
-            return False
+            source=self.store.rows("SELECT status,message FROM sources WHERE id='search:searxng'")
+            refused=bool(source and source[0]['status']=='error' and str(source[0]['message'] or '').startswith('The local SearXNG service is not accepting connections on port 8080.'))
+            if not refused or not self._local_connection_recovered():return False
+            # A manual search or another worker may have changed the source
+            # while the socket probe ran; never advance a new access pause.
+            source=self.store.rows("SELECT status,message FROM sources WHERE id='search:searxng'")
+            if not source or source[0]['status']!='error' or not str(source[0]['message'] or '').startswith('The local SearXNG service is not accepting connections on port 8080.'):return False
         queries = self._queries()
         if not queries:
             self.store.source('search:searxng','SearXNG background discovery','setup','No verified active instruments or themes are configured.')
@@ -843,10 +894,15 @@ class LocalWebDiscovery:
                 delay = timedelta(minutes=min(360, 15 * (2 ** min(failures - 1, 4))))
                 status = 'error'
             retry_at = moment + delay
-            self._update_state(next_run_at=retry_at, failures=failures,
+            # A malformed search can be specific to this target. Skip it on
+            # the next scheduled attempt so it cannot starve the whole list;
+            # connection errors and access/rate limits retain their cursor.
+            next_cursor = (cursor + 1) % len(queries) if error_code in (400, 422) else cursor
+            self._update_state(cursor=next_cursor, next_run_at=retry_at, failures=failures,
                                last_query=target['query'], last_result_count=0)
+            rotation = ' The next scheduled attempt will use another tracked name or theme.' if next_cursor != cursor else ''
             self.store.source('search:searxng','SearXNG background discovery',status,
-                              result.get('message','Local search did not complete.') +
+                              result.get('message','Local search did not complete.') + rotation +
                               f' Next automatic attempt: {retry_at.isoformat()}.')
             return False
 
@@ -944,7 +1000,9 @@ class LocalWebDiscovery:
                                        last_query=target['query'], last_result_count=0)
                 return False
             self._schedule_google_retry(result, moment)
-            self._update_state_for('google_news_discovery_state', last_query=target['query'], last_result_count=0)
+            next_cursor = (cursor + 1) % len(queries) if result.get('error_code') in (400, 422) else cursor
+            self._update_state_for('google_news_discovery_state', cursor=next_cursor,
+                                   last_query=target['query'], last_result_count=0)
             return False
         fetched_at = result.get('checked_at') or _iso(moment)
         count = self._save_leads(result, target, fetched_at, preserve_existing_preview=True)
@@ -978,21 +1036,57 @@ class LocalWebDiscovery:
         with self.store.db() as connection:
             connection.execute(f'UPDATE {table} SET {clause} WHERE id=1',tuple(updates.values()))
 
-    def search_saved(self, query, before_seen=None, before_id=None):
+    def useful_leads(self):
+        """List explicitly rated useful links without scanning every discovery page."""
+        rows=self.store.rows('''SELECT l.id,l.title,l.site,l.snippet,l.original_urls,r.reviewed_at
+            FROM web_discovery_lead_reviews r JOIN web_discovery_leads l ON l.id=r.lead_id
+            WHERE r.status='useful' ORDER BY r.reviewed_at DESC,r.lead_id DESC LIMIT ?''',
+            (USEFUL_LEAD_LIMIT,))
+        items=[]
+        for row in rows:
+            item=dict(row)
+            try: urls=json.loads(item.pop('original_urls'))
+            except (TypeError,ValueError): urls=[]
+            item['url']=''
+            for url in urls if isinstance(urls,list) else []:
+                try: item['url']=public_url(url);break
+                except (ValueError,TypeError):continue
+            items.append(item)
+        return {'items':items,'limit':USEFUL_LEAD_LIMIT}
+
+    def search_saved(self, query, before_seen=None, before_id=None, review='all', symbol=''):
         """Search saved lead metadata locally without contacting a provider."""
-        if not isinstance(query, str) or not query.strip() or len(query) > 120:
+        if not isinstance(symbol, str) or (symbol and not re.fullmatch(r'[A-Za-z0-9.-]{1,20}', symbol)):
+            raise ValueError('Choose a valid ticker')
+        symbol = symbol.upper()
+        if not isinstance(query, str) or (not query.strip() and not symbol) or len(query) > 120:
             raise ValueError('Enter a saved-lead search of 1–120 characters')
+        if review not in LEAD_REVIEW_STATUSES | {'all','unreviewed'}:
+            raise ValueError('Choose a valid lead rating')
         term = query.strip().lower()
-        where = " OR ".join(f"instr(lower(COALESCE({column},'')), ?) > 0" for column in
-                            ('title', 'snippet', 'site', 'symbols', 'themes', 'queries', 'engines'))
-        args = (term,) * 7
+        if term:
+            where = " OR ".join(f"instr(lower(COALESCE({column},'')), ?) > 0" for column in
+                                ('title', 'snippet', 'site', 'symbols', 'themes', 'queries', 'engines'))
+            args = (term,) * 7
+            where = f'({where})'
+        else:
+            where, args = '1=1', ()
+        if symbol:
+            where += " AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(symbols) THEN symbols ELSE '[]' END) s WHERE s.type='text' AND upper(s.value)=?)"
+            args += (symbol,)
+        if review == 'unreviewed':
+            where += ' AND NOT EXISTS (SELECT 1 FROM web_discovery_lead_reviews r WHERE r.lead_id=web_discovery_leads.id)'
+        elif review != 'all':
+            where += ' AND EXISTS (SELECT 1 FROM web_discovery_lead_reviews r WHERE r.lead_id=web_discovery_leads.id AND r.status=?)'
+            args += (review,)
         count = self.store.rows(f'SELECT count(*) AS count FROM web_discovery_leads WHERE {where}', args)[0]['count']
         self._validate_lead_cursor(before_seen, before_id)
         page_where = f'({where})'
         if before_seen is not None:
             page_where += ' AND (last_seen_at<? OR (last_seen_at=? AND id<?))'
             args += (before_seen, before_seen, before_id)
-        rows = self.store.rows(f'''SELECT id,title,site,snippet,original_urls,last_seen_at
+        rows = self.store.rows(f'''SELECT id,title,site,snippet,original_urls,last_seen_at,
+                                   COALESCE((SELECT status FROM web_discovery_lead_reviews r WHERE r.lead_id=web_discovery_leads.id),'unreviewed') AS review_status
                                    FROM web_discovery_leads WHERE {page_where}
                                    ORDER BY last_seen_at DESC,id DESC LIMIT 101''', args)
         has_more = len(rows) > 100
@@ -1006,7 +1100,7 @@ class LocalWebDiscovery:
                 try: item['original_urls'].append(public_url(url))
                 except (ValueError, TypeError): continue
             items.append(item)
-        return {'query': query.strip(), 'count': count, 'items': items, 'limit': 100, 'has_more': has_more}
+        return {'query': query.strip(), 'symbol': symbol, 'review': review, 'count': count, 'items': items, 'limit': 100, 'has_more': has_more}
 
     @staticmethod
     def _validate_lead_cursor(before_seen, before_id):

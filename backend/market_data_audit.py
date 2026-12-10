@@ -73,3 +73,34 @@ def audit_daily_price_history(instruments,bars_by_symbol,timezone,moment=None,*,
     return {'checked_at':at.astimezone(dt.timezone.utc).isoformat(),'timezone':timezone,'calendar_basis':calendar_basis,
         'thresholds':{'stale_after_calendar_days':7,'long_gap_over_calendar_days':max_calendar_gap,'short_history_under_bars':minimum_history},
         'summary':counts,'items':items,'note':'This check examines saved daily rows only (up to the most recent 1,000 per ticker). With a verified XNYS calendar it identifies expected sessions with no saved row; these remain review candidates because a halt, suspension, or non-trading instrument can explain a gap. Weekend-dated rows remain review candidates and are never changed. If the calendar is unavailable or out of range, missing sessions are not guessed; the audit does not verify holidays. It makes no price request and does not alter stored bars.'}
+
+
+def audit_price_jumps(bars_by_symbol, threshold_pct=40, bars_per_symbol=90, limit=50):
+    """Flag large adjacent saved-close changes; no split adjustment is assumed.
+
+    Adapted from the side-build price_discontinuities audit. Invalid rows
+    break the sequence so a finding never silently bridges a damaged bar.
+    """
+    findings=[];invalid_pairs=0
+    for symbol,bars in bars_by_symbol.items():
+        previous=None
+        for row in sorted(bars,key=lambda item:str(item.get('date') or ''))[-bars_per_symbol:]:
+            try:
+                day=dt.date.fromisoformat(row['date']);close=float(row['close'])
+                if day.isoformat()!=row['date'] or not math.isfinite(close) or close<=0:raise ValueError
+            except (KeyError,TypeError,ValueError,OverflowError):
+                previous=None;continue
+            if previous:
+                old_day,old_close=previous
+                try:change=math.expm1(math.log(close)-math.log(old_close))*100
+                except (OverflowError,ValueError):change=None
+                if change is None or not math.isfinite(change):invalid_pairs+=1
+                elif abs(change)>=threshold_pct:
+                    findings.append({'symbol':symbol,'previous_date':old_day.isoformat(),'date':day.isoformat(),
+                        'previous_close':old_close,'close':close,'change_pct':round(change,2),
+                        'calendar_gap_days':(day-old_day).days})
+            previous=(day,close)
+    findings.sort(key=lambda item:(abs(item['change_pct']),item['date'],item['symbol']),reverse=True)
+    return {'threshold_pct':threshold_pct,'items':findings[:limit],'total':len(findings),
+            'bars_per_symbol_limit':bars_per_symbol,'invalid_change_pairs':invalid_pairs,
+            'note':'Adjacent saved closes; a large change can be real, a split, or a data issue. Prices may already be adjusted. Folio does not determine the cause.'}

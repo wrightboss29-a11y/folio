@@ -26,6 +26,7 @@ from .providers import public_url, resolve_public
 USER_AGENT = 'FolioPersonalMonitor'
 MAX_REDIRECTS = 2
 MAX_PAGE_BYTES = 2_000_000
+MAX_PDF_BYTES = 5_000_000
 MAX_ARTICLE_CHARS = 96_000
 MIN_ARTICLE_CHARS = 350
 # Bump this when article extraction rules change so cached page text is reread.
@@ -36,7 +37,7 @@ ROBOTS_FAILURE_TTL = 60
 ROBOTS_CACHE_LIMIT = 128
 PAYWALL = re.compile(
     r"\b(?:subscribers? only|subscription required|subscribe to (?:continue|read)"
-    r"(?: the)?(?: full)? (?:article|story)|sign in to (?:read|continue reading)|"
+    r"(?: reading)?(?: the| this)?(?: full)? (?:article|story)|sign in to (?:read|continue reading)|"
     r"this article is for subscribers|become a subscriber to read)\b",
     re.I,
 )
@@ -86,7 +87,7 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             raise
 
 
-def fetch_page(url):
+def fetch_page(url, *, max_bytes=MAX_PAGE_BYTES, accept=None):
     """Fetch one public HTTPS response without forwarding credentials."""
     url = public_url(url)
     parts=urllib.parse.urlsplit(url)
@@ -103,14 +104,14 @@ def fetch_page(url):
     try:
         connection.request('GET',target,headers={
         'User-Agent': USER_AGENT,
-        'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.5',
+        'Accept': accept or 'text/html,application/xhtml+xml,text/plain;q=0.5',
         'Accept-Encoding': 'identity',
         })
         response=connection.getresponse()
         headers=dict(response.getheaders())
         content_type=response.getheader('Content-Type','').split(';',1)[0].strip().lower()
-        body=response.read(MAX_PAGE_BYTES+1) if response.status==200 else b''
-        if len(body)>MAX_PAGE_BYTES:return Page(413,content_type,url,b'',headers)
+        body=response.read(max_bytes+1) if response.status==200 else b''
+        if len(body)>max_bytes:return Page(413,content_type,url,b'',headers)
         return Page(response.status,content_type,url,body,headers)
     finally:
         connection.close()
@@ -695,3 +696,48 @@ def read_public_article(url, title='', fetcher=None, robots_cache=None):
         if result.get('status') == 'available': result['url'] = final_url
         return result
     return {'status': 'unavailable', 'message': 'The publisher redirected too many times. Open the original publisher instead.'}
+
+
+def read_public_pdf(url, fetcher=None, robots_cache=None):
+    """Fetch one explicitly selected public PDF under the same robots and redirect rules."""
+    fetcher = fetcher or (lambda target: fetch_page(
+        target, max_bytes=MAX_PDF_BYTES,
+        accept='application/pdf,text/plain;q=0.8,*/*;q=0.5'))
+    operation_id = object()
+    try:
+        current = resolve_public(url)
+    except (ValueError, TypeError, OSError):
+        return {'status': 'blocked', 'message': 'This is not a safe public HTTPS PDF link.'}
+    for redirect_count in range(MAX_REDIRECTS + 1):
+        allowed, message = _robots_allows(current, fetcher, robots_cache)
+        if not allowed:
+            return {'status': 'blocked', 'message': message}
+        if robots_cache is not None:
+            allowed, remaining, interval = robots_cache.claim_page_request(current, operation_id)
+            if not allowed:
+                return {'status': 'unavailable', 'message': f'This publisher’s request spacing is {interval:g} seconds. Try again in about {remaining} seconds.'}
+        try:
+            page = fetcher(current)
+        except Exception:
+            return {'status': 'unavailable', 'message': 'The selected public PDF could not be reached.'}
+        if page.status in REDIRECT_CODES:
+            location = (page.headers or {}).get('Location') or (page.headers or {}).get('location')
+            if not location or redirect_count >= MAX_REDIRECTS:
+                return {'status': 'unavailable', 'message': 'The PDF redirected too many times.'}
+            try:
+                current = resolve_public(urllib.parse.urljoin(current, location))
+            except (ValueError, TypeError, OSError):
+                return {'status': 'blocked', 'message': 'The PDF redirected to a non-public or insecure address.'}
+            continue
+        if page.status == 413:
+            return {'status': 'unavailable', 'message': 'This PDF is larger than Folio’s 5 MB import limit. Download it and use the existing upload flow if it is smaller.'}
+        try:
+            final_url = resolve_public(page.url)
+        except (ValueError, TypeError, OSError):
+            return {'status': 'blocked', 'message': 'The PDF resolved to a non-public or insecure address.'}
+        if page.status != 200 or page.content_type != 'application/pdf' or not page.body.startswith(b'%PDF-'):
+            return {'status': 'unavailable', 'message': 'This source did not provide a readable PDF. Open the original link or use a text transcript.'}
+        if len(page.body) > MAX_PDF_BYTES:
+            return {'status': 'unavailable', 'message': 'This PDF is larger than Folio’s 5 MB import limit.'}
+        return {'status': 'available', 'url': final_url, 'body': page.body}
+    return {'status': 'unavailable', 'message': 'The PDF redirected too many times.'}

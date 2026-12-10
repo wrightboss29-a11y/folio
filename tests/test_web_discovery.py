@@ -35,6 +35,18 @@ class WebDiscoveryTests(unittest.TestCase):
   leads=self.discovery.state()['items']
   self.assertEqual(len(leads),2)
   self.assertEqual({item['original_urls'][0] for item in leads},{legitimate['url'],conflicting['url']})
+ def test_malformed_metadata_does_not_abort_or_overwrite_valid_batch(self):
+  target={'query':'NVDA news','symbol':'NVDA','theme':''}
+  now=dt.datetime.now(UTC).isoformat()
+  self.discovery._save_leads({'items':[self.item(title='Original title')]},target,now)
+  bad=self.item(title={'unexpected':'object'},snippet=None,site=4,published_at=['bad'],published_label=None)
+  good=self.item('https://publisher.example/second',title='Valid second story')
+  self.assertEqual(self.discovery._save_leads({'items':[bad,good]},target,now),2)
+  items={item['title']:item for item in self.discovery.state()['items']}
+  self.assertIn('Original title',items)
+  self.assertIn('Valid second story',items)
+  self.assertEqual(items['Original title']['snippet'],'A short search excerpt.')
+  self.assertIsNone(items['Original title']['published_at'])
  def test_background_query_saves_a_bounded_search_lead_not_news_evidence(self):
   found=self.item()
   self.discovery.search=Mock(return_value={'available':True,'checked_at':'2026-11-08T17:00:00+00:00','items':[found]})
@@ -92,6 +104,30 @@ class WebDiscoveryTests(unittest.TestCase):
   self.assertFalse(self.discovery.poll_background())
   self.discovery.search.assert_not_called()
 
+ def test_gdelt_timeout_rotates_queries_without_changing_google_schedule(self):
+  now=dt.datetime(2026,11,8,17,tzinfo=UTC)
+  with self.store.db() as connection:
+   connection.execute('UPDATE google_news_discovery_state SET cursor=7,next_run_at=? WHERE id=1',((now+dt.timedelta(minutes=10)).isoformat(),))
+  self.discovery._request_gdelt_search=Mock(return_value={'available':False,'message':'Timed out'})
+  self.assertFalse(self.discovery.poll_gdelt_background(now))
+  state=self.discovery.state()
+  self.assertEqual(state['gdelt_state']['cursor'],1)
+  self.assertEqual(state['gdelt_state']['failures'],1)
+  self.assertGreaterEqual(dt.datetime.fromisoformat(state['gdelt_state']['next_run_at']),now+dt.timedelta(minutes=15))
+  self.assertEqual(state['google_state']['cursor'],7)
+  self.assertFalse(self.discovery.poll_gdelt_background(now+dt.timedelta(minutes=1)))
+  self.discovery._request_gdelt_search.assert_called_once()
+
+ def test_gdelt_rate_limit_keeps_query_and_obeys_backoff(self):
+  now=dt.datetime(2026,11,8,17,tzinfo=UTC)
+  self.discovery._request_gdelt_search=Mock(return_value={'available':False,'error_code':429,'message':'Rate limited'})
+  self.assertFalse(self.discovery.poll_gdelt_background(now))
+  state=self.discovery.state()['gdelt_state']
+  self.assertEqual(state['cursor'],0)
+  self.assertGreaterEqual(dt.datetime.fromisoformat(state['next_run_at']),now+dt.timedelta(hours=1))
+  self.assertFalse(self.discovery.poll_gdelt_background(now+dt.timedelta(minutes=30)))
+  self.discovery._request_gdelt_search.assert_called_once()
+
  def test_lead_reviews_survive_paging_and_clear_without_creating_evidence(self):
   for index in range(2):
    item=self.item(f'https://publisher.example/story{index}',engines=['engine one','engine two'])
@@ -130,6 +166,37 @@ class WebDiscoveryTests(unittest.TestCase):
    with self.assertRaises(ValueError):self.discovery.search_saved(invalid)
   self.discovery.search.assert_not_called()
   self.assertEqual(len(self.store.rows('SELECT * FROM alerts')),0)
+
+ def test_search_saved_filters_review_status_before_pagination(self):
+  target={'query':'NVDA news','symbol':'NVDA','theme':''}
+  self.discovery._save_leads({'items':[self.item('https://publisher.example/useful',title='Chip report'),self.item('https://publisher.example/unrated',title='Chip update')]},target,dt.datetime.now(UTC).isoformat())
+  ids={item['title']:item['id'] for item in self.discovery.state()['items']}
+  self.discovery.review_lead({'lead_id':ids['Chip report'],'status':'useful'})
+  useful=self.discovery.search_saved('Chip',review='useful')
+  self.assertEqual((useful['count'],useful['items'][0]['id'],useful['items'][0]['review_status']),(1,ids['Chip report'],'useful'))
+  unrated=self.discovery.search_saved('Chip',review='unreviewed')
+  self.assertEqual((unrated['count'],unrated['items'][0]['id']),(1,ids['Chip update']))
+  with self.assertRaises(ValueError):self.discovery.search_saved('Chip',review='invalid')
+
+ def test_saved_search_filters_exact_discovery_ticker(self):
+  now=dt.datetime.now(UTC).isoformat()
+  self.discovery._save_leads({'items':[self.item('https://publisher.example/ai',title='Infrastructure news')]},{'query':'AI news','symbol':'AI','theme':''},now)
+  self.discovery._save_leads({'items':[self.item('https://publisher.example/other',title='AI appears in this unrelated title')]},{'query':'AIA news','symbol':'AIA','theme':''},now)
+  found=self.discovery.search_saved('',symbol='ai')
+  self.assertEqual((found['count'],found['symbol'],found['items'][0]['title']),(1,'AI','Infrastructure news'))
+  self.assertEqual(self.discovery.search_saved('Infrastructure',symbol='AIA')['count'],0)
+  with self.assertRaises(ValueError):self.discovery.search_saved('',symbol='bad ticker')
+
+ def test_cleanup_preserves_old_useful_lead_and_expires_other_old_leads(self):
+  target={'query':'NVDA news','symbol':'NVDA','theme':''}
+  now=dt.datetime.now(UTC)
+  self.discovery._save_leads({'items':[self.item('https://publisher.example/keep',title='Keep'),self.item('https://publisher.example/expire',title='Expire')]},target,now.isoformat())
+  ids={item['title']:item['id'] for item in self.discovery.state()['items']}
+  self.discovery.review_lead({'lead_id':ids['Keep'],'status':'useful'})
+  with self.store.db() as connection:connection.execute('UPDATE web_discovery_leads SET last_seen_at=?',((now-dt.timedelta(days=100)).isoformat(),))
+  self.discovery._save_leads({'items':[]},target,now.isoformat())
+  self.assertEqual([item['id'] for item in self.discovery.useful_leads()['items']],[ids['Keep']])
+  self.assertEqual({row['id'] for row in self.store.rows('SELECT id FROM web_discovery_leads')},{ids['Keep']})
 
  def test_saved_search_pages_same_timestamp_without_repeats(self):
   items=[self.item(f'https://publisher.example/paging-{i}',title='Paging fixture') for i in range(101)]

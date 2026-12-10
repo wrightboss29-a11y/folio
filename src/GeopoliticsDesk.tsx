@@ -2,16 +2,13 @@ import { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { groupSavedArticles, mergeStorySymbols, trackedStorySymbols } from './marketStoryUtils';
 import type { EventItem, Instrument } from './types';
+import { geopoliticsTopics as topics, policyDate } from './geopoliticsUtils';
+import SavedArticleReader, { type ReaderJob } from './SavedArticleReader';
 
-const topics = [
-  {label:'Trade and export controls',pattern:/\b(tariffs?|export controls?|export bans?|trade restrictions?|trade war|sanctions?|trade deals?)\b/i},
-  {label:'Government and regulation',pattern:/\b(congress|elections?|antitrust|legislation|subsidies|executive orders?|regulation|government contracts?|defen[cs]e spending)\b/i},
-  {label:'Conflicts and supply chains',pattern:/\b(geopolitic\w*|ceasefire|military conflict|red sea|strait of hormuz|taiwan strait|ukraine|supply chain disruptions?)\b/i},
-];
-type Evidence={id:string;title:string;text:string;url:string;source:string;published_at:string;symbol:string};
+type Evidence={id:string;title:string;text:string;url:string;source:string;published_at:string;symbol:string;source_date_precision?:'day'|'instant'|null};
 
-export default function GeopoliticsDesk({news,evidence,instruments,timezone}:{
-  news:EventItem[];evidence:Evidence[];instruments:Instrument[];timezone:string;
+export default function GeopoliticsDesk({news,evidence,instruments,timezone,jobs,aiReady,onRefresh}:{
+  news:EventItem[];evidence:Evidence[];instruments:Instrument[];timezone:string;jobs:ReaderJob[];aiReady:boolean;onRefresh:()=>void;
 }) {
   const [topic,setTopic]=useState('');
   const [symbol,setSymbol]=useState('');
@@ -20,7 +17,7 @@ export default function GeopoliticsDesk({news,evidence,instruments,timezone}:{
   const rows=useMemo(()=>{
     const tracked=new Set(instruments.filter(item=>item.verified&&item.status==='watching').map(item=>item.symbol));
     const now=Date.now();
-    const rows=[...news.map(item=>({...item,text:item.summary,symbol:mergeStorySymbols(item.symbol,...(item.mentioned_tickers||[]).map(match=>match.symbol))})),...evidence]
+    const rows=[...news.map(item=>({...item,origin:'company' as const,readerEligible:!item.occurs_at&&['news','company'].includes(item.kind),text:item.summary||'',symbol:mergeStorySymbols(item.symbol,...(item.mentioned_tickers||[]).map(match=>match.symbol))})),...evidence.map(item=>({...item,origin:'market' as const,readerEligible:true}))]
       .filter(item=>{const stamp=Date.parse(item.published_at);return stamp<=now&&stamp>=now-days*86400000;})
       .map(item=>({...item,symbol:trackedStorySymbols(item.symbol,tracked).join(', '),tags:topics.filter(group=>group.pattern.test(item.title+' '+item.text)).map(group=>group.label)}))
       .filter(item=>item.tags.length&&(!topic||item.tags.includes(topic)))
@@ -33,10 +30,12 @@ export default function GeopoliticsDesk({news,evidence,instruments,timezone}:{
     <label className="field-label">Company<select value={symbol} onChange={event=>setSymbol(event.target.value)}><option value="">All coverage</option>{companies.map(item=><option key={item.symbol} value={item.symbol}>{item.symbol} · {item.name}</option>)}</select></label>
     <label className="field-label">Published<select value={days} onChange={event=>setDays(Number(event.target.value))}><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label></div>
     {rows.map(item=><article className="recent-evidence-card" key={item.id+item.url}>
-      <div className="research-inline"><small>{item.tags.join(' · ')} · {item.source} · {new Date(item.published_at).toLocaleString('en-US',{timeZone:timezone})}</small></div>
+      <div className="research-inline"><small>{item.tags.join(' · ')} · {item.source} · {policyDate(item.published_at,item.source_date_precision,timezone)}</small></div>
       <h3>{item.title}</h3>{item.text&&<p>{item.text.slice(0,360)}{item.text.length>360?'…':''}</p>}
       <div className="research-inline">{item.linkedSymbols.split(', ').filter(Boolean).map(ticker=><a className="research-badge" key={ticker} href={`/?view=news&symbol=${encodeURIComponent(ticker)}`}>{ticker}</a>)}
         {/^https?:\/\//i.test(item.url)&&<a href={item.url} target="_blank" rel="noreferrer">Original source <ExternalLink size={13}/></a>}</div>
+      {item.readerEligible&&<SavedArticleReader id={item.id} origin={item.origin} source={item.source} excerpt={item.text} title={item.title} url={item.url} jobs={jobs} aiReady={aiReady} onRefresh={onRefresh}/>}
+      {item.alternate_records.some(record=>record.readerEligible)&&<details><summary>Other saved copies · {item.alternate_records.filter(record=>record.readerEligible).length}</summary><p>Each record can have its own saved page and review.</p>{item.alternate_records.filter(record=>record.readerEligible).map(record=><div key={record.origin+':'+record.id}><strong>{record.source||'Saved source'}</strong><SavedArticleReader id={record.id} origin={record.origin} source={record.source} excerpt={record.text} title={record.title} url={record.url} jobs={jobs} aiReady={aiReady} onRefresh={onRefresh}/></div>)}</details>}
     </article>)}
     {!rows.length&&<p>No saved stories match these filters.</p>}
   </section>;

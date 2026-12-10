@@ -10,6 +10,12 @@ test('live comparisons exclude stale, future and prior-session prints', () => {
   assert.equal(isFreshMarketSnapshot('2026-10-20T03:40:00Z', 'America/New_York', now), false);
 });
 
+test('an unchanged quote expires as time passes during a refresh outage', () => {
+  const timestamp='2026-11-30T18:00:00Z';
+  assert.equal(isFreshMarketSnapshot(timestamp,'America/New_York',Date.parse('2026-11-30T18:14:59Z'),'iex'),true);
+  assert.equal(isFreshMarketSnapshot(timestamp,'America/New_York',Date.parse('2026-11-30T18:15:01Z'),'iex'),false);
+});
+
 test('quote session groups live prints from different tickers on the same market day', () => {
   assert.equal(quoteSessionKey('2026-10-19T19:54:12Z'), quoteSessionKey('2026-10-19T20:01:44Z'));
   assert.equal(quoteSessionKey('2026-10-19T20:01:44Z'), quoteSessionKey('2026-10-20T00:01:44Z'));

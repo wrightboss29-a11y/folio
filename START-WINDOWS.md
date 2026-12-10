@@ -1,5 +1,15 @@
 # Folio on this Windows PC
 
+## Local port selection
+
+The guarded Windows launcher first reuses a healthy Folio service if it finds one. When it needs to start Folio, it checks ports 8766, 8767, 8768, and 18766 in that order and uses the first available one. This handles Windows-reserved ports without stopping an unknown service. The backend serves the production dashboard and API from the selected local address; use the reported address when opening Folio or configuring private device access. If none of those ports is available, the launcher stops without starting another monitor.
+
+## Native Windows desktop app
+
+The Tauri Windows bundle now includes Folio's Python backend, production frontend, and guarded Windows launcher as resources. Opening the desktop app starts or reuses the local monitor without opening a separate browser, checks the monitor's actual local port, and uses that address in every app window. The monitor's per-user data is kept under Tauri's Windows local-app-data folder rather than beside the installed resources. If a healthy source-install monitor is already running, Folio reuses it and leaves its database in place; Folio does not copy or migrate the source `data` folder.
+
+The app still opens if the external model drive is unavailable; the dashboard and source monitor run while local AI reports its own unavailable/paused state. Python 3.11 or newer is required. Building a native installer also requires Rust's stable MSVC toolchain, Microsoft's C++ Build Tools with **Desktop development with C++**, and WebView2. See the official [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/) and [resource bundling guide](https://v2.tauri.app/develop/resources/). Use `pnpm desktop:build --bundles nsis` from the source checkout to create the Windows installer.
+
 # Latest reader update — November 22, 2026
 
 The article reader can now refresh a saved public-page capture even when it did not hit Folio's length limit. It keeps the current copy if a publisher blocks a refresh. The API now reports its loaded article-reader version, and the guarded launcher compares that with the installed version. An older service gets a local update-needed notice; the launcher does not restart an unidentified process. The reader, cache, and health checks passed 51 focused tests; the production TypeScript/Vite build passed. The existing service was not restarted: this session cannot identify its owner safely. See [STATUS.md](STATUS.md) for the verified activation state.

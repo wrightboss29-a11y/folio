@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { BarChart3, ExternalLink, LineChart, TrendingUp } from 'lucide-react';
 import type { Bar, EventItem } from './types';
 import { dateKeyInTimeZone } from './calendar';
+import { sessionBarVwap } from './intradayIndicators';
 import './price-action-chart.css';
 
 type Range = '1D' | 5 | 21 | 63 | 126 | 252 | 9999;
@@ -90,6 +91,8 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const [showSMA20, setShowSMA20] = useState(true);
   const [showSMA50, setShowSMA50] = useState(true);
   const [showSMA200, setShowSMA200] = useState(false);
+  const [showIntradayVwap, setShowIntradayVwap] = useState(true);
+  const [showVwapBands, setShowVwapBands] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
   const [hover, setHover] = useState<number | null>(null);
 
@@ -102,7 +105,8 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const dailySMA200 = useMemo(() => computeSMA(dailyBars, 200), [dailyBars]);
   const count = intraday ? 390 : range === 9999 ? sourceBars.length : Math.min(range, sourceBars.length);
   const startIndex = Math.max(0, sourceBars.length - count);
-  const slice = sourceBars.slice(startIndex);
+  const slice = useMemo(() => sourceBars.slice(startIndex), [sourceBars, startIndex]);
+  const sessionVwap = useMemo(() => intraday ? sessionBarVwap(slice) : null, [intraday, slice]);
   const s20 = intraday ? [] : dailySMA20.slice(startIndex);
   const s50 = intraday ? [] : dailySMA50.slice(startIndex);
   const s200 = intraday ? [] : dailySMA200.slice(startIndex);
@@ -134,6 +138,12 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
       rawMax = Math.max(rawMax, value);
     }
   }
+  const vwapValues = intraday && showIntradayVwap ? (sessionVwap?.points.map(point => point?.value ?? null) || []) : [];
+  const vwapBandValues = intraday && showVwapBands ? (sessionVwap?.points.flatMap(point => point ? [point.upper1, point.lower1, point.upper2, point.lower2] : []) || []) : [];
+  for (const value of [...vwapValues, ...vwapBandValues]) if (value != null && Number.isFinite(value)) {
+    rawMin = Math.min(rawMin, value);
+    rawMax = Math.max(rawMax, value);
+  }
   const padding = (rawMax - rawMin) * .05 || Math.max(rawMax * .01, .01);
   const min = Number.isFinite(rawMin) ? Math.max(0, rawMin - padding) : 0;
   const max = Number.isFinite(rawMax) ? rawMax + padding : 1;
@@ -147,9 +157,23 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
     const point = `${getX(index)},${priceY(value)}`;
     return path ? `${path} L ${point}` : `M ${point}`;
   }, '');
+  const makeStudyPath = (values: (number | null)[]) => {
+    let path = '', connected = false;
+    values.forEach((value, index) => {
+      if (value == null || !Number.isFinite(value)) { connected = false; return; }
+      path += `${connected ? ' L ' : 'M '}${getX(index)},${priceY(value)}`;
+      connected = true;
+    });
+    return path;
+  };
   const sma20Path = showSMA20 && !intraday ? makeSMAPath(s20) : '';
   const sma50Path = showSMA50 && !intraday ? makeSMAPath(s50) : '';
   const sma200Path = showSMA200 && !intraday ? makeSMAPath(s200) : '';
+  const vwapPath = intraday && showIntradayVwap && sessionVwap ? makeStudyPath(sessionVwap.points.map(point => point?.value ?? null)) : '';
+  const bandPath = (key: 'upper1'|'lower1'|'upper2'|'lower2') => intraday && showVwapBands && sessionVwap
+    ? makeStudyPath(sessionVwap.points.map(point => point?.[key] ?? null)) : '';
+  const lower2Path = bandPath('lower2'), upper2Path = bandPath('upper2');
+  const lower1Path = bandPath('lower1'), upper1Path = bandPath('upper1');
   const firstBar = slice[0], lastBar = slice.at(-1);
   const source = lastBar?.source || 'Saved price history';
   const firstDay = firstBar ? chartDay(firstBar.date, timeZone) : '';
@@ -190,6 +214,10 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
         <button type="button" aria-pressed={showSMA50} className={showSMA50 ? 'active sma50' : ''} onClick={() => setShowSMA50(value => !value)}>SMA 50</button>
         <button type="button" aria-pressed={showSMA200} className={showSMA200 ? 'active sma200' : ''} onClick={() => setShowSMA200(value => !value)}>SMA 200</button>
       </div>}
+      {intraday && <div className="price-action-overlays" role="group" aria-label="Intraday chart overlays">
+        <button type="button" aria-pressed={showIntradayVwap} disabled={!sessionVwap?.barCount} className={showIntradayVwap ? 'active vwap' : ''} onClick={() => setShowIntradayVwap(value => !value)}>Session VWAP</button>
+        <button type="button" aria-pressed={showVwapBands} disabled={!sessionVwap?.barCount} className={showVwapBands ? 'active vwap-band' : ''} onClick={() => setShowVwapBands(value => !value)}>VWAP σ bands</button>
+      </div>}
       <button type="button" className={`price-action-volume ${showVolume ? 'active' : ''}`} aria-pressed={showVolume} onClick={() => setShowVolume(value => !value)}>Volume</button>
     </div>
 
@@ -206,6 +234,9 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
         {drawnType === 'line' && <><polygon points={`0,${PRICE_BOTTOM} ${linePoints} ${PLOT_WIDTH},${PRICE_BOTTOM}`} fill={`url(#price-fill-${symbol})`}/><polyline points={linePoints} className="price-action-line"/></>}
         {drawnType === 'candles' && slice.map((item, index) => { const x = getX(index), open = item.open!, high = item.high!, low = item.low!, isUp = item.close >= open, color = isUp ? '#3d8657' : '#b85f57', yOpen = priceY(open), yClose = priceY(item.close); return <g key={`candle-${item.date}-${index}`}><line x1={x} y1={priceY(high)} x2={x} y2={priceY(low)} stroke={color} strokeWidth="1.1"/><rect x={x - candleWidth / 2} y={Math.min(yOpen, yClose)} width={candleWidth} height={Math.max(1.5, Math.abs(yClose - yOpen))} fill={color} stroke={color} rx=".7"/></g>; })}
         {sma20Path && <path d={sma20Path} className="price-action-sma sma20"/>}{sma50Path && <path d={sma50Path} className="price-action-sma sma50"/>}{sma200Path && <path d={sma200Path} className="price-action-sma sma200"/>}
+        {lower2Path && <path d={lower2Path} className="price-action-vwap-band vwap-band-2"/>}{upper2Path && <path d={upper2Path} className="price-action-vwap-band vwap-band-2"/>}
+        {lower1Path && <path d={lower1Path} className="price-action-vwap-band vwap-band-1"/>}{upper1Path && <path d={upper1Path} className="price-action-vwap-band vwap-band-1"/>}
+        {vwapPath && <path d={vwapPath} className="price-action-vwap"/>}
         {safeHover != null && <g><line x1={getX(safeHover)} y1="14" x2={getX(safeHover)} y2="260" className="price-action-crosshair"/><line x1="0" y1={priceY(slice[safeHover].close)} x2={PLOT_WIDTH} y2={priceY(slice[safeHover].close)} className="price-action-crosshair horizontal"/><circle cx={getX(safeHover)} cy={priceY(slice[safeHover].close)} r="4" className="price-action-dot"/></g>}
         {firstBar && <text x="0" y="273" className="price-action-date-label">{formatBarDate(firstBar.date, intraday, timeZone)}</text>}{lastBar && <text x={PLOT_WIDTH - 3} y="273" textAnchor="end" className="price-action-date-label">{formatBarDate(lastBar.date, intraday, timeZone)}</text>}
       </svg>
@@ -225,8 +256,8 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
     </details>}
 
     <footer className="price-action-footer">
-      <div className="price-action-legend">{!intraday && showSMA20 && <span className="sma20"><i/>SMA 20: {money(s20[activeIdx] ?? undefined)}</span>}{!intraday && showSMA50 && <span className="sma50"><i/>SMA 50: {money(s50[activeIdx] ?? undefined)}</span>}{!intraday && showSMA200 && <span className="sma200"><i/>SMA 200: {money(s200[activeIdx] ?? undefined)}</span>}</div>
-      <small>{intraday ? `Up to 390 most recent saved intraday bars, which may span sessions · ${intradayBars[0]?.source || 'selected Alpaca feed'}.` : `${source} · saved daily bars; month and year ranges use approximate trading-session counts. Price moves alone do not establish their cause.`}</small>
+      <div className="price-action-legend">{!intraday && showSMA20 && <span className="sma20"><i/>SMA 20: {money(s20[activeIdx] ?? undefined)}</span>}{!intraday && showSMA50 && <span className="sma50"><i/>SMA 50: {money(s50[activeIdx] ?? undefined)}</span>}{!intraday && showSMA200 && <span className="sma200"><i/>SMA 200: {money(s200[activeIdx] ?? undefined)}</span>}{intraday && showIntradayVwap && <span className="vwap"><i/>Session bar VWAP: {money(sessionVwap?.points[activeIdx]?.value)}</span>}{intraday && showVwapBands && <span className="vwap-band"><i/>±1σ: {money(sessionVwap?.points[activeIdx]?.lower1)}–{money(sessionVwap?.points[activeIdx]?.upper1)} · ±2σ: {money(sessionVwap?.points[activeIdx]?.lower2)}–{money(sessionVwap?.points[activeIdx]?.upper2)}</span>}</div>
+      <small>{intraday ? `Up to 390 most recent saved intraday bars, which may span sessions · ${sessionVwap?.barCount || 0} regular-session bars from ${sessionVwap?.sessionDate || 'no completed session'} · VWAP uses HLC3 weighted by one-minute volume (bar estimate, not trade-by-trade). ${intradayBars[0]?.source || 'selected Alpaca feed'}.` : `${source} · saved daily bars; month and year ranges use approximate trading-session counts. Price moves alone do not establish their cause.`}</small>
       {drawnType === 'line' && chartType === 'candles' && slice.length > 0 && <small>Line view shown because complete OHLC fields are not available for every selected bar.</small>}
     </footer>
   </section>;

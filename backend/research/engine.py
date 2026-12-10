@@ -5,6 +5,7 @@ import json
 import math
 import re
 import secrets
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -19,7 +20,8 @@ from . import ai
 from .report_evidence import prepare as prepare_report_evidence
 from .schedules import SCHEDULES, slots
 from ..local_semantic import LocalSemanticNews
-from ..publisher_reader import ARTICLE_TEXT_VERSION, MAX_ARTICLE_CHARS, RobotsPolicyCache, is_news_roundup_url, read_public_article, read_roundup_article
+from ..news_quality import article_text_quality
+from ..publisher_reader import ARTICLE_TEXT_VERSION, MAX_ARTICLE_CHARS, RobotsPolicyCache, is_news_roundup_url, read_public_article, read_public_pdf, read_roundup_article
 
 EXTERNAL={'macro','policy','geopolitics','trends','options','analysts','13f','expectations','history','earnings'}
 DEFAULT={'enabled':False,'model':'','node':'local','auto_analyze':False,'auto_read_leads':True,'auto_filings':True,'auto_events':True,'auto_moves':True,'auto_technicals':True,'chat_url':'','delivery':'both'}
@@ -329,12 +331,16 @@ def x_posts(payload,moment):
 
 class Research:
     def __init__(self,store):
+        from ..worker_heartbeat import WorkerHeartbeat
+        self.heartbeat=WorkerHeartbeat()
         self.store=store;self.stop=threading.Event();self.wake=threading.Event();self.startup_briefing_lock=threading.Lock();self.article_gate=threading.BoundedSemaphore(2);self.article_lock=threading.Lock();self.article_last={};self.article_robots_cache=RobotsPolicyCache();self.model_status={'status':'setup','message':'Use Check installed models to check the selected local AI worker. No paid AI API is used.','models':[]};self._last_model_probe=0.0
         with store.db() as c:
             c.executescript('''
             CREATE TABLE IF NOT EXISTS research_config(id INTEGER PRIMARY KEY,body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS report_schedules(id TEXT PRIMARY KEY,body TEXT NOT NULL,activated_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS report_runs(id TEXT PRIMARY KEY,schedule_id TEXT NOT NULL,slot TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL,body TEXT NOT NULL,UNIQUE(schedule_id,slot));
+            CREATE TABLE IF NOT EXISTS report_pins(run_id TEXT PRIMARY KEY REFERENCES report_runs(id) ON DELETE CASCADE,pinned_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS report_notes(run_id TEXT PRIMARY KEY REFERENCES report_runs(id) ON DELETE CASCADE,body TEXT NOT NULL,updated_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS research_evidence(id TEXT PRIMARY KEY,kind TEXT NOT NULL,body TEXT NOT NULL,imported_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS research_evidence_versions(evidence_id TEXT NOT NULL REFERENCES research_evidence(id) ON DELETE CASCADE,revision INTEGER NOT NULL CHECK(revision>=1),observed_at TEXT,body TEXT NOT NULL,change_kind TEXT NOT NULL CHECK(change_kind IN ('initial','content','metadata')),PRIMARY KEY(evidence_id,revision));
             CREATE TABLE IF NOT EXISTS research_documents(id TEXT PRIMARY KEY,title TEXT NOT NULL,symbol TEXT,body TEXT NOT NULL,url TEXT,created_at TEXT NOT NULL);
@@ -417,7 +423,84 @@ class Research:
                     payload['evidence']=bounded;payload['scope_note']=join_scope_notes(payload.get('scope_note',''),note)
                     payload['task']=clean(payload.get('task'),MODEL_TASK_MAX_CHARS)
                     c.execute("UPDATE research_jobs SET status='queued',payload=?,error=NULL,updated_at=? WHERE id=?",(json.dumps(payload),now(),row['id']))
+        self.archive_fts_available=self._ensure_news_search_index()
         self.semantic_news=LocalSemanticNews(store,self.stop)
+    def _ensure_news_search_index(self):
+        """Build a small FTS5 candidate index; archive LIKE predicates remain authoritative."""
+        def refresh(predicate):
+            return f"""
+                DELETE FROM news_archive_fts
+                WHERE rowid IN (SELECT e.rowid FROM events e WHERE {predicate});
+                INSERT INTO news_archive_fts(rowid,event_id,symbol,title,summary,source,article_text)
+                SELECT e.rowid,COALESCE(e.id,''),COALESCE(e.symbol,''),COALESCE(e.title,''),
+                       COALESCE(e.summary,''),COALESCE(e.source,''),
+                       TRIM(COALESCE(ac.article_text,'')) || ' ' || COALESCE((
+                           SELECT page.article_text FROM publisher_article_reads page
+                           WHERE page.origin='company' AND page.source_url=TRIM(e.url)
+                           ORDER BY page.fetched_at DESC,page.source_id DESC LIMIT 1
+                       ),'')
+                FROM events e LEFT JOIN event_article_content ac ON ac.event_id=e.id
+                WHERE {predicate};
+            """
+        try:
+            with self.store.db() as c:
+                c.execute('''CREATE VIRTUAL TABLE IF NOT EXISTS news_archive_fts USING fts5(
+                    event_id UNINDEXED,symbol,title,summary,source,article_text)''')
+                c.executescript(f'''
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_event_insert
+                    AFTER INSERT ON events BEGIN
+                        {refresh('e.rowid=NEW.rowid')}
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_event_update
+                    AFTER UPDATE OF symbol,title,summary,source,url ON events BEGIN
+                        {refresh('e.rowid IN (OLD.rowid,NEW.rowid)')}
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_event_delete
+                    AFTER DELETE ON events BEGIN
+                        DELETE FROM news_archive_fts WHERE rowid=OLD.rowid;
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_content_insert
+                    AFTER INSERT ON event_article_content BEGIN
+                        {refresh('e.id=NEW.event_id')}
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_content_update
+                    AFTER UPDATE OF article_text ON event_article_content BEGIN
+                        {refresh('e.id IN (OLD.event_id,NEW.event_id)')}
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_content_delete
+                    AFTER DELETE ON event_article_content BEGIN
+                        {refresh('e.id=OLD.event_id')}
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_page_insert
+                    AFTER INSERT ON publisher_article_reads WHEN NEW.origin='company' BEGIN
+                        {refresh("e.kind IN ('news','company') AND (e.id=NEW.source_id OR TRIM(e.url)=TRIM(NEW.source_url))")}
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_page_update
+                    AFTER UPDATE OF origin,source_id,source_url,article_text,fetched_at ON publisher_article_reads
+                    WHEN OLD.origin='company' OR NEW.origin='company' BEGIN
+                        {refresh("e.kind IN ('news','company') AND ((OLD.origin='company' AND (e.id=OLD.source_id OR TRIM(e.url)=TRIM(OLD.source_url))) OR (NEW.origin='company' AND (e.id=NEW.source_id OR TRIM(e.url)=TRIM(NEW.source_url))))")}
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS news_archive_fts_page_delete
+                    AFTER DELETE ON publisher_article_reads WHEN OLD.origin='company' BEGIN
+                        {refresh("e.kind IN ('news','company') AND (e.id=OLD.source_id OR TRIM(e.url)=TRIM(OLD.source_url))")}
+                    END;
+                ''')
+                if c.execute("SELECT 1 FROM schema_migrations WHERE version='news_archive_fts_v1'").fetchone() is None:
+                    c.execute('DELETE FROM news_archive_fts')
+                    c.execute('''INSERT INTO news_archive_fts(rowid,event_id,symbol,title,summary,source,article_text)
+                        SELECT e.rowid,COALESCE(e.id,''),COALESCE(e.symbol,''),COALESCE(e.title,''),
+                               COALESCE(e.summary,''),COALESCE(e.source,''),
+                               TRIM(COALESCE(ac.article_text,'')) || ' ' || COALESCE((
+                                   SELECT page.article_text FROM publisher_article_reads page
+                                   WHERE page.origin='company' AND page.source_url=TRIM(e.url)
+                                   ORDER BY page.fetched_at DESC,page.source_id DESC LIMIT 1
+                               ),'')
+                        FROM events e LEFT JOIN event_article_content ac ON ac.event_id=e.id''')
+                    c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',('news_archive_fts_v1',now()))
+            return True
+        except sqlite3.OperationalError:
+            # Python builds without SQLite FTS5 keep the established LIKE path.
+            return False
     def config(self):
         config={**DEFAULT,**json.loads(self.store.rows('SELECT body FROM research_config WHERE id=1')[0]['body'])}
         for key in ['enabled','auto_analyze','auto_read_leads','auto_filings','auto_events','auto_moves','auto_technicals']:
@@ -427,11 +510,13 @@ class Research:
         return [{**json.loads(r['body']),'activated_at':r['activated_at']} for r in self.store.rows('SELECT * FROM report_schedules ORDER BY rowid')]
     def start(self):
         self.semantic_news.start()
-        threading.Thread(target=self.run,daemon=True,name='folio-research').start()
+        self.thread=threading.Thread(target=self.run,daemon=True,name='folio-research');self.thread.start()
     def run(self):
         while not self.stop.is_set():
-            try:self.tick()
+            self.heartbeat.start();success=False
+            try:self.tick();success=True
             except Exception:self.store.source('research','Research scheduler','error','A cycle failed; pending jobs are retained and will retry.')
+            finally:self.heartbeat.finish(success)
             self.wake.wait(10);self.wake.clear()
     def tick(self,moment=None,process=True):
         moment=moment or dt.datetime.now(UTC)
@@ -484,9 +569,115 @@ class Research:
             try:self.auto_read_useful_lead(moment)
             except Exception:self.store.source('search:lead-pages','Public discovery page reader','error',
                                                'A public page review could not complete; saved leads and prior source text remain unchanged.')
+            try:self.auto_read_eia_article(moment)
+            except Exception:self.store.source('research:eia-pages','EIA public article reader','error',
+                                               'A public article check failed; saved feed evidence remains available.')
+            for feed_url,host,path,source_id,label in (
+                ('https://www.federalreserve.gov/feeds/press_all.xml','www.federalreserve.gov','/newsevents/pressreleases/','research:fed-pages','Federal Reserve public article reader'),
+                ('https://www.energy.gov/rss/ne/2282917','www.energy.gov','/ne/articles/','research:doe-pages','DOE nuclear public article reader'),
+                ('https://www.nasa.gov/news-release/feed/','www.nasa.gov','/news-release/','research:nasa-pages','NASA public article reader'),
+                ('https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml','www.fda.gov','/news-events/press-announcements/','research:fda-pages','FDA public article reader')):
+                try:self.auto_read_official_article(moment,feed_url,host,path,source_id,label)
+                except Exception:self.store.source(source_id,label,'error','A public article check failed; saved feed evidence remains available.')
+            try:self.auto_read_nist_article(moment)
+            except Exception:self.store.source('research:nist-readers','NIST public article readers','error','The NIST reader rotation could not complete; saved feed evidence remains available.')
+            try:self.queue_deferred_lead_review(moment)
+            except Exception:self.store.source('search:lead-review','Discovery article analysis','error',
+                                               'A saved discovery article could not be queued; its public text remains available.')
             self.process_one()
         note=' Automatic news reviews wait for queue capacity; recent eligible items are reconsidered as work completes.' if config['enabled'] and config['auto_analyze'] and not news_room else ''
         self.store.source('research','Research scheduler','ok','Running. Reports with incomplete inputs are saved with coverage gaps. Chat delivery waits for a supported bridge.'+note,True)
+    def queue_deferred_lead_review(self,moment=None):
+        """Reconsider saved useful pages skipped while the local queue was full."""
+        config=self.config()
+        if not (config['enabled'] and config['auto_analyze'] and config.get('auto_read_leads',True)):
+            return False
+        if self.store.rows("SELECT COUNT(*) AS n FROM research_jobs WHERE status IN ('queued','running')")[0]['n']>=100:
+            return False
+        moment=moment or dt.datetime.now(UTC)
+        cutoff=(moment.astimezone(UTC)-dt.timedelta(days=7)).isoformat()
+        candidates=self.store.rows('''SELECT a.lead_id FROM web_discovery_article_reads a
+            JOIN web_discovery_lead_reviews r ON r.lead_id=a.lead_id AND r.status='useful'
+            JOIN publisher_article_reads p ON p.origin='lead' AND p.source_id=a.lead_id
+            WHERE a.status='available' AND a.message LIKE '%local review queue is full%'
+              AND p.fetched_at>=? AND r.reviewed_at>=?
+            ORDER BY a.fetched_at,a.lead_id LIMIT 1''',(cutoff,cutoff))
+        if not candidates:return False
+        lead_id=candidates[0]['lead_id']
+        try:
+            self.analyze_saved_article({'id':lead_id,'origin':'lead'})
+            message='Public page text is saved. Local source review queued after capacity became available.'
+            status='ok'
+        except (ValueError,TypeError,KeyError):
+            message='Public page text is saved. Automatic review could not be queued; review it manually.'
+            status='partial'
+        with self.store.db() as c:
+            c.execute("UPDATE web_discovery_article_reads SET message=? WHERE lead_id=? AND status='available'",(message,lead_id))
+        self.store.source('search:lead-review','Discovery article analysis',status,message,status=='ok')
+        return True
+    def auto_read_nist_article(self,moment=None):
+        """Rotate NIST feeds and make at most one host request per 15 minutes."""
+        moment=moment or dt.datetime.now(UTC)
+        sources=(
+            ('https://www.nist.gov/news-events/electronics/rss.xml','/news-events/news/','research:nist-pages','NIST electronics public article reader'),
+            ('https://www.nist.gov/news-events/information%20technology/rss.xml','/news-events/news/','research:nist-it-pages','NIST information technology public article reader'),
+            ('https://www.nist.gov/news-events/cybersecurity/rss.xml','/news-events/news/','research:nist-cyber-pages','NIST cybersecurity public article reader'),
+            ('https://www.nist.gov/news-events/standards/rss.xml','/news-events/news/','research:nist-standards-pages','NIST standards public article reader'),
+            ('https://www.nist.gov/blogs/cybersecurity-insights/rss.xml','/blogs/cybersecurity-insights/','research:nist-blog-pages','NIST cybersecurity insights reader'))
+        ids=[source[2] for source in sources]
+        rows=self.store.rows('SELECT id,last_attempt FROM sources WHERE id IN ('+','.join('?' for _ in ids)+')',tuple(ids))
+        last={}
+        for row in rows:
+            try:last[row['id']]=parse_time(row['last_attempt'])
+            except (ValueError,TypeError,OverflowError):pass
+        if any(moment-t<dt.timedelta(minutes=15) for t in last.values()):return False
+        oldest=dt.datetime.min.replace(tzinfo=UTC)
+        for feed,path,source_id,label in sorted(sources,key=lambda source:last.get(source[2],oldest)):
+            try:
+                if self.auto_read_official_article(moment,feed,'www.nist.gov',path,source_id,label):return True
+            except Exception:
+                self.store.source(source_id,label,'error','A public article check failed; saved feed evidence remains available.')
+                return True
+        return False
+
+    def auto_read_eia_article(self,moment=None):
+        """Read at most one saved official EIA story per 15 minutes when its feed is enabled."""
+        return self.auto_read_official_article(moment,'https://www.eia.gov/rss/todayinenergy.xml','www.eia.gov','/todayinenergy/','research:eia-pages','EIA public article reader')
+
+    def auto_read_official_article(self,moment,feed_url,host,path,source_id,label):
+        """Fetch a bounded saved article from one enabled official source."""
+        moment=moment or dt.datetime.now(UTC)
+        feed=self.store.rows('SELECT label FROM research_feeds WHERE url=? AND enabled=1',(feed_url,))
+        if not feed:return False
+        previous=self.store.rows('SELECT last_attempt FROM sources WHERE id=?',(source_id,))
+        if previous and previous[0]['last_attempt']:
+            try:
+                if moment-parse_time(previous[0]['last_attempt'])<dt.timedelta(minutes=15):return False
+            except (ValueError,TypeError,OverflowError):pass
+        cutoff=(moment-dt.timedelta(days=30)).isoformat();retry=(moment-dt.timedelta(days=1)).isoformat()
+        prefixes=tuple('https://'+domain+path for domain in (host,host.removeprefix('www.')))
+        rows=self.store.rows('''SELECT e.id,e.body FROM research_evidence e
+            WHERE e.imported_at>=? AND json_valid(e.body) AND json_extract(e.body,'$.source')=?
+              AND (substr(lower(json_extract(e.body,'$.url')),1,length(?))=?
+                   OR substr(lower(json_extract(e.body,'$.url')),1,length(?))=?)
+              AND NOT EXISTS (SELECT 1 FROM publisher_article_reads p WHERE p.origin='market' AND p.source_id=e.id AND p.source_url=json_extract(e.body,'$.url') AND p.extractor_version=?)
+              AND NOT EXISTS (SELECT 1 FROM publisher_article_access a WHERE a.origin='market' AND a.source_id=e.id AND a.source_url=json_extract(e.body,'$.url') AND a.checked_at>=?)
+            ORDER BY e.imported_at DESC,e.id DESC LIMIT 100''',(cutoff,feed[0]['label'],prefixes[0],prefixes[0],prefixes[1],prefixes[1],ARTICLE_TEXT_VERSION,retry))
+        for row in rows:
+            try:
+                item=json.loads(row['body']);parts=urlsplit(item.get('url',''))
+                if parts.scheme!='https' or parts.hostname not in (host,host.removeprefix('www.')) or not parts.path.lower().startswith(path):continue
+            except (ValueError,TypeError,AttributeError):continue
+            self.store.source(source_id,label,'running','Checking one saved story using the public, robots-aware reader.',False)
+            result=self.read_saved_article({'id':row['id'],'origin':'market','text_source':'publisher_page'})
+            available=result.get('status')=='available' and result.get('source')=='publisher_page'
+            reason=clean(result.get('message') or '',250)
+            self.store.source(source_id,label,'ok' if available else 'partial',
+                              'A public article was saved for the reader.' if available else
+                              ('The public page could not be saved. '+reason if reason else 'The article page was unavailable; the saved feed excerpt remains available.'),available)
+            return True
+        return False
+
     def auto_read_useful_lead(self,moment=None):
         """Read a small number of user-rated public leads under the shared robots-aware limits."""
         moment=moment or dt.datetime.now(UTC)
@@ -688,26 +879,33 @@ class Research:
             c.create_function('folio_coverage_activity',4,activity_for_sql)
             items=[dict(row) for row in c.execute('''
                 WITH versions AS MATERIALIZED (
-                    SELECT e.rowid AS seq,e.symbol,e.title,e.published_at,
+                    SELECT e.rowid AS seq,e.symbol,e.title,e.published_at,e.summary,
+                        CASE WHEN ac.article_text IS NOT NULL AND TRIM(ac.article_text)<>'' THEN 1 ELSE 0 END AS has_feed_text,
                         (SELECT MAX(observed_at) FROM event_versions v WHERE v.event_id=e.id AND v.revision>1 AND v.change_kind='content') AS updated,
                         (SELECT change_kind FROM event_versions v WHERE v.event_id=e.id ORDER BY revision DESC LIMIT 1) AS change_kind,
                         (SELECT body FROM event_versions v WHERE v.event_id=e.id AND v.change_kind IN ('initial','content') ORDER BY revision DESC LIMIT 1) AS content_body
-                    FROM events e
+                    FROM events e LEFT JOIN event_article_content ac ON ac.event_id=e.id
                     WHERE e.occurs_at IS NULL AND e.kind IN ('news','company','filing')
                 ), activity AS MATERIALIZED (
                     SELECT *,CASE WHEN julianday(published_at)<=julianday(?)
                         THEN folio_coverage_activity(published_at,updated,change_kind,content_body)
                         END AS activity_at
                     FROM versions
+                ), recent_activity AS MATERIALIZED (
+                    SELECT *,CASE WHEN julianday(activity_at) BETWEEN julianday(?) AND julianday(?) THEN 1 ELSE 0 END AS recent
+                    FROM activity
                 ), totals AS (
-                    SELECT symbol,COUNT(*) AS total_count,
-                        SUM(CASE WHEN julianday(activity_at) BETWEEN julianday(?) AND julianday(?) THEN 1 ELSE 0 END) AS recent_count
-                    FROM activity GROUP BY symbol
+                    SELECT symbol,COUNT(*) AS total_count,SUM(recent) AS recent_count,
+                        SUM(CASE WHEN recent=1 AND has_feed_text=1 THEN 1 ELSE 0 END) AS feed_text_count,
+                        SUM(CASE WHEN recent=1 AND has_feed_text=0 AND TRIM(COALESCE(summary,''))<>'' THEN 1 ELSE 0 END) AS excerpt_count,
+                        SUM(CASE WHEN recent=1 AND has_feed_text=0 AND TRIM(COALESCE(summary,''))='' THEN 1 ELSE 0 END) AS headline_count
+                    FROM recent_activity GROUP BY symbol
                 ), latest AS (
                     SELECT *,ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY julianday(activity_at) DESC,seq DESC) AS rn
                     FROM activity WHERE julianday(activity_at)<=julianday(?)
                 )
                 SELECT i.symbol,i.name,COALESCE(t.total_count,0) AS total_count,COALESCE(t.recent_count,0) AS recent_count,
+                    COALESCE(t.feed_text_count,0) AS feed_text_count,COALESCE(t.excerpt_count,0) AS excerpt_count,COALESCE(t.headline_count,0) AS headline_count,
                     latest.activity_at AS latest_at,latest.title AS latest_title
                 FROM instruments i LEFT JOIN totals t ON t.symbol=i.symbol
                     LEFT JOIN latest ON latest.symbol=i.symbol AND latest.rn=1
@@ -715,6 +913,61 @@ class Research:
                 ORDER BY recent_count DESC,julianday(latest_at) DESC,i.symbol
             ''',(coverage_end,coverage_cutoff,coverage_end,coverage_end))]
         return {'hours':hours,'generated_at':coverage_end,'items':items}
+
+    def publisher_page_coverage(self,days=30):
+        """Summarize recent public-page reader outcomes by publisher host, without URLs or article text."""
+        from ..source_url_identity import source_url_identity
+        if isinstance(days,bool) or not isinstance(days,int) or days not in (7,30,90):
+            raise ValueError('Choose a publisher coverage window of 7, 30, or 90 days')
+        generated=dt.datetime.now(UTC)
+        cutoff=(generated-dt.timedelta(days=days)).isoformat()
+        outcomes={}
+
+        def record(url,status,stamp,has_text=False,truncated=False):
+            try:
+                identity=source_url_identity(url)
+                if not identity:return
+                parsed=urlsplit(identity)
+                if not parsed.hostname:return
+                host=parsed.hostname.lower().rstrip('.')
+                if host.startswith('www.'):host=host[4:]
+                checked=parse_time(stamp).astimezone(UTC).isoformat()
+            except (ValueError,TypeError,AttributeError):return
+            previous=outcomes.get(identity)
+            if previous and previous['checked_at']>checked:return
+            outcomes[identity]={'host':host,'status':status,'checked_at':checked,
+                           'has_text':bool(has_text),'truncated':bool(truncated)}
+
+        accesses=self.store.rows("""SELECT source_url,status,checked_at FROM publisher_article_access
+            WHERE julianday(checked_at)>=julianday(?) ORDER BY julianday(checked_at) DESC LIMIT 2000""",(cutoff,))
+        for item in accesses:
+            record(item.get('source_url'),item.get('status'),item.get('checked_at'))
+        reads=self.store.rows("""SELECT source_url,fetched_at,truncated FROM publisher_article_reads
+            WHERE extractor_version=? AND TRIM(article_text)<>''
+            AND julianday(fetched_at)>=julianday(?)
+            ORDER BY julianday(fetched_at) DESC LIMIT ?""",(ARTICLE_TEXT_VERSION,cutoff,PUBLISHER_ARTICLE_CACHE_LIMIT))
+        for item in reads:
+            record(item.get('source_url'),'available',item.get('fetched_at'),True,item.get('truncated'))
+
+        publishers={}
+        for item in outcomes.values():
+            row=publishers.setdefault(item['host'],{'publisher':item['host'],'checked':0,'text_saved':0,
+                'blocked':0,'unavailable':0,'capture_limited':0,'last_checked':item['checked_at']})
+            row['checked']+=1
+            if item['status']=='available' and item['has_text']:
+                row['text_saved']+=1
+                if item['truncated']:row['capture_limited']+=1
+            elif item['status']=='blocked':row['blocked']+=1
+            elif item['status']=='unavailable':row['unavailable']+=1
+            if item['checked_at']>row['last_checked']:row['last_checked']=item['checked_at']
+        all_items=list(publishers.values())
+        items=sorted(all_items,key=lambda item:(-item['checked'],-item['text_saved'],item['publisher']))[:40]
+        totals={'publishers':len(all_items),'checked':sum(item['checked'] for item in all_items),
+                'text_saved':sum(item['text_saved'] for item in all_items),'blocked':sum(item['blocked'] for item in all_items),
+                'unavailable':sum(item['unavailable'] for item in all_items),
+                'capture_limited':sum(item['capture_limited'] for item in all_items)}
+        return {'days':days,'generated_at':generated.isoformat(),'items':items,'totals':totals,
+                'note':'Distinct publisher URLs Folio explicitly checked or saved during this window. This is a sample of requested stories, not a publisher catalog or guarantee of full-text access.'}
 
     def recent_market_evidence(self,limit=500):
         from .evidence_history import records as evidence_records
@@ -728,8 +981,133 @@ class Research:
             items.append(item)
         return items
 
+    def saved_market_mentions(self,symbol):
+        """Find explicit company mentions in saved market sources without writing archive state."""
+        from .evidence_history import records as evidence_records
+        from ..providers import publisher_mentions_instrument
+        from ..source_url_identity import source_url_identity
+        if not isinstance(symbol,str) or not re.fullmatch(r'[A-Z0-9.-]{1,15}',symbol):raise ValueError('Choose a valid ticker')
+        instrument=self.store.instrument(symbol)
+        if not instrument or not instrument.get('verified') or instrument.get('status')!='watching':raise ValueError('Choose a verified tracked company')
+        records=evidence_records(self.store,limit=15000,kinds=('news','macro','policy','geopolitics'))
+        moment=dt.datetime.now(UTC);cutoff=moment-dt.timedelta(days=365);items=[];seen=set()
+        for record in records:
+            item=record['item']
+            try:published=parse_time(item['published_at'])
+            except (ValueError,TypeError,KeyError,OverflowError):continue
+            if published<cutoff or published>moment:continue
+            if publisher_mentions_instrument(item.get('title',''),item.get('text',''),instrument):
+                identity=source_url_identity(item.get('url'))
+                if not identity or identity in seen:continue
+                seen.add(identity)
+                items.append({key:(str(item.get(key) or '')[:1200] if key=='text' else item.get(key,'')) for key in ('id','title','text','url','source','published_at','symbol')})
+        return {'symbol':symbol,'items':items[:100],'matches':len(items),'scanned':len(records),'scan_limited':len(records)==15000,'result_limited':len(items)>100,'days':365}
+
+    def search_reports(self, query, offset=0):
+        """Search saved report bodies without loading the entire library into the UI."""
+        query=str(query or '').strip()
+        if not query or len(query)>120 or offset<0 or offset>100000:
+            raise ValueError('Enter a report search of 1 to 120 characters')
+        rows=self.store.rows('''SELECT id,created_at,status,body,EXISTS(SELECT 1 FROM report_pins p WHERE p.run_id=report_runs.id) AS pinned,
+            COALESCE((SELECT n.body FROM report_notes n WHERE n.run_id=report_runs.id),'') AS note FROM report_runs
+            WHERE json_valid(body) AND (EXISTS(SELECT 1 FROM report_notes n WHERE n.run_id=report_runs.id AND instr(lower(n.body),lower(?))>0) OR EXISTS (
+                SELECT 1 FROM json_tree(CASE WHEN json_valid(body) THEN body ELSE '{}' END) AS field
+                WHERE field.type='text' AND instr(lower(field.value),lower(?))>0))
+            ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?''',(query,query,offset))
+        more=len(rows)>25
+        for row in rows[:25]:row['body']=json.loads(row['body'])
+        return {'items':rows[:25],'has_more':more,'offset':offset}
+
+    def saved_storylines(self,days=7,query='',scope='all',symbol=''):
+        """Cluster a bounded, point-in-time selection of saved public news."""
+        from .news_clusters import cluster_headlines, unique_article_count
+        if type(days) is not int or days not in (1,7,30):raise ValueError('Choose 1, 7, or 30 days')
+        if not isinstance(query,str) or len(query)>160:raise ValueError('Invalid storyline search')
+        if scope not in ('all','company','market'):raise ValueError('Choose a storyline source scope')
+        if not isinstance(symbol,str) or (symbol and not re.fullmatch(r'[A-Z0-9.-]{1,15}',symbol)):raise ValueError('Choose a valid ticker')
+        moment=dt.datetime.now(UTC);cutoff=(moment-dt.timedelta(days=days)).isoformat();stamp=moment.isoformat()
+        needle=query.strip().casefold()
+        # Restrict both source sets before merging. A single SQLite read
+        # transaction keeps the saved records consistent for this one request.
+        with self.store.db() as c:
+            c.execute('BEGIN')
+            events=c.execute('''SELECT id,symbol,title,url,published_at,source,summary FROM events
+                WHERE kind IN ('news','company') AND occurs_at IS NULL
+                  AND julianday(published_at) BETWEEN julianday(?) AND julianday(?)
+                ORDER BY julianday(published_at) DESC,id DESC LIMIT 601''',(cutoff,stamp)).fetchall() if scope!='market' else []
+            market=c.execute('''SELECT id,body FROM research_evidence WHERE kind IN ('news','macro','policy','geopolitics')
+                AND json_valid(body) AND julianday(json_extract(body,'$.published_at')) BETWEEN julianday(?) AND julianday(?)
+                ORDER BY julianday(json_extract(body,'$.published_at')) DESC,id DESC LIMIT 601''',(cutoff,stamp)).fetchall() if scope!='company' else []
+        items=[{'id':r['id'],'symbol':r['symbol'] or '', 'title':r['title'] or '', 'url':r['url'] or '', 'published_at':r['published_at'], 'source':r['source'] or '', 'text':(r['summary'] or '')[:1200], 'origin':'company'} for r in events] if scope!='market' else []
+        for row in market if scope!='company' else ():
+            try:item=json.loads(row['body'])
+            except (ValueError,TypeError):continue
+            if not isinstance(item,dict):continue
+            items.append({key:str(item.get(key) or '')[:limit] for key,limit in (('title',400),('text',1200),('url',2048),('published_at',80),('source',240),('symbol',2048))}|{'id':row['id'],'origin':'market'})
+        topic_patterns=(('AI chips',r'\b(?:semiconductor|chips?|gpu|foundry|wafer|hbm)\b'),('AI infrastructure',r'\b(?:data cent(?:er|re)s?|cloud|server|hyperscalers?|compute)\b'),('Energy',r'\b(?:power|electricity|nuclear|reactor|uranium|grid|energy)\b'),('Policy',r'\b(?:tariff|sanction|regulation|export controls?|trade policy)\b'))
+        valid_items=[];invalid_dates=0
+        for item in items:
+            try:published=parse_time(item['published_at'])
+            except (TypeError,ValueError,OverflowError):
+                invalid_dates+=1
+                continue
+            item['_published_sort']=published
+            valid_items.append(item)
+            text=item['title']+' '+item['text']
+            item['industry_themes']=[name for name,pattern in topic_patterns if re.search(pattern,text,re.I)]
+        items=valid_items
+        items.sort(key=lambda item:(item.pop('_published_sort'),item['id']),reverse=True)
+        truncated=len(items)>600;items=items[:600]
+        clusters=cluster_headlines(items)
+        if needle:
+            clusters=[cluster for cluster in clusters if any(needle in str(label).casefold()
+                      for label in cluster.get('source_labels', [])) or any(needle in ' '.join(str(item.get(field) or '')
+                      for field in ('title','text','source','symbol')).casefold() for item in cluster['items'])]
+        if symbol:
+            from ..providers import publisher_mentions_instrument
+            instrument=self.store.instrument(symbol)
+            if instrument and instrument.get('verified') and instrument.get('status')=='watching':
+                for cluster in clusters:
+                    cluster['matched_by_text']=any(publisher_mentions_instrument(item['title'],item['text'],instrument) for item in cluster['items'])
+                clusters=[cluster for cluster in clusters if symbol in cluster['symbols'] or cluster['matched_by_text']]
+            else:
+                clusters=[cluster for cluster in clusters if symbol in cluster['symbols']]
+        return {'items':clusters,'scanned':len(items),'invalid_dates':invalid_dates,'unique_articles':unique_article_count(items),'truncated':truncated,'as_of':stamp,'days':days,'query':query.strip(),'scope':scope,'symbol':symbol,'note':'Candidate groups use saved text and dates. Similar wording or domains do not prove the same event, independent reporting, agreement, or price impact.'}
+
+    def overview_research(self):
+        """Return the data needed by the Overview research card without report ledgers."""
+        jobs=self.store.rows('SELECT id,label,status,result FROM research_jobs ORDER BY updated_at DESC,created_at DESC LIMIT 100')
+        for job in jobs:job['result']=json.loads(job['result']) if job['result'] else None
+        rows=self.store.rows("SELECT id,created_at,status,body FROM report_runs WHERE schedule_id='briefing' ORDER BY created_at DESC,id DESC LIMIT 1")
+        for row in rows:
+            body=json.loads(row['body'])
+            row['body']={key:body.get(key) for key in ('title','analysis_job','analysis_note','observations','gaps')}
+        runtime=getattr(self,'local_runtime',None)
+        pending=self.store.rows("SELECT COUNT(*) AS n FROM research_jobs WHERE status IN ('queued','running')")[0]['n']
+        return {'config':self.config(),'jobs':jobs,'pending_count':pending,'runs':rows,'ai':self.model_status,'runtime':runtime.status() if runtime else None}
+
+    def report_by_id(self, report_id):
+        """Load one saved report outside the bounded recent-report list."""
+        if not isinstance(report_id,str) or not re.fullmatch(r'[0-9a-f]{64}',report_id):
+            raise ValueError('Invalid report ID')
+        rows=self.store.rows('''SELECT r.*,EXISTS(SELECT 1 FROM report_pins p WHERE p.run_id=r.id) AS pinned,
+            COALESCE((SELECT n.body FROM report_notes n WHERE n.run_id=r.id),'') AS note
+            FROM report_runs r WHERE r.id=?''',(report_id,))
+        if not rows:raise ValueError('Report not found')
+        rows[0]['body']=json.loads(rows[0]['body'])
+        return rows[0]
+
     def state(self):
-        runs=self.store.rows('SELECT * FROM report_runs ORDER BY created_at DESC LIMIT 80')
+        latest_scheduled=self.store.rows('''SELECT schedule_id,id,created_at,status,
+            CASE WHEN json_valid(body) AND json_type(body,'$.gaps')='array'
+                 THEN json_array_length(body,'$.gaps') ELSE NULL END AS gap_count
+            FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY schedule_id ORDER BY created_at DESC,id DESC) AS position
+                  FROM report_runs WHERE slot GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]') WHERE position=1''')
+        runs=self.store.rows('''SELECT r.*,EXISTS(SELECT 1 FROM report_pins p WHERE p.run_id=r.id) AS pinned,
+            COALESCE((SELECT n.body FROM report_notes n WHERE n.run_id=r.id),'') AS note
+            FROM report_runs r WHERE r.id IN (SELECT id FROM report_runs ORDER BY created_at DESC LIMIT 80)
+                OR EXISTS(SELECT 1 FROM report_pins p WHERE p.run_id=r.id)
+            ORDER BY pinned DESC,r.created_at DESC,r.id DESC''')
         for r in runs:r['body']=json.loads(r['body'])
         jobs=self.store.rows('SELECT id,label,status,result,error,created_at,updated_at,payload FROM research_jobs ORDER BY updated_at DESC,created_at DESC LIMIT 100')
         saved_source_cache={}
@@ -746,7 +1124,7 @@ class Research:
             if j.get('status') in ('queued','running','error'):saved_source_cache[j['id']]=j['saved_sources']
             j['result']=json.loads(j['result']) if j['result'] else None
         counts={row['status']:row['count'] for row in self.store.rows("SELECT status,COUNT(*) AS count FROM research_jobs WHERE status IN ('queued','running','error') GROUP BY status")}
-        active=self.store.rows(f"SELECT j.id,j.label,j.status,j.error,j.created_at,j.payload FROM research_jobs j LEFT JOIN research_priority p ON p.job_id=j.id WHERE j.status IN ('queued','running') ORDER BY CASE j.status WHEN 'running' THEN 0 ELSE 1 END,{JOB_QUEUE_ORDER_SQL} LIMIT 100")
+        active=self.store.rows(f"SELECT j.id,j.label,j.status,j.error,j.created_at,j.payload,CASE WHEN p.job_id IS NULL THEN 0 ELSE 1 END AS priority FROM research_jobs j LEFT JOIN research_priority p ON p.job_id=j.id WHERE j.status IN ('queued','running') ORDER BY CASE j.status WHEN 'running' THEN 0 ELSE 1 END,{JOB_QUEUE_ORDER_SQL} LIMIT 100")
         failed=self.store.rows("SELECT id,label,status,error,created_at,payload FROM research_jobs WHERE status='error' ORDER BY updated_at DESC LIMIT 100")
         for item in active+failed:
             try:payload=json.loads(item.pop('payload') or '{}')
@@ -766,7 +1144,7 @@ class Research:
         review_queue={'queued':counts.get('queued',0),'running':counts.get('running',0),'error':counts.get('error',0),'items':active+failed}
         market_evidence=self.recent_market_evidence();market_now=dt.datetime.now(UTC)
         for item in market_evidence:item['story_key']=source_story_key(item)
-        news=self.store.rows("""SELECT e.*,
+        news=self.store.rows("""SELECT e.*,(SELECT precision FROM event_publication_precision p WHERE p.event_id=e.id) AS source_date_precision,
             CASE WHEN EXISTS(SELECT 1 FROM event_article_content ac WHERE ac.event_id=e.id AND TRIM(ac.article_text)<>'') THEN 1 ELSE 0 END AS article_text_available
             FROM events e WHERE (e.kind IN ('news','company') OR (e.kind='filing' AND (e.title LIKE '%filed 8-K%' OR e.title LIKE '%filed 10-K%' OR e.title LIKE '%filed 10-Q%' OR e.title LIKE '%filed 6-K%' OR e.title LIKE '%filed 20-F%')))
             AND e.occurs_at IS NULL ORDER BY e.published_at DESC LIMIT 700""")
@@ -809,11 +1187,11 @@ class Research:
         try:worker_nodes=[{'id':n['id'],'name':n['name']} for n in ai.nodes().values()]
         except ValueError:worker_nodes=[{'id':'local','name':'This computer'}]
         runtime=getattr(self,'local_runtime',None)
-        return dict(config=self.config(),schedules=self.schedules(),runs=runs,jobs=jobs,review_queue=review_queue,capabilities=self.capabilities(),ai=self.model_status,nodes=worker_nodes,runtime=runtime.status() if runtime else None,semantic_news=self.semantic_news.status(),
+        return dict(config=self.config(),schedules=self.schedules(),latest_scheduled_runs=latest_scheduled,runs=runs,jobs=jobs,review_queue=review_queue,capabilities=self.capabilities(),ai=self.model_status,nodes=worker_nodes,runtime=runtime.status() if runtime else None,semantic_news=self.semantic_news.status(),
             news=news,
             market_evidence=market_evidence,
             documents=self.store.rows('SELECT id,title,symbol,url,created_at FROM research_documents ORDER BY created_at DESC LIMIT 100'),diary=self.store.rows('SELECT * FROM diary ORDER BY created_at DESC LIMIT 100'),
-            feeds=self.store.rows('SELECT * FROM research_feeds ORDER BY label'),outbox=self.store.rows('SELECT * FROM report_outbox ORDER BY updated_at DESC LIMIT 100'),delivery={'status':'pending_bridge','message':'ChatGPT has no configured unattended message bridge. Copy a report or connect a supported companion integration; existing chat schedules are unchanged.'})
+            feeds=self.store.rows('SELECT * FROM research_feeds ORDER BY label'),outbox=self.store.rows('SELECT * FROM report_outbox ORDER BY updated_at DESC LIMIT 100'),outbox_waiting_count=self.store.rows("SELECT COUNT(*) AS n FROM report_outbox WHERE status='awaiting_bridge'")[0]['n'],delivery={'status':'pending_bridge','message':'ChatGPT has no configured unattended message bridge. Copy a report or connect a supported companion integration; existing chat schedules are unchanged.'})
     def news_archive(self,query='',kind='all',symbols=None,restrict_symbols=False,limit=50,offset=0,reading='all',sort='latest',snapshot=None,as_of='',days=0,source_label='',text_scope='all',unique=False,page_access='all'):
         """Page a frozen archive, optionally sorted by transparent review-priority rules."""
         query=str(query or '').strip()
@@ -862,6 +1240,13 @@ class Research:
             else:clauses.append('e.symbol IN ('+','.join('?' for _ in symbols)+')');params.extend(symbols)
         if query:
             escaped=query.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
+            if self.archive_fts_available and query.isascii():
+                terms=re.findall(r'[A-Za-z0-9]+',query)
+                indexed_terms=[term for term in terms if len(term)>=2]
+                if indexed_terms:
+                    candidates=' OR '.join(f'"{term}"*' for term in indexed_terms)
+                    clauses.append('e.id IN (SELECT event_id FROM news_archive_fts WHERE news_archive_fts MATCH ?)')
+                    params.append(candidates)
             fields=('e.symbol','e.title','e.summary','e.source','ac.article_text')
             matches=[f"{field} LIKE ? ESCAPE '\\'" for field in fields]
             matches.append(f"(e.kind IN ('news','company') AND EXISTS({cached_page_query} AND page.article_text LIKE ? ESCAPE '\\'))")
@@ -913,7 +1298,7 @@ class Research:
             else:
                 total=int(c.execute('SELECT COUNT(*) AS n FROM '+filter_source+' WHERE '+where,tuple(params)).fetchone()['n'])
             order=("folio_news_priority(e.kind,e.title,e.published_at,e.symbol,e.url,ev.content_updated_at,ev.latest_change_kind,ev.content_body) DESC,julianday(folio_activity(e.published_at,ev.content_updated_at,ev.latest_change_kind,ev.content_body)) DESC,julianday(e.published_at) DESC,e.rowid DESC" if sort=='priority' else "julianday(e.published_at) DESC,e.id DESC")
-            items=[dict(row) for row in c.execute(prefix+'''SELECT e.*,e.rowid AS archive_rowid,ac.article_text,ac.updated_at AS article_updated_at,nr.read_at,nr.read_version AS saved_read_version,
+            items=[dict(row) for row in c.execute(prefix+'''SELECT e.*,e.rowid AS archive_rowid,ac.article_text,ac.updated_at AS article_updated_at,(SELECT precision FROM event_publication_precision p WHERE p.event_id=e.id) AS source_date_precision,nr.read_at,nr.read_version AS saved_read_version,
                 COALESCE(eui.identity,'') AS canonical_url,ev.content_updated_at,ev.latest_change_kind,ev.content_body,
                 CASE WHEN eui.identity IS NULL OR eui.identity='' THEN 1 ELSE
                     (SELECT COUNT(*) FROM event_url_identities same_url WHERE same_url.identity=eui.identity) END AS same_source_count
@@ -942,7 +1327,7 @@ class Research:
                     item['attribution']=attribution
                 item['mentioned_tickers']=explicit_tracked_mentions(
                     item.get('title'), item.get('summary'), item.get('symbol'), instrument_list)
-                shared=shared_links.get(item.get('url'),{})
+                shared=shared_links.get(item.get('id'),{})
                 item['shared_tickers']=shared.get('items',[])
                 item['shared_ticker_count']=shared.get('total_count',0)
         return {'items':items,'total':total,'limit':limit,'offset':offset,'has_more':offset+len(items)<total,'snapshot':snapshot,'as_of':moment.isoformat(),'sort':sort,
@@ -1364,6 +1749,16 @@ class Research:
                 source_id=str((row['result'].get('evidence') or [{}])[0].get('id',''))
             row['document_id']=source_id.split(':',2)[1]
         return {'jobs':rows}
+    def financial_analysis_jobs(self,symbol):
+        """Return only recent financial-analysis jobs for one selected company."""
+        if not isinstance(symbol,str) or not re.fullmatch(r'[A-Z0-9.-]{1,15}',symbol):
+            raise ValueError('Choose a valid ticker')
+        prefix='earnings-facts:'+symbol+':'
+        rows=self.store.rows('''SELECT id,label,status,result,error,created_at,updated_at FROM research_jobs
+            WHERE substr(id,1,length(?))=? ORDER BY created_at DESC LIMIT 100''',(prefix,prefix))
+        for row in rows:row['result']=json.loads(row['result']) if row['result'] else None
+        return {'jobs':rows}
+
     def earnings_jobs(self,limit=100):
         """Return recent quarterly reviews and their source facts, including pending jobs."""
         limit=max(1,min(int(limit),200))
@@ -1486,6 +1881,23 @@ class Research:
         id=job_id or digest(payload)
         with self.store.db() as c:c.execute('INSERT OR IGNORE INTO research_jobs VALUES(?,?,?,?,?,?,?,?)',(id,clean(label,300),'queued',json.dumps(payload),None,None,now(),now(),))
         self.wake.set();return id
+    def queue_page(self, query='', status='all', offset=0, limit=30):
+        """Search saved waiting or failed reviews without returning their payloads."""
+        if not isinstance(query,str) or len(query)>120:raise ValueError('Search text must be at most 120 characters')
+        if status not in ('all','queued','running','error','cancelled'):raise ValueError('Choose a valid queue status')
+        if isinstance(offset,bool) or not isinstance(offset,int) or not 0<=offset<=10000:raise ValueError('Invalid queue page')
+        if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=50:raise ValueError('Choose up to 50 reviews per page')
+        where=["j.status IN ('queued','running','error','cancelled')" if status=='cancelled' else "j.status IN ('queued','running','error')"];params=[]
+        if status!='all':where.append('j.status=?');params.append(status)
+        if query.strip():
+            needle=query.strip().replace('\\','\\\\').replace('%','\\%').replace('_','\\_')
+            where.append("j.label LIKE ? ESCAPE '\\'");params.append('%'+needle+'%')
+        predicate=' AND '.join(where)
+        with self.store.db() as c:
+            total=int(c.execute('SELECT COUNT(*) FROM research_jobs j WHERE '+predicate,tuple(params)).fetchone()[0])
+            rows=[dict(row) for row in c.execute("SELECT j.id,j.label,j.status,j.error,j.created_at,CASE WHEN p.job_id IS NULL THEN 0 ELSE 1 END AS priority FROM research_jobs j LEFT JOIN research_priority p ON p.job_id=j.id WHERE "+predicate+" ORDER BY CASE j.status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END,"+JOB_QUEUE_ORDER_SQL+",j.id LIMIT ? OFFSET ?",tuple([*params,limit,offset]))]
+        return {'items':rows,'total':total,'offset':offset,'limit':limit,'has_more':offset+len(rows)<total}
+
     def prioritize_requested_jobs(self,ids):
         # An explicit request can move queued stories ahead of background work.
         # Existing ready/error jobs are not silently rerun, and active work is not interrupted.
@@ -2433,12 +2845,47 @@ class Research:
                 'linked_domain_count':len(domains),'sources':sources,
                 'note':'Distinct link domains are a navigation fact, not proof that reporting is independent or corroborating.'}
     def post(self,path,p):
+        if path=='cancel':
+            job_id=p.get('id')
+            if not isinstance(job_id,str) or not job_id or len(job_id)>300:raise ValueError('Choose a valid queued analysis')
+            with self.store.db() as c:
+                changed=c.execute("UPDATE research_jobs SET status='cancelled',error=NULL,updated_at=? WHERE id=? AND status='queued'",(now(),job_id)).rowcount
+                row=c.execute('SELECT status FROM research_jobs WHERE id=?',(job_id,)).fetchone()
+            if changed:self.wake.set()
+            return {'cancelled':bool(changed),'status':row['status'] if row else 'missing'}
+        if path=='report/note':
+            run_id=p.get('id');body=p.get('body')
+            if not isinstance(run_id,str) or not run_id or not isinstance(body,str) or len(body)>5000:raise ValueError('Choose a report and a note of at most 5,000 characters')
+            with self.store.db() as c:
+                if not c.execute('SELECT 1 FROM report_runs WHERE id=?',(run_id,)).fetchone():raise ValueError('Report not found')
+                if body.strip():c.execute('INSERT INTO report_notes VALUES(?,?,?) ON CONFLICT(run_id) DO UPDATE SET body=excluded.body,updated_at=excluded.updated_at',(run_id,body,now()))
+                else:c.execute('DELETE FROM report_notes WHERE run_id=?',(run_id,))
+            return {'id':run_id,'body':body}
+        if path=='report/pin':
+            run_id=p.get('id');pinned=p.get('pinned')
+            if not isinstance(run_id,str) or not run_id or not isinstance(pinned,bool):raise ValueError('Choose a report and pin state')
+            with self.store.db() as c:
+                if not c.execute('SELECT 1 FROM report_runs WHERE id=?',(run_id,)).fetchone():raise ValueError('Report not found')
+                if pinned:
+                    if c.execute('SELECT COUNT(*) FROM report_pins').fetchone()[0]>=100 and not c.execute('SELECT 1 FROM report_pins WHERE run_id=?',(run_id,)).fetchone():raise ValueError('Unpin a report before pinning more than 100')
+                    c.execute('INSERT OR IGNORE INTO report_pins VALUES(?,?)',(run_id,now()))
+                else:c.execute('DELETE FROM report_pins WHERE run_id=?',(run_id,))
+            return {'id':run_id,'pinned':pinned}
         if path=='config':
             saved=self.save_config(p)
             runtime=getattr(self,'local_runtime',None)
             if runtime:runtime.retry()
             self.wake.set()
             return saved
+        if path=='queue/prioritize':
+            job_id=p.get('id')
+            if not isinstance(job_id,str) or not job_id or len(job_id)>300:raise ValueError('Choose a queued review')
+            with self.store.db() as c:
+                row=c.execute('SELECT status FROM research_jobs WHERE id=?',(job_id,)).fetchone()
+                if not row or row['status']!='queued':raise ValueError('This review is no longer waiting in the queue')
+                c.execute('INSERT OR IGNORE INTO research_priority(job_id,requested_at) VALUES(?,?)',(job_id,now()))
+            self.wake.set()
+            return {'id':job_id,'prioritized':True}
         if path=='runtime/retry':
             runtime=getattr(self,'local_runtime',None)
             if not runtime or not runtime.status()['managed']:raise ValueError('This runtime is managed outside Folio')
@@ -2450,9 +2897,45 @@ class Research:
         if path=='import':return self.import_evidence(p)
         if path=='news/reading':return self.mark_news_reading(p)
         if path=='news/compare':return self.compare_news(p)
-        if path=='article/read':return self.read_saved_article(p)
+        if path=='article/read':
+            result=self.read_saved_article(p)
+            if result.get('status')=='available' and result.get('text'):
+                quality=article_text_quality(result['text'],result.get('source'),result.get('truncated'))
+                result['text_signals']={'signals':quality['signals'],'scope_note':quality['scope_note']}
+            return result
         if path=='article/analyze':return self.analyze_saved_article(p)
         if path=='article/job':return self.saved_article_job(p)
+        if path=='transcript/read':
+            if set(p)-{'url','title'}:raise ValueError('Choose one public transcript source')
+            url=p.get('url')
+            if not isinstance(url,str) or not url.strip() or len(url)>2048:raise ValueError('Choose one valid transcript link')
+            title=clean(p.get('title'),400)
+            parts=urlsplit(url)
+            if parts.path.lower().endswith('.pdf'):
+                result=read_public_pdf(url,robots_cache=self.article_robots_cache)
+                if result.get('status')!='available':return result
+                try:
+                    import io
+                    from pypdf import PdfReader
+                except ImportError:
+                    return {'status':'unavailable','message':'PDF text extraction is not installed on this service. Use the existing PDF upload or paste flow.'}
+                try:
+                    reader=PdfReader(io.BytesIO(result['body']))
+                    if reader.is_encrypted:return {'status':'unavailable','message':'This PDF is locked. Download an unlocked copy and use the existing upload flow.'}
+                    if len(reader.pages)>100:return {'status':'unavailable','message':'This PDF has more than 100 pages. Split it into smaller sections before importing.'}
+                    chunks=[];size=0
+                    for number,page in enumerate(reader.pages):
+                        text=page.extract_text() or '';size+=len(text)
+                        if size>118000:return {'status':'unavailable','message':'The transcript exceeds Folio’s 118,000-character public-import limit. Split it into smaller sections.'}
+                        chunks.append(f'Page {number+1}\n'+text)
+                    text='\n\n'.join(chunks)
+                    if size<30:return {'status':'unavailable','message':'This PDF has no readable text. Scanned pages need OCR before import.'}
+                except Exception:
+                    return {'status':'unavailable','message':'Folio could not extract readable text from this PDF.'}
+                return {'status':'available','format':'pdf','url':result['url'],'text':text,'pages':len(reader.pages),'title':title}
+            result=read_public_article(url,title,robots_cache=self.article_robots_cache)
+            if result.get('status')!='available' or not result.get('text'):return result
+            return {'status':'available','format':'page','url':result.get('url') or url,'text':result['text'],'title':title,'message':result.get('message',''),'truncated':bool(result.get('truncated'))}
         if path=='move/iex-contexts':return self.iex_move_contexts(p)
         if path=='move/iex-analyze':return self.analyze_iex_move(p)
         if path=='news/explain':return self.explain_news_event(p.get('id'))
@@ -2614,7 +3097,7 @@ class Research:
             return job
         if path=='retry':
             job_id=p.get('id')
-            with self.store.db() as c:changed=c.execute("UPDATE research_jobs SET status='queued',error=NULL,updated_at=? WHERE id=? AND status='error'",(now(),job_id)).rowcount
+            with self.store.db() as c:changed=c.execute("UPDATE research_jobs SET status='queued',error=NULL,updated_at=? WHERE id=? AND status IN ('error','cancelled')",(now(),job_id)).rowcount
             if changed:self.prioritize_requested_jobs([job_id])
             return bool(changed)
         if path=='outbox/copied':

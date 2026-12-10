@@ -6,16 +6,16 @@ import { screenUnsupportedLeadershipCauses } from './newsQuality';
 
 type Job={id:string;label:string;status:string;result:{facts:{quote:string;source_id:string}[];reasoning:{text:string;source_ids:string[]}[];uncertainties?:string[];evidence:{id:string;title:string;url:string;source:string}[];model:string;scope_note?:string}|null};
 type Run={id:string;created_at:string;status:string;body:{title:string;analysis_job:string|null;analysis_note?:string;observations:string[];gaps:string[]}};
-type ResearchState={config:{enabled:boolean;auto_analyze:boolean;model:string};jobs:Job[];runs?:Run[];ai?:AIWorkerStatus;runtime?:{managed:boolean}|null};
+type ResearchState={config:{enabled:boolean;auto_analyze:boolean;model:string};jobs:Job[];pending_count?:number;runs?:Run[];ai?:AIWorkerStatus;runtime?:{managed:boolean}|null};
 const safeSourceUrl=(value:string)=>{try{return new URL(value).protocol==='https:'?value:undefined;}catch{return undefined;}};
 
 export default function StartupResearch({onNews,onReports,active=true}:{onNews:()=>void;onReports:()=>void;active?:boolean}){
  const [state,setState]=useState<ResearchState|null>(null);
  const [startupReason,setStartupReason]=useState('');
- useEffect(()=>{let active=true,retryTimer=0;const refresh=()=>void request<ResearchState>('/api/research').then(x=>{if(active)setState(x)}).catch(()=>{});const requestBriefing=(attempt=0)=>void request<{result?:{reason?:string}}>('/api/research/startup-briefing',{}).then(x=>{if(!active)return;const reason=x.result?.reason||'';setStartupReason(reason);refresh();if(reason==='no-new-source-evidence'&&attempt<12)retryTimer=window.setTimeout(()=>requestBriefing(attempt+1),30000)}).catch(()=>{});refresh();requestBriefing();const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);clearTimeout(retryTimer)}},[]);
+ useEffect(()=>{let active=true,retryTimer=0;const refresh=()=>void request<ResearchState>('/api/research/overview').then(x=>{if(active)setState(x)}).catch(()=>{});const requestBriefing=(attempt=0)=>void request<{result?:{reason?:string}}>('/api/research/startup-briefing',{}).then(x=>{if(!active)return;const reason=x.result?.reason||'';setStartupReason(reason);refresh();if(reason==='no-new-source-evidence'&&attempt<12)retryTimer=window.setTimeout(()=>requestBriefing(attempt+1),30000)}).catch(()=>{});refresh();requestBriefing();const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);clearTimeout(retryTimer)}},[]);
  if(!active||!state)return null;
  const jobs=state.jobs;
- const running=jobs.filter(j=>j.status==='queued'||j.status==='running').length;
+ const running=state.pending_count??jobs.filter(j=>j.status==='queued'||j.status==='running').length;
  const readiness=state.ai?aiReadiness(state.config.enabled,state.config.model,state.ai):null;
  const waitingForWorker=state.config.enabled&&!!readiness&&readiness.label!=='Local AI ready';
  const briefing=state.runs?.find(r=>r.body?.title==='Market & AI briefing');

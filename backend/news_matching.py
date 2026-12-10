@@ -110,7 +110,7 @@ def _visible_text_match(event, instrument):
     normalized = re.sub(r'[^a-z0-9]+', ' ', raw.lower()).strip()
     name = re.sub(r'[^a-z0-9]+', ' ', str(instrument.get('name') or '').lower()).strip()
     if len(name) >= 5:
-        pattern = r'(?<![a-z0-9])' + re.escape(name).replace(' ', r'\s+') + r'(?![a-z0-9])'
+        pattern = r'(?<![a-z0-9])' + re.escape(name).replace(r'\ ', r'\s+') + r'(?![a-z0-9])'
         if re.search(pattern, normalized):
             return {'basis': 'company-name text', 'matched_text': instrument['name']}
 

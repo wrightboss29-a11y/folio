@@ -15,6 +15,7 @@ METRICS = {
     'long_term_debt': {'tags': ('LongTermDebtNoncurrent', 'LongTermDebt', 'NoncurrentBorrowings'), 'units': {'USD'}, 'kind': 'instant'},
     'total_assets': {'tags': ('Assets', 'AssetsTotal'), 'units': {'USD'}, 'kind': 'instant'},
     'shareholders_equity': {'tags': ('StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest', 'Equity'), 'units': {'USD'}, 'kind': 'instant'},
+    'shares_outstanding': {'tags': ('EntityCommonStockSharesOutstanding',), 'units': {'shares', 'Shares'}, 'kind': 'instant', 'taxonomies': ('dei',)},
 }
 ALLOWED_FORMS = {'10-Q', '10-Q/A', '10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A', '6-K', '6-K/A'}
 
@@ -57,7 +58,7 @@ def normalize_companyfacts(symbol, cik, payload):
     for metric, spec in METRICS.items():
         for priority, tag in enumerate(spec['tags']):
             found = None
-            for taxonomy in ('us-gaap', 'ifrs-full'):
+            for taxonomy in spec.get('taxonomies', ('us-gaap', 'ifrs-full')):
                 fact = facts.get(taxonomy, {}).get(tag)
                 if not isinstance(fact, dict):
                     continue
@@ -91,3 +92,92 @@ def normalize_companyfacts(symbol, cik, payload):
                 if found:
                     break
     return [record for _, record in sorted(candidates.values(), key=lambda pair: (pair[1]['metric'], pair[1]['period_type'], pair[1]['period_end']))]
+
+
+def trailing_four_quarter_totals(facts):
+    """Sum the latest four contiguous, same-unit SEC quarterly duration facts."""
+    metrics = ('revenue', 'operating_income', 'net_income', 'operating_cash_flow', 'capital_expenditures')
+    rows = facts if isinstance(facts, list) else []
+    output = []
+    for metric in metrics:
+        by_period = {}
+        for fact in rows:
+            if not isinstance(fact, dict) or fact.get('metric') != metric or fact.get('period_type') != 'quarter':
+                continue
+            try:
+                start = dt.date.fromisoformat(fact['period_start'])
+                end = dt.date.fromisoformat(fact['period_end'])
+                filed = dt.date.fromisoformat(fact['filed'])
+                value = fact['value']
+                duration = (end - start).days + 1
+                if duration < 70 or duration > 110 or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                    continue
+                unit = fact['unit']
+                if not isinstance(unit, str) or not unit:
+                    continue
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            prior = by_period.get(end)
+            if prior is None or (filed, str(fact.get('accession') or '')) > (prior['filed'], prior['accession']):
+                by_period[end] = {'period_start': start, 'period_end': end, 'filed': filed,
+                    'accession': str(fact.get('accession') or ''), 'value': float(value), 'unit': unit,
+                    'form': str(fact.get('form') or '')[:12], 'source_url': str(fact.get('source_url') or '')}
+        selected = sorted(by_period.values(), key=lambda item: item['period_end'])[-4:]
+        result = {'metric': metric, 'status': 'insufficient_history', 'total': None, 'unit': None,
+            'period_start': None, 'period_end': None, 'quarters': [],
+            'note': 'Requires four sequential reported quarters with matching units; EPS is not summed because share counts can change.'}
+        if len(selected) == 4:
+            units = {item['unit'] for item in selected}
+            contiguous = all(0 < (later['period_start'] - earlier['period_end']).days <= 8
+                for earlier, later in zip(selected, selected[1:]))
+            if len(units) != 1:
+                result['status'] = 'unit_mismatch'
+            elif not contiguous:
+                result['status'] = 'period_gap'
+            elif not math.isfinite(sum(item['value'] for item in selected)):
+                result['status'] = 'value_out_of_range'
+            else:
+                result.update(status='available', total=sum(item['value'] for item in selected), unit=selected[0]['unit'],
+                    period_start=selected[0]['period_start'].isoformat(), period_end=selected[-1]['period_end'].isoformat(),
+                    quarters=[{'period_start': item['period_start'].isoformat(), 'period_end': item['period_end'].isoformat(),
+                        'value': item['value'], 'filed': item['filed'].isoformat(), 'form': item['form'], 'source_url': item['source_url']}
+                        for item in reversed(selected)])
+        output.append(result)
+    return output
+
+
+
+def summarize_financial_fact_coverage(facts):
+    """Report which supported metrics have filed periods without filling gaps."""
+    expected = {
+        'quarter': ('revenue', 'operating_income', 'net_income', 'diluted_eps', 'operating_cash_flow', 'capital_expenditures'),
+        'annual': ('revenue', 'operating_income', 'net_income', 'diluted_eps', 'operating_cash_flow', 'capital_expenditures'),
+        'instant': ('cash_and_equivalents', 'short_term_debt', 'long_term_debt', 'total_assets', 'shareholders_equity'),
+    }
+    rows = facts if isinstance(facts, list) else []
+    output = {}
+    for kind, metrics in expected.items():
+        items = []
+        for metric in metrics:
+            matches = [fact for fact in rows if isinstance(fact, dict) and fact.get('metric') == metric and fact.get('period_type') == kind]
+            by_period = {}
+            for fact in matches:
+                try:
+                    period = dt.date.fromisoformat(fact['period_end']).isoformat()
+                    filed = dt.date.fromisoformat(fact['filed']).isoformat()
+                    value = fact['value']
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                        continue
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    continue
+                prior = by_period.get(period)
+                if prior is None or filed > prior['filed']:
+                    by_period[period] = {'filed': filed, 'form': str(fact.get('form') or '')[:12]}
+            latest = max(by_period) if by_period else None
+            latest_info = by_period.get(latest) if latest else None
+            items.append({'metric': metric, 'period_count': len(by_period), 'latest_period_end': latest,
+                'latest_filed': latest_info['filed'] if latest_info else None,'latest_form': latest_info['form'] if latest_info else None,
+                'status': 'available' if by_period else 'no_standard_tag_data'})
+        output[kind] = {'metrics_expected': len(metrics), 'metrics_with_data': sum(item['period_count']>0 for item in items),
+            'items': items,'note':'Coverage counts supported SEC standard-tag facts saved by Folio. Missing values are unavailable, not zero; filing dates can differ by metric.'}
+    return output

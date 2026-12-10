@@ -1,0 +1,21 @@
+.portfolio-historical-risk { padding: 16px 20px; }
+.portfolio-risk-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.portfolio-risk-header h2 { display: flex; align-items: center; gap: 8px; margin: 5px 0 4px; font-size: 16px; }
+.portfolio-risk-header p, .portfolio-risk-method p { color: var(--muted, #66736a); font-size: 12px; line-height: 1.6; margin: 5px 0; }
+.portfolio-risk-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 9px; margin-top: 14px; }
+.portfolio-risk-metrics article { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 11px; border: 1px solid var(--line, #dce3e8); border-radius: 8px; }
+.portfolio-risk-metrics article > span, .portfolio-risk-metrics article > small { color: var(--muted, #66736a); font-size: 11px; }
+.portfolio-risk-metrics article > strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.portfolio-risk-coverage, .portfolio-risk-warning, .portfolio-risk-state { display: flex; align-items: center; gap: 7px; font-size: 11px; line-height: 1.55; }
+.portfolio-risk-coverage { color: var(--muted, #66736a); }
+.portfolio-risk-warning { padding: 8px 10px; border: 1px solid #d7c28a; border-radius: 7px; background: #fff8df; color: #624b16; }
+.portfolio-risk-state { color: var(--muted, #66736a); }
+.portfolio-risk-method { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line, #dce3e8); }
+.portfolio-risk-method summary { cursor: pointer; font-size: 12px; font-weight: 650; }
+.portfolio-risk-table-wrap { margin: 9px 0; overflow-x: auto; }
+.portfolio-risk-table-wrap table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.portfolio-risk-table-wrap th, .portfolio-risk-table-wrap td { padding: 6px 8px; border-bottom: 1px solid var(--line, #dce3e8); text-align: left; }
+.portfolio-risk-table-wrap th[scope="row"] { font-weight: 650; }
+.portfolio-risk-sources { font-size: 11px !important; }
+.portfolio-risk-sources a { text-decoration: underline; }
+@media (max-width: 620px) { .portfolio-historical-risk { padding: 13px; } .portfolio-risk-header .button { width: 100%; justify-content: center; } }

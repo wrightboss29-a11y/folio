@@ -9,6 +9,8 @@ from .store import in_quiet, now, UTC
 
 class PushService:
     def __init__(self,store,directory):
+        from .worker_heartbeat import WorkerHeartbeat
+        self.heartbeat=WorkerHeartbeat()
         self.store=store;self.directory=Path(directory);self.available=False;self.public_key=None;self.private=None;self.stop=threading.Event()
         try:
             from pywebpush import webpush
@@ -21,11 +23,14 @@ class PushService:
             public=key.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
             self.public_key=base64.urlsafe_b64encode(public).rstrip(b'=').decode();self.private=str(path);self.webpush=webpush;self.available=True
         except ImportError:pass
-    def start(self):threading.Thread(target=self.run,daemon=True,name='folio-push').start()
+    def start(self):
+        self.thread=threading.Thread(target=self.run,daemon=True,name='folio-push');self.thread.start()
     def run(self):
         while not self.stop.wait(15):
-            try:self.deliver()
+            self.heartbeat.start();success=False
+            try:self.deliver();success=True
             except Exception:self.store.source('push','Push notifications','error','Delivery failed; retrying automatically.')
+            finally:self.heartbeat.finish(success)
     def deliver(self):
         settings=self.store.settings()
         if not self.available:

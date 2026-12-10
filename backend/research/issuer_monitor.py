@@ -7,7 +7,7 @@ import json
 
 from ..issuer_articles import issuer_excerpt, supported
 from ..store import UTC, now, parse_time
-from .engine import source_item
+from .engine import digest, source_item
 
 INTERVAL = dt.timedelta(hours=6)
 WINDOW = dt.timedelta(hours=24)
@@ -38,7 +38,7 @@ def refresh_one(research, moment=None):
         if not supported(event['symbol'], event['url']):
             continue
         base = research.event_evidence(event)
-        signature = research.digest_issuer_base(base)
+        signature = digest(base)
         if event['check_signature'] == signature and event['next_attempt_at']:
             try:
                 if parse_time(event['next_attempt_at']) > moment:
@@ -75,7 +75,7 @@ def refresh_one(research, moment=None):
                     (event['id'],)).fetchone()
                 if not lease:
                     return True
-                if not current or research.digest_issuer_base(research.event_evidence(dict(current))) != signature:
+                if not current or digest(research.event_evidence(dict(current))) != signature:
                     c.execute("UPDATE issuer_page_checks SET status='superseded',completed_at=? WHERE event_id=? AND signature=?",
                               (observed,event['id'],signature))
                     return True
@@ -90,6 +90,8 @@ def refresh_one(research, moment=None):
                               (event['id'],signature,revision))
                 c.execute("UPDATE issuer_page_checks SET last_success=?,status='ok',completed_at=? WHERE event_id=? AND signature=?",
                           (observed,observed,event['id'],signature))
+            store.source('issuer-page-history','Official issuer page history','ok',
+                         'An official issuer page was checked and its saved observation is available.',True)
         except Exception as error:
             # Persist a safe status only; never save response bodies or exception text.
             code=getattr(error,'status',None)
@@ -108,6 +110,8 @@ def refresh_one(research, moment=None):
                 c.execute("""UPDATE issuer_page_checks SET status=?,next_attempt_at=?,completed_at=?
                     WHERE event_id=? AND signature=? AND last_attempt=? AND status='checking'""",
                     (status,retry.isoformat(),completed,event['id'],signature,moment.isoformat()))
+            store.source('issuer-page-history','Official issuer page history','partial',
+                         'An issuer page could not be checked ('+status+'); saved observations remain available and retry follows the source schedule.')
         return True
     return False
 
@@ -129,7 +133,7 @@ def queue_one(research):
         ORDER BY p.revision DESC,p.event_id""")
     for row in pending:
         base = research.event_evidence(row)
-        if not supported(row['symbol'],row['url']) or research.digest_issuer_base(base) != row['signature']:
+        if not supported(row['symbol'],row['url']) or digest(base) != row['signature']:
             continue
         versions = store.rows("""SELECT revision,observed_at,text FROM issuer_page_observations
             WHERE event_id=? AND signature=? AND revision<=? ORDER BY revision DESC LIMIT 2""",
@@ -155,7 +159,7 @@ def queue_one(research):
             task=('Analyze only this saved, partial excerpt from the official issuer page linked to the headline. '
                   'Use short exact quotes with citations. Do not assume the excerpt is the full announcement or current '
                   'beyond its saved retrieval time. Do not add outside facts, infer market impact, or give trading advice.')
-        job_id = 'issuer-page-analysis:'+research.digest_issuer_base({'id':row['event_id'],'signature':row['signature'],'revision':row['revision']})[:40]
+        job_id = 'issuer-page-analysis:'+digest({'id':row['event_id'],'signature':row['signature'],'revision':row['revision']})[:40]
         try:
             research.enqueue(row['title'],evidence,task,job_id=job_id)
         except ValueError:
@@ -179,7 +183,7 @@ def analyze_saved_issuer(research,event_id):
     event=rows[0]
     if (event.get('summary') or '').strip() or not supported(event['symbol'],event['url']):
         raise ValueError('This story does not have a supported headline-only issuer page')
-    base=research.event_evidence(event);signature=research.digest_issuer_base(base)
+    base=research.event_evidence(event);signature=digest(base)
     versions=research.store.rows("""SELECT revision,observed_at,text,base FROM issuer_page_observations
         WHERE event_id=? AND signature=? ORDER BY revision DESC LIMIT 1""",(event_id,signature))
     if versions:
@@ -211,7 +215,7 @@ def analyze_saved_issuer(research,event_id):
             latest=c.execute('SELECT revision,text FROM issuer_page_observations WHERE event_id=? AND signature=? ORDER BY revision DESC LIMIT 1',(event_id,signature)).fetchone()
             fresh=c.execute("""SELECT * FROM events WHERE id=? AND kind='company' AND occurs_at IS NULL
                 AND trim(COALESCE(summary,''))=''""",(event_id,)).fetchone()
-            if not fresh or research.digest_issuer_base(research.event_evidence(dict(fresh)))!=signature:
+            if not fresh or digest(research.event_evidence(dict(fresh)))!=signature:
                 raise ValueError('The saved story changed during the page read. Refresh it and try again.')
             revision=int(latest['revision']) if latest and latest['text']==text else (int(latest['revision'])+1 if latest else 1)
             if not latest or latest['text']!=text:
@@ -230,7 +234,7 @@ def analyze_saved_issuer(research,event_id):
     task=('Analyze only this saved, partial excerpt from the official issuer page linked to the company-news headline. '
           'Use exact short quotes with citations. The page excerpt is incomplete and was retrieved at the saved time; '
           'do not treat that time as the event date. Do not add outside facts, infer market impact, or give trading advice.')
-    job_id='issuer-page-analysis:'+research.digest_issuer_base({'id':event_id,'signature':signature,'revision':version['revision']})[:40]
+    job_id='issuer-page-analysis:'+digest({'id':event_id,'signature':signature,'revision':version['revision']})[:40]
     job=research.enqueue(event['title'],[evidence],task,job_id=job_id)
     research.prioritize_requested_jobs([job])
     with research.store.db() as c:

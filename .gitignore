@@ -8,6 +8,7 @@ __pycache__/
 src-tauri/target/
 src-tauri/gen/
 src-tauri/folio-monitor/
+src-tauri/folio-monitor-windows/
 .pnpm-store/
 *.tsbuildinfo
 .DS_Store
@@ -18,14 +19,3 @@ work/
 *.db
 .env.*
 !.env.example
-node_modules/
-dist/
-data/
-*.sqlite3*
-.env
-__pycache__/
-claude-desktop/pub/
-claude-desktop/.dist/
-src-tauri/target/
-access-key.txt
-provider-credentials.json

@@ -128,6 +128,9 @@
 .price-action-overlays button.active.sma20 { color: #36795d; background: #edf5ef; }
 .price-action-overlays button.active.sma50 { color: #9a7430; background: #f8f2e5; }
 .price-action-overlays button.active.sma200 { color: #6d64a1; background: #f1eff9; }
+.price-action-overlays button.active.vwap { color: #155f98; background: #eaf4fb; }
+.price-action-overlays button.active.vwap-band { color: #685c97; background: #f0eef8; }
+.price-action-overlays button:disabled { cursor: not-allowed; opacity: .45; }
 
 .price-action-volume {
   border: 1px solid transparent;
@@ -163,6 +166,9 @@
 .price-action-sma.sma20 { stroke: #4b9271; }
 .price-action-sma.sma50 { stroke: #c1903c; }
 .price-action-sma.sma200 { stroke: #8178b5; }
+.price-action-vwap { fill: none; stroke: #1781bc; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.price-action-vwap-band { fill: none; stroke: #648fae; stroke-width: 1.15; stroke-dasharray: 4 3; opacity: .9; }
+.price-action-vwap-band.vwap-band-2 { stroke: #859eb3; stroke-dasharray: 2 4; opacity: .72; }
 .price-action-crosshair { stroke: #879b88; stroke-width: 1; stroke-dasharray: 3 3; }
 .price-action-crosshair.horizontal { opacity: .6; }
 .price-action-dot { fill: #234e34; stroke: white; stroke-width: 1.5; }
@@ -284,6 +290,8 @@
 .price-action-legend .sma20 { color: #4b9271; }
 .price-action-legend .sma50 { color: #b88734; }
 .price-action-legend .sma200 { color: #8178b5; }
+.price-action-legend .vwap { color: #1781bc; }
+.price-action-legend .vwap-band { color: #7667a4; }
 
 .modal .price-action-chart { padding: 0 0 15px; }
 

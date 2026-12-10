@@ -1,7 +1,8 @@
 import { quoteSessionKey } from './marketBreadth';
 import type { Bar } from './types';
+import './session-sparkline.css';
 
-export default function SessionSparkline({symbol,bars,session}:{symbol:string;bars:Bar[];session:string}) {
+export default function SessionSparkline({symbol,bars,session,sampled=false}:{symbol:string;bars:Bar[];session:string;sampled?:boolean}) {
   const byTime=new Map<string,Bar>();
   for(const bar of bars){
     const time=Date.parse(bar.date);
@@ -15,7 +16,7 @@ export default function SessionSparkline({symbol,bars,session}:{symbol:string;ba
   if(!Number.isFinite(first)||!Number.isFinite(last)||last<=first)return <small className="session-sparkline-empty">Intraday chart unavailable</small>;
   const coordinates=points.map(bar=>`${4+(Date.parse(bar.date)-first)*112/(last-first)},${high===low?20:36-(bar.close-low)*32/(high-low)}`).join(' ');
   const change=(points[points.length-1].close/points[0].close-1)*100;
-  const description=`${symbol} intraday prices on ${session}; ${points.length} saved points; ${change>=0?'+':''}${change.toFixed(2)} percent from first to last; range $${low.toFixed(2)} to $${high.toFixed(2)}`;
+  const description=`${symbol} intraday prices on ${session}; ${points.length} ${sampled?'sampled':'saved'} points; ${change>=0?'+':''}${change.toFixed(2)} percent from first to last; range $${low.toFixed(2)} to $${high.toFixed(2)}`;
   return <svg className={'session-sparkline '+(points[points.length-1].close>=points[0].close?'up':'down')} viewBox="0 0 120 40"
     role="img" aria-label={description}>
     <title>{description}</title>

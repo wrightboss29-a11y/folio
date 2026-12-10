@@ -42,6 +42,16 @@ class NewsReadingTests(unittest.TestCase):
   self.research.mark_news_reading({**mark,'action':'unread'})
   self.assertEqual(self.research.news_archive(reading='read')['total'],0)
 
+ def test_same_url_records_each_show_the_other_company(self):
+  for symbol in ('NVDA','AMD'):
+   self.store.save_instrument({**self.store.instrument(symbol),'verified':True,'status':'watching'})
+  self.store.ingest_event({'id':'amd-same-url','symbol':'AMD','kind':'news','title':'A release','summary':'Follow-up',
+    'url':'https://example.com/story','published_at':dt.datetime.now(UTC).isoformat(),'occurs_at':None,'source':'Publisher'},notify=False)
+  items=self.research.news_archive(unique=False)['items']
+  by_symbol={item['symbol']:item for item in items}
+  self.assertEqual([item['symbol'] for item in by_symbol['NVDA']['shared_tickers']],['AMD'])
+  self.assertEqual([item['symbol'] for item in by_symbol['AMD']['shared_tickers']],['NVDA'])
+
  def test_news_page_filters_ignore_text_from_an_older_extractor(self):
   with self.store.db() as c:
    c.execute('INSERT INTO publisher_article_reads (origin,source_id,source_url,final_url,article_text,fetched_at,truncated) VALUES(?,?,?,?,?,?,?)',
