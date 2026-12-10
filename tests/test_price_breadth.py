@@ -80,6 +80,7 @@ class BreadthCase(unittest.TestCase):
         out = self.get()
         self.assertEqual((out['counted'], out['stale']), (2, ['OLD']))
         self.assertEqual(out['day']['up'], ['LAG', 'NEW'])
+        self.assertEqual(list(out['behind']), ['LAG'])  # counted, but with its own older date shown
         with self.assertRaises(ValueError):
             self.get('limit=5')
         self.assertIs(price_breadth.GET_ROUTES['/api/breadth'], price_breadth.get_breadth)

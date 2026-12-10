@@ -18,7 +18,7 @@ export default function PortfolioBigDays() {
   if (loading || !view) return null;
   return <section className="panel pbd-panel" aria-labelledby="pbd-title">
     <h2 id="pbd-title">Your holdings' biggest days</h2>
-    <p className="pbd-note">{view.start && view.end ? `${view.sessions} session-to-session changes from ${view.start} to ${view.end}, in the past year. ` : ''}The largest one-session rises and falls in the value of what you hold now.</p>
+    <p className="pbd-note">{view.start && view.end ? `${view.sessions} session-to-session changes from ${view.start} to ${view.end}, in the past year. ` : ''}The largest one-session rises and falls in the value of what you hold now, priced at today's quantities, so not a record of past performance.</p>
     {view.note && <MethodNote><p>{view.note}</p></MethodNote>}
     {view.reason ? <p className="pbd-note">{view.reason}</p> : <>
       {view.rises.length > 0 ? <Table id="pbd-rises" caption="Largest rises" rows={view.rises}/> : <p className="pbd-note">No rise between back-to-back sessions in this period.</p>}

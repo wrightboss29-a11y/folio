@@ -17,6 +17,7 @@ export default function PriceBreadth({ onCompany }: { onCompany?: (symbol: strin
           {grp.symbols.map((s, i) => <span key={s}>{i > 0 && ', '}{onCompany ? <button type="button" className="pbr-link" onClick={() => onCompany(s)}>{s}</button> : s}</span>)}</p>)}
       </details></li>)}
     </ul>}
+    {view.behind && <p className="pbr-note">Counted with an older latest close: {view.behind}.</p>}
     {view.stale.length > 0 && <p className="pbr-note">Left out, no saved close within 4 days of the newest: {view.stale.join(', ')}.</p>}
   </section>;
 }

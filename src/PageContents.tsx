@@ -9,7 +9,7 @@ function scan(root: HTMLElement): HeadingInfo[] {
   const found = Array.from(root.querySelectorAll<HTMLHeadingElement>('h2'))
     .filter(h => !h.closest('.pgc, dialog, [role="dialog"], [hidden]') && h.closest('.panel, section'))
     .map(h => {
-      const text = headingLabel(h.textContent);
+      const text = headingLabel(Array.from(h.childNodes, n => n.nodeType === Node.TEXT_NODE || (n instanceof Element && n.tagName !== 'SPAN') ? n.textContent : '').join(''));
       if (text && !h.id) h.id = uniqueId(text, taken);
       return { id: h.id, text };
     });
@@ -31,7 +31,7 @@ export default function PageContents() {
     };
     // Panels load lazily: rescan (debounced) whenever the content tree changes.
     const observer = new MutationObserver(() => { window.clearTimeout(timer); timer = window.setTimeout(update, 250); });
-    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    observer.observe(root, { childList: true, subtree: true });  // panels mount and unmount; live price text changes need no rescan
     update();
     const media = window.matchMedia(NARROW);
     const onMedia = () => setNarrow(media.matches);

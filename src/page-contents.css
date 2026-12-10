@@ -8,5 +8,5 @@
 .pgc-details { width: 100%; min-width: 0; }
 .pgc-summary { cursor: pointer; color: #26342c; font-weight: 600; }
 .pgc-details[open] .pgc-list { margin-top: 8px; }
-#main-content h2[id] { scroll-margin-top: 80px; }
+#main-content h2[id] { scroll-margin-top: 12px; }
 #main-content h2[id]:focus-visible { outline: 2px solid #26342c; outline-offset: 2px; }

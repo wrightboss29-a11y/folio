@@ -1,6 +1,6 @@
 export type BreadthGroup = { label: string; symbols: string[] };
 export type BreadthLine = { key: string; summary: string; groups: BreadthGroup[] };
-export type BreadthView = { asOf: string | null; counted: number; stale: string[]; lines: BreadthLine[] };
+export type BreadthView = { asOf: string | null; counted: number; stale: string[]; behind: string; lines: BreadthLine[] };
 
 const date = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const list = (v: unknown): string[] | null => Array.isArray(v) && v.every(s => typeof s === 'string' && s) ? v as string[] : null;
@@ -25,10 +25,12 @@ export function breadthView(data: unknown): BreadthView | null {
   const lines: BreadthLine[] = [
     { key: 'day', summary: `${up.length} up · ${down.length} down · ${same.length} unchanged of ${up.length + down.length + same.length} with back-to-back closes`,
       groups: [g('Up', up), g('Down', down), g('Unchanged', same), g('No back-to-back close', noPair)] },
-    { key: 'average', summary: `Above 50-session average: ${above.length} of ${above.length + notAbove.length}`,
+    { key: 'average', summary: `Above the average of their last 50 saved closes: ${above.length} of ${above.length + notAbove.length}`,
       groups: [g('Above', above), g('At or below', notAbove), g('Fewer than 50 saved closes', avgShort)] },
-    { key: 'extremes', summary: `New 20-session highs: ${highs.length} · lows: ${lows.length} of ${counted - extShort.length}`,
+    { key: 'extremes', summary: `Highest close of their last 20 saved closes: ${highs.length} · lowest: ${lows.length} of ${counted - extShort.length}`,
       groups: [g('Highs', highs), g('Lows', lows), g('Fewer than 20 saved closes', extShort)] },
   ];
-  return { asOf: date(d.as_of) ? d.as_of : null, counted, stale, lines };
+  const b = d.behind && typeof d.behind === 'object' ? Object.entries(d.behind as Record<string, unknown>).filter(([, v]) => date(v)) as [string, string][] : [];
+  const behind = b.map(([s, v]) => `${s} (${v.replace(/-/g, '\u2011')})`).join(', ');
+  return { asOf: date(d.as_of) ? d.as_of : null, counted, stale, behind, lines };
 }

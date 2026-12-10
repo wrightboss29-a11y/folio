@@ -24,7 +24,7 @@ def get_breadth(store, query):
     day = {'up': [], 'down': [], 'unchanged': [], 'no_back_to_back': []}
     avg = {'above': [], 'not_above': [], 'not_enough_history': []}
     ext = {'highs': [], 'lows': [], 'not_enough_history': []}
-    out = {'as_of': as_of, 'counted': 0, 'stale': [], 'day': day, 'average': avg, 'extremes': ext}
+    out = {'as_of': as_of, 'counted': 0, 'stale': [], 'behind': {}, 'day': day, 'average': avg, 'extremes': ext}
     if not as_of:
         return out
     last = dt.date.fromisoformat(as_of)
@@ -36,6 +36,8 @@ def get_breadth(store, query):
             out['stale'].append(symbol)
             continue
         out['counted'] += 1
+        if c[0][0] != as_of:
+            out['behind'][symbol] = c[0][0]  # counted with its own latest close, which is older than as_of
         now = c[0][1]
         if len(c) < 2 or not one_session(c[1][0], c[0][0], sessions):
             day['no_back_to_back'].append(symbol)
