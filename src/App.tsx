@@ -70,7 +70,7 @@ import { countdownLabel } from './eventCountdownLogic';
 import './event-countdown.css';
 import { CopyDiagnostics, WeekAhead } from './RoundTwoPanels';
 import { ExportNotes, GroupsToday } from './RoundFourPanels';
-import { ALERT_KIND_LABELS } from './alertsHealthLogic';
+import { ALERT_KIND_LABELS, thresholdText } from './alertsHealthLogic';
 import { RuleActivity } from './RuleActivity';
 import RuleThresholdEdit from './RuleThresholdEdit';
 import { findDuplicateRule, hasThreshold } from './ruleEditLogic';
@@ -595,7 +595,7 @@ function Rules({ data, onAdd, onToggle, onEdit, onDelete }: {
     onToggle: (r: Rule) => void;
     onEdit: (r: Rule, threshold: number) => Promise<boolean>;
     onDelete: (r: Rule) => void;
-}) { return <section className="panel"><div className="panel-heading"><div><h2>Alert rules</h2><p>Only confirmed, active instruments notify. Focused company rules match headline topics and can miss relevant releases. The all-releases rule also alerts on every connected issuer release while enabled.</p></div><button className="button secondary" onClick={onAdd}><Plus size={14}/>Add rule</button></div>{data.rules.slice().sort((a,b) => alertRuleOrder(a) - alertRuleOrder(b)).map(r => <div className="rule-row" key={r.id}><button className={cn('switch', !!r.enabled && 'on')} role="switch" aria-checked={!!r.enabled} aria-label={`Enable ${ruleLabel(r)}`} onClick={() => onToggle(r)}><span /></button><div><strong>{kinds[r.kind]}{r.threshold !== null ? ` · ${r.threshold}` : ''}</strong><small>{r.target_type === 'all' ? 'All confirmed companies' : r.target}</small><RuleActivity rule={r} alerts={data.alerts} instruments={data.instruments} timeZone={data.settings?.timezone} /></div>{hasThreshold(r.kind) && <RuleThresholdEdit rule={r} onSave={onEdit} />}<button className="icon-button" aria-label={`Delete ${ruleLabel(r)}`} onClick={() => onDelete(r)}><Trash2 size={14}/></button></div>)}</section>; }
+}) { return <section className="panel"><div className="panel-heading"><div><h2>Alert rules</h2><p>Only confirmed, active instruments notify. Focused company rules match headline topics and can miss relevant releases. The all-releases rule also alerts on every connected issuer release while enabled.</p></div><button className="button secondary" onClick={onAdd}><Plus size={14}/>Add rule</button></div>{data.rules.slice().sort((a,b) => alertRuleOrder(a) - alertRuleOrder(b)).map(r => <div className="rule-row" key={r.id}><button className={cn('switch', !!r.enabled && 'on')} role="switch" aria-checked={!!r.enabled} aria-label={`Enable ${ruleLabel(r)}`} onClick={() => onToggle(r)}><span /></button><div><strong>{kinds[r.kind]}{r.threshold !== null ? ` ${thresholdText(r.kind, r.threshold)}` : ''}</strong><small>{r.target_type === 'all' ? 'All confirmed companies' : r.target}</small><RuleActivity rule={r} alerts={data.alerts} instruments={data.instruments} timeZone={data.settings?.timezone} /></div>{hasThreshold(r.kind) && <RuleThresholdEdit rule={r} onSave={onEdit} />}<button className="icon-button" aria-label={`Delete ${ruleLabel(r)}`} onClick={() => onDelete(r)}><Trash2 size={14}/></button></div>)}</section>; }
 function Login({ onReady, initialError }: {
     onReady: () => Promise<void>;
     initialError: string;

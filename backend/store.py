@@ -465,14 +465,14 @@ class Store:
                 f'{symbol} moved above its prior observed session high',
                 f'Snapshot of ${close:,.4f} above the previously reported session high of ${old_high:,.4f}. '
                 f'Provider: {feed_name}. Observation time: {stamp.isoformat()}.',
-                f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+                f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',self.sole_rule(symbol,'intraday_high'))
         if previous is not None and fresh:
             move=(close/previous-1)*100
             if self.rule_matches(symbol,'daily_move',abs(move)):
                 self.create_alert(f'technical:{symbol}:daily_move:{day}',None,symbol,'daily_move',
                     f'{symbol} live move {move:+.2f}%',
                     f'Price snapshot at {stamp.isoformat()}: ${close:,.4f} versus prior close ${previous:,.4f} ({move:+.2f}%). This is an intraday reading, not a completed daily close. Source: {feed_name}. Price data alone does not establish the cause.',
-                    f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+                    f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',self.sole_rule(symbol,'daily_move',abs(move)))
         return True
     def put_financial_facts(self,symbol,facts):
         allowed={'revenue','operating_income','net_income','diluted_eps','operating_cash_flow','capital_expenditures','cash_and_equivalents','short_term_debt','long_term_debt','total_assets','shareholders_equity'}
@@ -515,6 +515,10 @@ class Store:
             match=r['target_type']=='all' or r['target_type']=='symbol' and r['target']==symbol or r['target_type']=='group' and r['target'] in i['groups']
             if match:matches.append(r)
         return matches
+    def sole_rule(self,symbol,kind,value=None):
+        """The one enabled rule this reading matches, or None when none or several do (an alert is linked to a rule only when exactly one is known)."""
+        hits=[r for r in self.matching_rules(symbol,kind) if self.rule_value(r,value)]
+        return hits[0] if len(hits)==1 else None
     def rule_matches(self,symbol,kind,value=None):
         return any(self.rule_value(r,value) for r in self.matching_rules(symbol,kind))
     @staticmethod
@@ -727,22 +731,22 @@ class Store:
                 self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,f'{symbol} · {kind.replace("_"," ")}',f'Daily close reading: {value:.2f}. {description}: {", ".join(str(r["threshold"]) for r in crossed)}. Data date {stamp}.',f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',crossed[0] if len(crossed)==1 else None)
         move=current['daily_pct']
         if move is not None and self.rule_matches(symbol,'daily_move',abs(move)):
-            self.create_alert(f'technical:{symbol}:daily_move:{stamp}',None,symbol,'daily_move',f'{symbol} daily move {move:+.2f}%',f'Completed daily close, {stamp}. The move is observed; its cause is not established by price data.','https://www.nasdaq.com/market-activity/stocks/'+symbol.lower())
+            self.create_alert(f'technical:{symbol}:daily_move:{stamp}',None,symbol,'daily_move',f'{symbol} daily move {move:+.2f}%',f'Completed daily close, {stamp}. The move is observed; its cause is not established by price data.','https://www.nasdaq.com/market-activity/stocks/'+symbol.lower(),self.sole_rule(symbol,'daily_move',abs(move)))
         if len(bars)>=252:
             previous=bars[-252:-1]
             for kind,key,extreme in [('high52','high',max),('low52','low',min)]:
                 boundary=extreme(b[key] for b in previous);value=bars[-1][key]
                 new_extreme=value>boundary if kind=='high52' else value<boundary
                 if new_extreme and self.rule_matches(symbol,kind):
-                    self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,f'{symbol} new 252-session {"high" if kind=="high52" else "low"}',f'{stamp}: {value:.2f}. Based on a 252-session rolling window, not calendar-day or intraday live coverage.','https://www.nasdaq.com/market-activity/stocks/'+symbol.lower())
+                    self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,f'{symbol} new 252-session {"high" if kind=="high52" else "low"}',f'{stamp}: {value:.2f}. Based on a 252-session rolling window, not calendar-day or intraday live coverage.','https://www.nasdaq.com/market-activity/stocks/'+symbol.lower(),self.sole_rule(symbol,kind))
         average=current['sma252'];previous_average=prior['sma252']
         if average is not None and previous_average is not None and ((prev<=previous_average and close>average) or (prev>=previous_average and close<average)) and self.rule_matches(symbol,'sma252_cross'):
             relation='above' if close>average else 'below'
-            self.create_alert(f'technical:{symbol}:sma252_cross:{stamp}',None,symbol,'sma252_cross',f'{symbol} closed {relation} its 52-week average',f'Daily close {close:.2f} · 252-session average {average:.2f} · {close/average*100-100:+.2f}% · {stamp}.',f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+            self.create_alert(f'technical:{symbol}:sma252_cross:{stamp}',None,symbol,'sma252_cross',f'{symbol} closed {relation} its 52-week average',f'Daily close {close:.2f} · 252-session average {average:.2f} · {close/average*100-100:+.2f}% · {stamp}.',f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',self.sole_rule(symbol,'sma252_cross'))
         for period in [20,50]:
             a=current[f'sma{period}'];b=prior[f'sma{period}'];kind=f'sma{period}_cross'
             if a is not None and b is not None and (prev<=b and close>a or prev>=b and close<a) and self.rule_matches(symbol,kind):
-                self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,f'{symbol} crossed its {period}-day average',f'Daily close {close:.2f} · SMA {a:.2f} · {stamp}',f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+                self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,f'{symbol} crossed its {period}-day average',f'Daily close {close:.2f} · SMA {a:.2f} · {stamp}',f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',self.sole_rule(symbol,kind))
         macd_values=(prior['macd'],prior['macd_signal'],current['macd'],current['macd_signal'])
         if all(value is not None for value in macd_values):
             old_line,old_signal,new_line,new_signal=macd_values
@@ -752,7 +756,7 @@ class Store:
                 self.create_alert(f'technical:{symbol}:{cross}:{stamp}',None,symbol,cross,
                     f'{symbol} MACD {direction} crossover',
                     f'Daily close signal: MACD {new_line:.4f} crossed its 9-period signal {new_signal:.4f} on {stamp}. Technical context only; this is not a price forecast.',
-                    f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+                    f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',self.sole_rule(symbol,cross))
         for kind,key,direction,condition in [
             ('bb_upper_cross','bb_upper20','above',lambda p,c,old,new: p<=old and c>new),
             ('bb_lower_cross','bb_lower20','below',lambda p,c,old,new: p>=old and c<new),
@@ -764,7 +768,7 @@ class Store:
                 self.create_alert(f'technical:{symbol}:{kind}:{stamp}',None,symbol,kind,
                     f'{symbol} daily close moved {direction} the 20-session Bollinger band',
                     f'Daily close {close:.2f} crossed {direction} the 20-session band at {new_band:.2f}{pct_text} on {stamp}. Bands use a 20-session average and two population standard deviations; this describes volatility context, not a forecast.',
-                    f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
+                    f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}',self.sole_rule(symbol,kind))
     def snapshot(self,moment=None):
         instruments=self.instruments();bars_by_symbol=self.bars_for_symbols(i['symbol'] for i in instruments)
         positions={p['symbol']:p for p in self.rows('SELECT * FROM positions')};live=self.live_quotes();total=0;priced=0;stale=0;cost=0;unrealized=0;daily=0;day_count=0;oldest_at=None;newest_at=None
