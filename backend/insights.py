@@ -14,7 +14,7 @@ import secrets
 import urllib.parse
 from zoneinfo import ZoneInfo
 
-from . import alert_rule_stats, coverage_gaps, portfolio_benchmark, portfolio_big_days, portfolio_monthly, portfolio_sensitivity, price_big_moves, price_drawdowns, price_gaps, price_ranges, price_streaks, price_volatility
+from . import alert_rule_stats, coverage_gaps, portfolio_benchmark, portfolio_big_days, portfolio_monthly, portfolio_sensitivity, portfolio_up_down, price_big_moves, price_drawdowns, price_extremes, price_gaps, price_ranges, price_streaks, price_volatility
 from .indicators import finite
 from .store import RULE_KINDS, Store, UTC, now, parse_time
 
@@ -452,6 +452,7 @@ GET_ROUTES = {'/api/notes': get_notes, '/api/saved-searches': get_saved_searches
               '/api/instruments/archived': archived_instruments, '/api/alert-cooldowns': get_cooldowns, '/api/alert-mutes': get_mutes,
               **alert_rule_stats.GET_ROUTES, **coverage_gaps.GET_ROUTES, **price_streaks.GET_ROUTES, **price_drawdowns.GET_ROUTES, **portfolio_benchmark.GET_ROUTES,
               **portfolio_monthly.GET_ROUTES, **price_gaps.GET_ROUTES, **price_big_moves.GET_ROUTES,
-              **portfolio_sensitivity.GET_ROUTES, **price_ranges.GET_ROUTES, **portfolio_big_days.GET_ROUTES, **price_volatility.GET_ROUTES}
+              **portfolio_sensitivity.GET_ROUTES, **price_ranges.GET_ROUTES, **portfolio_big_days.GET_ROUTES, **price_volatility.GET_ROUTES,
+              **price_extremes.GET_ROUTES, **portfolio_up_down.GET_ROUTES}
 POST_ROUTES = {'/api/notes': save_note, '/api/saved-searches': save_search, '/api/alert-cooldowns': save_cooldown, '/api/alert-mutes': save_mute,
                '/api/instruments/bulk': bulk_instruments, '/api/import/watchlist-csv': import_watchlist_csv}

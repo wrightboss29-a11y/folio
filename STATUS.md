@@ -1,3 +1,9 @@
+# December 10, 2026 — New highs and lows, up and down sessions by holding
+
+- Technicals: **New highs and lows** lists watched companies whose latest saved close is above (or below) every other close in their last 20, 60 or 250 saved sessions, under the longest of those, with the previous high or low and its date (`GET /api/extremes`). Sessions with no saved close are not counted or filled in.
+- Portfolio: **Up and down sessions by holding** counts each holding's up, down and unchanged sessions over the past year, with the average move each way and the best and worst session (`GET /api/portfolio/up-down`). Only changes between back-to-back saved sessions count.
+- Read-only, no schema change, no new dependency. Not checked against real holdings or real prices.
+
 # December 7, 2026 — Opening gaps and biggest moves skip missing sessions
 
 - **Opening gaps**, **Biggest single-session moves** and **How your holdings move with SPY** no longer count a change across a missing weekday as one session: when any symbol has a saved session date between the two bars (or they are more than 4 calendar days apart), the change is skipped. Same rule as the two new panels below. A weekday with no saved bar for any symbol still can't be told from a holiday.

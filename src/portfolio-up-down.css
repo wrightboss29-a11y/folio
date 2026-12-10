@@ -1,0 +1,13 @@
+.pud-panel{padding:18px 20px;margin:12px 0;min-width:0}
+.pud-panel h2{margin:0 0 6px}
+html:not(#m) .pud-panel h2{font:400 19px/1.3 Georgia,serif;color:#40563a}
+.pud-note{font-size:12px;color:#5c675a;margin:6px 0 10px;line-height:1.5}
+.pud-scroll{overflow-x:auto;max-width:100%}
+.pud-table{width:100%;border-collapse:collapse;font-size:13px}
+.pud-table th,.pud-table td{padding:7px 10px 7px 0;text-align:left;border-top:1px solid #e6ebe2;font-variant-numeric:tabular-nums;vertical-align:baseline}
+.pud-table thead th{border-top:0;font-size:12px;color:#5c675a;font-weight:600;white-space:nowrap}
+.pud-table tbody th{font-size:inherit;font-weight:600;color:#26342c}
+.pud-table td.pud-num,.pud-table th.pud-num{text-align:right;white-space:nowrap;padding-right:0}
+.pud-table td.pud-num+td.pud-num,.pud-table th.pud-num+th.pud-num{padding-left:14px}
+.pud-sub{display:block;white-space:normal;font-weight:400;font-size:12px;color:#5c675a;max-width:30ch;overflow-wrap:anywhere}
+@media (max-width:480px){.pud-panel{padding:14px}.pud-table{font-size:12px}}
