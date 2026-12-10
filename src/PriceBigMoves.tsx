@@ -1,4 +1,5 @@
 import { useFolioJson } from './useFolioJson';
+import MethodNote from './MethodNote';
 import { bigMovesView, type BigMoveRow } from './priceBigMovesLogic';
 import './price-big-moves.css';
 
@@ -21,7 +22,8 @@ export default function PriceBigMoves({ onCompany }: { onCompany?: (symbol: stri
   if (loading || !view) return null;
   return <section className="panel pbm-panel" aria-labelledby="pbm-title">
     <h2 id="pbm-title">Biggest single-session moves</h2>
-    <p className="pbm-note">{view.asOf ? `Saved daily closes up to ${view.asOf}. ` : ''}The largest changes from one saved session's close to the next over the last year, across watched companies; a company can appear more than once. A change is skipped when the two closes are more than 4 days apart or another company has a saved session between them, since it would span a missing session. Closes are as the price source adjusted them, so a split the source has not adjusted would look like a big move.</p>
+    <p className="pbm-note">{view.asOf ? `Saved daily closes up to ${view.asOf}. ` : ''}The largest one-session rises and falls among watched companies over the last year.</p>
+    <MethodNote><p>The largest changes from one saved session's close to the next over the last year, across watched companies; a company can appear more than once. A change is skipped when the two closes are more than 4 days apart or another company has a saved session between them, since it would span a missing session. Closes are as the price source adjusted them, so a split the source has not adjusted would look like a big move.</p></MethodNote>
     <div className="pbm-cols">
       <MoveTable title="Largest rises" rows={view.up} empty="No rise between saved sessions yet." onCompany={onCompany} />
       <MoveTable title="Largest falls" rows={view.down} empty="No fall between saved sessions yet." onCompany={onCompany} />
