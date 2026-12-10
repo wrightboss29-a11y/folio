@@ -185,7 +185,7 @@ async function uiAudit(playwright) {
       if (name === 'Alerts' && !(await page.getByRole('heading', { name: 'Rules that fired' }).count())) missing('Alerts: Rules that fired panel');
       if (name === 'Technicals' && !(await page.getByRole('heading', { name: 'Volume vs 20-session average' }).count())) missing('Technicals: Volume vs 20-session average panel');
       if (name === 'Technicals' && !(await page.getByRole('heading', { name: 'Deepest falls in the last year' }).count())) missing('Technicals: Deepest falls in the last year panel');
-      for (const h of ['Opening gaps', 'Biggest single-session moves', 'Unusually wide sessions', 'How jumpy each company is now', 'New highs and lows']) if (name === 'Technicals' && !(await page.getByRole('heading', { name: h }).count())) missing(`Technicals: ${h} panel`);
+      for (const h of ['Opening gaps', 'Biggest single-session moves', 'Unusually wide sessions', 'How jumpy each company is now', 'New highs and lows', 'Watchlist breadth']) if (name === 'Technicals' && !(await page.getByRole('heading', { name: h }).count())) missing(`Technicals: ${h} panel`);
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: 'Month by month' }).count())) missing('Portfolio: Month by month panel');
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: 'How your holdings move with SPY' }).count())) missing('Portfolio: How your holdings move with SPY panel');
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: "Your holdings' biggest days" }).count())) missing("Portfolio: Your holdings' biggest days panel");
