@@ -15,6 +15,11 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   bb_upper_cross: 'Daily close above upper Bollinger band', bb_lower_cross: 'Daily close below lower Bollinger band',
 };
 export const kindLabel = (kind: string) => ALERT_KIND_LABELS[kind] ?? kind;
+/** A rule threshold in the unit its kind uses: $ for prices, % for moves and drawdowns, × for volume ratios; a real minus sign. */
+export function thresholdText(kind: string, value: number): string {
+  const n = `${value < 0 ? '−' : ''}${Math.abs(value)}`;
+  return kind === 'price_above' || kind === 'price_below' ? `${value < 0 ? '−' : ''}$${Math.abs(value)}` : kind === 'daily_move' || kind === 'drawdown' ? `${n}%` : kind === 'volume' ? `${n}×` : n;
+}
 
 /** Range choices for /api/alerts/digest?days= (the service accepts 1 to 90). */
 export const DIGEST_RANGES = [7, 30, 90] as const;

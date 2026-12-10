@@ -1,9 +1,9 @@
 import type { Instrument } from './types';
 
-export type WatchlistFilter = 'all' | 'verified' | 'unverified' | 'sold' | 'gainers' | 'decliners' | 'oversold' | 'overbought';
+export type WatchlistFilter = 'all' | 'priced' | 'verified' | 'unverified' | 'sold' | 'gainers' | 'decliners' | 'oversold' | 'overbought';
 export type WatchlistSort = 'default' | 'symbol' | 'name' | 'price_high' | 'price_low' | 'move_high' | 'move_low' | 'rsi_low' | 'rsi_high';
 
-export const WATCHLIST_FILTERS: readonly WatchlistFilter[] = ['all', 'verified', 'unverified', 'sold', 'gainers', 'decliners', 'oversold', 'overbought'];
+export const WATCHLIST_FILTERS: readonly WatchlistFilter[] = ['all', 'priced', 'verified', 'unverified', 'sold', 'gainers', 'decliners', 'oversold', 'overbought'];
 export const WATCHLIST_SORTS: readonly WatchlistSort[] = ['default', 'symbol', 'name', 'price_high', 'price_low', 'move_high', 'move_low', 'rsi_low', 'rsi_high'];
 
 export const screenMetrics = [
@@ -17,6 +17,9 @@ export type ScreenMetric = typeof screenMetrics[number][0];
 export type ScreenComparison = 'above' | 'at_least' | 'below' | 'at_most';
 export type CustomScreen = { metric: ScreenMetric; comparison: ScreenComparison; threshold: string };
 
+/** A saved price reading exists (connected quote or daily close); dates may still be stale. */
+export const hasPrice = (item: Instrument) => [item.market_quote?.close, item.quote?.close].some(value => value != null && Number.isFinite(value));
+
 export function selectWatchlist(items: Instrument[], filter: WatchlistFilter, sort: WatchlistSort, screen?: CustomScreen | null): Instrument[] {
   const selected = items.filter(item => {
     const move = item.indicators.daily_pct, rsi = item.indicators.rsi14;
@@ -29,6 +32,7 @@ export function selectWatchlist(items: Instrument[], filter: WatchlistFilter, so
       if (screen.comparison === 'below' && !(value < threshold)) return false;
       if (screen.comparison === 'at_most' && !(value <= threshold)) return false;
     }
+    if (filter === 'priced') return item.status !== 'sold' && hasPrice(item);
     if (filter === 'verified') return item.status === 'watching' && item.verified;
     if (filter === 'unverified') return !item.verified && item.status !== 'sold';
     if (filter === 'sold') return item.status === 'sold';

@@ -10,6 +10,7 @@ export type BackupData = { name: string; bytes: number; created: string };
 import { isNum as num, signedFixed, usd as money } from './panelFormat.ts';
 import { formatBytes } from './serviceDetailsLogic.ts';
 import { shortDate } from './roundThreeLogic.ts';
+import { ALERT_KIND_LABELS } from './alertsHealthLogic.ts';
 
 const asOfText = (v: unknown) => typeof v === 'string' && v ? shortDate(v) : '';
 
@@ -47,7 +48,7 @@ export function alertStripView(data: AlertStatsData | null | undefined) {
   if (!data || !Array.isArray(data.by_day) || !num(data.total)) return null;
   const days = data.by_day.filter(d => d && typeof d.date === 'string' && num(d.count));
   const max = Math.max(1, ...days.map(d => d.count));
-  const kinds = Object.entries(data.by_kind || {}).filter(([, n]) => num(n) && n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([kind, count]) => ({ kind: kind.replaceAll('_', ' '), count }));
+  const kinds = Object.entries(data.by_kind || {}).filter(([, n]) => num(n) && n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([kind, count]) => ({ kind: ALERT_KIND_LABELS[kind] ?? kind.replaceAll('_', ' '), count }));  // the same names the rule list uses
   const span = num(data.days) ? data.days : days.length;
   const busiest = days.reduce<typeof days[number] | null>((best, d) => d.count > (best?.count ?? 0) ? d : best, null);
   const summary = `${data.total} alert${data.total === 1 ? '' : 's'} in the last ${span} days` + (busiest ? `; busiest day ${busiest.date} with ${busiest.count}.` : '.');

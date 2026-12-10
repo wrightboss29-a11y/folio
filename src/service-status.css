@@ -10,3 +10,6 @@
 .service-cap-on{color:#2f6b3a;font-weight:600}
 .service-cap-off{color:#8a4b14;font-weight:600}
 @media (max-width:420px){.session-chip{font-size:11px;padding:2px 8px}}
+/* Inset rows and status lines to line up with the panel heading; the panel itself has no body padding. */
+.service-caps>.service-caps-list,.service-caps>.insight-empty{margin:0 20px 14px}
+.service-caps-list li:last-child{border-bottom:0}

@@ -27,7 +27,7 @@ export default function AlertsByCompany({ alerts, timezone, onCompany }: { alert
   return <section className="panel abc-panel" aria-label="Alerts by company">
     <h2>Alerts by company</h2>
     {!shown ? <p className="abc-note">No saved alerts yet</p> : <>
-      <p className="abc-note">Counts come from your latest {ALERTS_CAP} saved alerts ({shown} shown{oldest ? `, oldest ${oldest}` : ''}).{noSymbol ? ` ${noSymbol} without a company are not listed.` : ''}</p>
+      <p className="abc-note">Counts come from your latest {ALERTS_CAP} saved alerts ({shown} shown{oldest ? `, oldest ${oldest}` : ''}).{noSymbol ? ` ${noSymbol} ${noSymbol === 1 ? 'alert' : 'alerts'} without a company ${noSymbol === 1 ? 'is' : 'are'} not listed.` : ''}</p>
       {rows.length ? <div className="abc-scroll ux-scroll" tabIndex={0} role="region" aria-label="Companies with the most saved alerts">
         <table className="abc-table">
           <thead><tr><th scope="col">Company</th><th scope="col">Alerts</th><th scope="col">Unread</th><th scope="col">Latest</th>{muted && <th scope="col">Mute</th>}</tr></thead>

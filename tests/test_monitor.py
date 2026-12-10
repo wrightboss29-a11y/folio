@@ -241,6 +241,7 @@ class StoreCase(unittest.TestCase):
         self.s.put_live_snapshot('NVDA',{**quote,'timestamp':(stamp+dt.timedelta(minutes=1)).isoformat()})
         alerts=self.s.rows("SELECT * FROM alerts WHERE kind='daily_move'")
         self.assertEqual(len(alerts),1);self.assertIn('intraday reading',alerts[0]['body']);self.assertIn('IEX',alerts[0]['body'])
+        self.assertEqual([r['rule_id'] for r in self.s.rows('SELECT rule_id FROM alert_sources WHERE alert_id=?',(alerts[0]['id'],))],['nvda-daily-move'])  # one rule matched: the alert is linked to it
     def test_duplicate_ingestion_and_restart(self):
         self.assertTrue(self.s.ingest_event(self.event()));self.assertFalse(self.s.ingest_event(self.event()));s2=Store(self.path)
         self.assertFalse(s2.ingest_event(self.event()));self.assertEqual(len(s2.snapshot()['alerts']),1)

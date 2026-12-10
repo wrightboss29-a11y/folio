@@ -69,7 +69,7 @@ export default function NotificationSetup({ quiet }: { quiet?: QuietHours }) {
       <div className="ns-actions">
         {enabled
           ? <button type="button" className="button secondary" onClick={turnOff}>Turn off desktop notifications</button>
-          : <button type="button" className="button" onClick={() => void turnOn()} disabled={busy !== '' || runtime === 'none'}>{busy === 'enable' ? 'Turning on…' : 'Turn on desktop notifications'}</button>}
+          : <button type="button" className="button primary" onClick={() => void turnOn()} disabled={busy !== '' || runtime === 'none'}>{busy === 'enable' ? 'Turning on…' : 'Turn on desktop notifications'}</button>}
         <button type="button" className="button secondary" onClick={() => void test()} disabled={busy !== '' || runtime === 'none'}>{busy === 'test' ? 'Sending…' : 'Send test notification'}</button>
       </div>
       {error && <p className="ns-result bad" role="alert">{error}</p>}
