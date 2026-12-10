@@ -1,0 +1,2 @@
+/* Long unbroken text (a headline or URL with no spaces) wraps inside its card instead of running past the panel edge. */
+.event-card h3, .alert-card h3, .event-card p, .alert-card p { overflow-wrap: anywhere; }

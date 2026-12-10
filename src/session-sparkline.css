@@ -9,7 +9,9 @@
 /* Compact variant for table cells and list rows. */
 .session-sparkline.session-sparkline-compact { width: 76px; height: 28px; padding: 2px 3px; }
 .session-sparkline-why { display: block; margin-top: 1px; font-size: 9px; opacity: .85; }
-.session-sparkline-empty.session-sparkline-compact { white-space: normal; width: auto; max-width: 100px; overflow-wrap: anywhere; padding: 3px 5px; font-size: 9px; }
+.session-sparkline-empty.session-sparkline-compact { white-space: nowrap; width: auto; max-width: none; padding: 3px 5px; font-size: 9px; }
+/* In a table cell the reason is read out (and shown on hover) instead of wrapping the cell to five lines. */
+html:not(#m) .session-sparkline-compact .session-sparkline-why { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 .market-benchmark-card .session-sparkline, .market-benchmark-card .session-sparkline-empty { grid-column: 1 / -1; }
 .market-screen-tiles .session-sparkline, .market-screen-tiles .session-sparkline-empty { grid-column: 1 / -1; }
 

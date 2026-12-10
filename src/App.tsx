@@ -360,6 +360,9 @@ export default function App() {
     const openSettings = (tab: string) => { setSettingsInitialTab(tab); navigate('Settings'); };
     useEffect(() => { if (view === 'Reports' && reportInitialSection) setReportInitialSection(null); }, [view, reportInitialSection]);
     useEffect(() => { if (data && group !== 'All groups' && !data.groups.includes(group)) setGroup('All groups'); }, [data, group]); // a group that was just removed must not keep filtering the list
+    // The chart starts on NVDA; when that has no saved price, open it on a held (else watched) company that has one, once per load.
+    const chartPicked = useRef(false);
+    useEffect(() => { if (chartPicked.current || !data) return; chartPicked.current = true; const watched = data.instruments.filter(i => i.status === 'watching' && i.quote); if (watched.some(i => i.symbol === selected)) return; const pick = watched.find(i => i.position) || watched[0]; if (pick) setSelected(pick.symbol); }, [data, selected]);
     const instruments = useMemo(() => data?.instruments.filter(i => (view !== 'Portfolio' || i.position) && i.status !== 'archived' && (group === 'All groups' || i.groups.includes(group)) && (`${i.symbol} ${i.name} ${i.groups.join(' ')}`).toLowerCase().includes(search.toLowerCase())) || [], [data, view, group, search]);
     const watchlistItems = useMemo(() => selectWatchlist(instruments, watchlistFilter, watchlistSort, watchlistScreen), [instruments, watchlistFilter, watchlistSort, watchlistScreen]);
     const analysisInstruments = useMemo(() => instruments.filter(i => i.verified && i.status === 'watching'), [instruments]);
