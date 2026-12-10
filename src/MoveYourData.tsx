@@ -45,7 +45,7 @@ export default function MoveYourData() {
       {summariseResult(result).map(l => <p key={l}>{l}</p>)}
       {result.skipped?.length > 0 && <ul>{result.skipped.slice(0, 50).map((s, i) => <li key={i}>{skippedLine(s)}</li>)}</ul>}
       {result.warnings?.length > 0 && <ul className="move-warn">{result.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
-      {result.dry_run && source && <button className="button" disabled={busy} onClick={apply}>Import now</button>}
+      {result.dry_run && source && <button className="button primary" disabled={busy} onClick={apply}>Import now</button>}
     </div>}
   </section>;
 }
