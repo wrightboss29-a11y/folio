@@ -20,5 +20,5 @@ export function summary(data: { days?: number; rules: unknown[] }): string {
   const n = rulesFiredRows(data, 'UTC')?.length ?? 0;
   const days = typeof data.days === 'number' && Number.isFinite(data.days) ? data.days : 30;
   const span = `${days} ${days === 1 ? 'day' : 'days'}`;
-  return n ? `${n} ${n === 1 ? 'rule' : 'rules'} raised alerts in the last ${span}` : `No rule-raised alerts in the last ${span}`;
+  return n ? `${n} ${n === 1 ? 'rule' : 'rules'} raised alerts in the last ${span}` : `No alerts in the last ${span} are linked to a single rule`;
 }
