@@ -21,7 +21,7 @@ export default function PortfolioBenchmark() {
       <p className="pvb-gap">{figures.gap}</p>{view?.ok && view.falls && <p className="pvb-gap">{view.falls}</p>}<p className="pvb-note" role={loading ? 'status' : undefined}>{figures.range}</p>
       {view?.ok && view.rows.length > 1 && <div className="pvb-scroll ux-scroll" tabIndex={0} role="region" aria-labelledby="pvb-each">
         <table className="pvb-table"><caption id="pvb-each">Each holding over the same dates</caption>
-          <thead><tr><th scope="col">Holding</th><th scope="col" className="pvb-num">Change</th><th scope="col" className="pvb-num">vs SPY, points</th><th scope="col" className="pvb-num">Adds to total, points</th></tr></thead>
+          <thead><tr><th scope="col">Holding</th><th scope="col" className="pvb-num">Change</th><th scope="col" className="pvb-num">vs SPY, points</th><th scope="col" className="pvb-num pvb-share" title="Points each holding adds to your holdings' total change">Share of change, pts</th></tr></thead>
           <tbody>{view.rows.map(r => <tr key={r.symbol}><th scope="row">{r.symbol}</th><td className="pvb-num">{r.change}</td><td className="pvb-num">{r.vs}</td><td className="pvb-num">{r.adds}</td></tr>)}</tbody></table></div>}</>}
     {view?.note && <p className="pvb-note">{view.note}</p>}
   </section>;
