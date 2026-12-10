@@ -37,7 +37,7 @@ export function RemovedHoldings({ onChanged }: { onChanged?: () => void | Promis
 }
 
 /** Saved undated company updates (headlines, filings), newest first, paged by the service cursor. */
-export function EventHistory() {
+export function EventHistory({ timezone }: { timezone?: string } = {}) {
   const [symbol, setSymbol] = useState('');
   const [draft, setDraft] = useState('');
   const [events, setEvents] = useState<HistoryEvent[]>([]);
@@ -80,7 +80,7 @@ export function EventHistory() {
     {inputError && <p id="hp-filter-error" className="hp-error" role="alert">{inputError}</p>}
     {state === 'loading' ? <p className="insight-empty" role="status">Loading saved events…</p>
       : events.length ? <ul className="r5-list hp-list">{events.map(ev => { const href = safePublisherUrl(ev.url);
-        return <li key={ev.id}><strong>{ev.symbol}</strong><span className="hp-meta">{fmtDay(ev.published_at)} · {ev.kind.replace(/_/g, ' ')}{ev.source ? ` · ${ev.source}` : ''}</span>
+        return <li key={ev.id}><strong>{ev.symbol}</strong><span className="hp-meta"><time className="hp-day" dateTime={ev.published_at}>{fmtDay(ev.published_at, timezone)}</time> · {ev.kind.replace(/_/g, ' ')}{ev.source ? ` · ${ev.source}` : ''}</span>
           <span className="hp-title">{href ? <a href={href} target="_blank" rel="noopener noreferrer">{ev.title}</a> : ev.title}</span></li>; })}</ul>
         : state !== 'error' && <p className="insight-empty">{symbol ? `No saved events for ${symbol}.` : 'No saved events yet. They appear after the first news and filing sync.'}</p>}
     {state === 'error' && <p className="hp-error" role="alert">{error} <button type="button" className="button secondary" onClick={() => void fetchPage(symbol, events.length ? cursor : null)}>Try again</button></p>}
