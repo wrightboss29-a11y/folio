@@ -10,6 +10,7 @@ import './theme-polish.css';
 import './text-wrap.css';
 import './alerts-polish.css';
 import './print.css';
+import './settings-reports-polish.css';
 import { base, isLocalMonitorAddress, native, setLocalMonitorAddress } from './api';
 import { startPresetSync } from './presetSync';
 const MarketScreen = lazy(() => import('./MarketScreen'));
