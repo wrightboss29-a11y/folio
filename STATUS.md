@@ -1,3 +1,9 @@
+# December 11, 2026 — Batch 4: four small fixes
+
+- **Settings:** the section tabs now move with the arrow, Home and End keys; the connections panel is titled "Connected sources" so it no longer shares its name with the "Source health" panel in the same tab.
+- **Updates:** the "Tracked companies" card opens Watchlists (it opened News).
+- **News:** the disabled "Analyze shown" button says why (AI off, nothing with enough saved text, or an analysis already running).
+
 # December 11, 2026 — Batch 2 polish and the Windows copy merged in
 
 - **Windows copy brought in:** the Folio from the Windows PC (Market-screen time-of-day volume and market-cap map, hourly moves, live Alpaca updates, portfolio imports, trades, cash and risk limits, diagnostics, publisher coverage, VWAP on the intraday chart, the guarded Windows launcher) is merged with this branch's work. Where both changed the same code, both are kept.
