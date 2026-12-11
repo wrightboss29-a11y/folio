@@ -1,0 +1,4 @@
+/* Market screen: tighter empty states and a scroll cue. Light-mode rules only (no colors); dark follows from the same rules. */
+.market-screen-tiles[data-more="true"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.market-screen-capmap.is-empty .market-cap-controls, .market-screen-capmap.is-empty .market-cap-legend { display: none; }
+.market-screen-volume.is-empty .market-volume-legend { display: none; }

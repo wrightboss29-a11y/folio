@@ -22,6 +22,7 @@ OFFICIAL_FEEDS=(
     ('GGLL','Google AI Blog · Alphabet underlying','https://blog.google/innovation-and-ai/technology/ai/rss/'),
     ('ORCL','Oracle Investor Relations','https://investor.oracle.com/rss/pressrelease.aspx'),
     ('META','Meta Newsroom','https://about.fb.com/news/feed/'),
+    ('NOW','ServiceNow Newsroom','https://newsroom.servicenow.com/rss/pressrelease.aspx'),
 )
 SUPPLEMENTAL_OFFICIAL_FEEDS=(
     ('META','Meta Investor Relations · Events','https://investor.atmeta.com/rss/event.aspx'),
@@ -29,6 +30,8 @@ SUPPLEMENTAL_OFFICIAL_FEEDS=(
 OFFICIAL_RESEARCH_FEEDS=(
     ('macro','Federal Reserve press releases','https://www.federalreserve.gov/feeds/press_all.xml'),
     ('news','DOE Nuclear Energy press releases','https://www.energy.gov/rss/ne/2282917'),
+    ('news','Federal Register · Industry and Security Bureau','https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=industry-and-security-bureau&order=newest'),
+    ('news','Natural Resources Canada news releases','https://api.io.canada.ca/io-server/gc/news/en/v2?dept=naturalresourcescanada&sort=publishedDate&orderBy=desc&publishedDate%3E=2021-07-23&pick=50&format=atom&atomtitle=Natural%20Resources%20Canada'),
     # NVIDIA's official RSS directory limits feeds to personal, non-commercial use.
     ('news','Official topic · NVIDIA Developer Blog','https://developer.nvidia.com/blog/feed'),
 )
@@ -79,6 +82,10 @@ def setup(store,companies,funds):
         if kind in ['etf','etn'] and symbol not in ['SGOV','XLU']:notes.append('Daily leveraged instrument. A multi-day return is not a fixed multiple of its underlying return. No trading instruction is generated.')
         profile={'snapshot_as_of':SNAPSHOT_DATE,'role':role(groups,symbol),'current_ownership_confirmed':False,'kind':kind,'underlying':UNDERLYINGS.get(symbol),'identity_status':state,'identity_sources':['https://www.sec.gov/files/company_tickers_exchange.json' if symbol in corp else 'https://www.sec.gov/files/company_tickers_mf.json'] if state=='verified' else [],'notes':notes,'sec_eligible':kind not in ['etf','etn'] and cik is not None}
         if symbol in PRIMARY:profile['identity_sources'].append(PRIMARY[symbol])
+        if symbol=='VCX':profile['identity_sources'].extend([
+            'https://fundrise.com/investor-update/1385/view',
+            'https://www.sec.gov/Archives/edgar/data/1867090/000199937126011950/fundrise-ncsra_033126.htm',
+        ])
         if symbol in mf:profile['fund_registration']={k:mf[symbol][k] for k in ['cik','seriesId','classId']}
         store.save_instrument({'symbol':symbol,'name':name,'groups':groups,'status':status,'verified':verified,'cik':cik})
         with store.db() as c:
@@ -126,6 +133,28 @@ def seed_official_feeds(store):
             added+=c.execute('INSERT OR IGNORE INTO feeds VALUES(?,?,?,?,1)',(id,symbol,url,label)).rowcount>0
     return added
 
+def seed_official_newsrooms(store):
+    """Add the verified Nebius newsroom once, respecting existing source choices."""
+    from .store import now
+    symbol='NBIS'
+    url='https://nebius.com/newsroom'
+    migration='seed-nebius-newsroom-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':
+        return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():
+            return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',
+                      (source_id,symbol,url,'Nebius official newsroom'))
+            c.execute('INSERT INTO company_newsroom_sources(feed_id) VALUES(?)',(source_id,))
+            added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
 def seed_official_research_feeds(store):
     """Install free macro and publisher feeds without changing saved user choices."""
     added=0
@@ -157,4 +186,207 @@ def seed_official_technical_feeds(store):
             if c.execute('SELECT 1 FROM research_feed_suppressions WHERE kind=? AND url=?',(kind,url)).fetchone():continue
             if c.execute('SELECT 1 FROM research_feeds WHERE label=?',(label,)).fetchone():continue
             added+=c.execute('INSERT OR IGNORE INTO research_feeds VALUES(?,?,?,?,1)',(id,label,kind,url)).rowcount>0
+    return added
+
+
+def seed_palantir_newsroom(store):
+    """Add the official investor source once without undoing the user's choices."""
+    from .store import now
+    symbol='PLTR';url='https://investors.palantir.com/news';migration='seed-palantir-newsroom-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'Palantir investor news'))
+            c.execute('INSERT INTO company_newsroom_sources(feed_id) VALUES(?)',(source_id,));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_micron_newsroom(store):
+    """Add the public Micron newsroom once, preserving existing source choices."""
+    from .store import now
+    symbol='MU';url='https://www.micron.com/about/press/news';migration='seed-micron-newsroom-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'Micron official newsroom'))
+            c.execute('INSERT INTO company_newsroom_sources(feed_id) VALUES(?)',(source_id,));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_oklo_newsroom(store):
+    """Add the public Oklo newsroom once, preserving existing source choices."""
+    from .store import now
+    symbol='OKLO';url='https://oklo.com/newsroom';migration='seed-oklo-newsroom-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'Oklo official newsroom'))
+            c.execute('INSERT INTO company_newsroom_sources(feed_id) VALUES(?)',(source_id,));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+LAM_PRESS_RSS='https://newsroom.lamresearch.com/bin/lamresearch/rss/feed?feedType=pressrelease'
+
+
+def seed_hims_snow_feeds(store):
+    """Add verified Hims and Snowflake investor RSS feeds without overriding choices."""
+    from .store import now
+    added=0
+    for symbol,url,label in (
+        ('HIMS','https://investors.hims.com/rss/PressRelease.aspx','Hims & Hers official investor RSS'),
+        ('SNOW','https://investors.snowflake.com/rss/PressRelease.aspx','Snowflake official investor RSS'),
+    ):
+        instrument=store.instrument(symbol)
+        if not instrument or not instrument['verified'] or instrument['status']!='watching':continue
+        migration='seed-'+symbol.lower()+'-rss-v1'
+        with store.db() as c:
+            if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():continue
+            if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+                source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+                c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,label));added+=1
+            c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_sofi_feed(store):
+    """Add SoFi's official investor RSS once without overriding saved choices."""
+    from .store import now
+    symbol='SOFI';url='https://investors.sofi.com/rss/PressRelease.aspx';migration='seed-sofi-rss-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'SoFi official investor RSS'));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_lam_feed(store):
+    """Add Lam Research's advertised official press-release RSS once."""
+    from .store import now
+    symbol='LRCX';url=LAM_PRESS_RSS;migration='seed-lam-rss-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'Lam Research official press RSS'));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_arista_feed(store):
+    """Add Arista's official press-release RSS once without overriding choices."""
+    from .store import now
+    symbol='ANET';url='https://www.arista.com/en/company/news/press-release-rss';migration='seed-arista-rss-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'Arista official press RSS'));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_aaoi_feed(store):
+    """Add Applied Optoelectronics' official investor RSS once."""
+    from .store import now
+    symbol='AAOI';url='https://investors.ao-inc.com/news-releases?pagetemplate=rss';migration='seed-aaoi-rss-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'Applied Optoelectronics investor RSS'));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_coreweave_feed(store):
+    """Add CoreWeave's official investor RSS once, preserving source choices."""
+    from .store import now
+    symbol='CRWV';url='https://investors.coreweave.com/rss/pressrelease.aspx';migration='seed-coreweave-rss-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'CoreWeave official investor RSS'));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_nuscale_feed(store):
+    """Add NuScale's advertised official RSS once without overriding source choices."""
+    from .store import now
+    symbol='SMR';url='https://www.nuscalepower.com/press-releases/rss.xml';migration='seed-nuscale-rss-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'NuScale official RSS'));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_ionq_newsroom(store):
+    """Add IonQ's official newsroom once without overriding source choices."""
+    from .store import now
+    symbol='IONQ';url='https://www.ionq.com/news';migration='seed-ionq-newsroom-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'IonQ official newsroom'))
+            c.execute('INSERT INTO company_newsroom_sources(feed_id) VALUES(?)',(source_id,));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
+    return added
+
+
+def seed_gevernova_feed(store):
+    """Add GE Vernova's public newsroom RSS once, respecting source choices."""
+    from .store import now
+    symbol='GEV';url='https://www.gevernova.com/news/subscribe/all/rss.xml';migration='seed-gevernova-rss-v1'
+    instrument=store.instrument(symbol)
+    if not instrument or not instrument['verified'] or instrument['status']!='watching':return False
+    with store.db() as c:
+        if c.execute('SELECT 1 FROM schema_migrations WHERE version=?',(migration,)).fetchone():return False
+        added=False
+        if not c.execute('SELECT 1 FROM feeds WHERE symbol=? OR url=?',(symbol,url)).fetchone():
+            source_id=hashlib.sha256((symbol+url).encode()).hexdigest()[:20]
+            c.execute('INSERT INTO feeds(id,symbol,url,label,enabled) VALUES(?,?,?,?,1)',(source_id,symbol,url,'GE Vernova newsroom RSS'));added=True
+        c.execute('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)',(migration,now()))
     return added

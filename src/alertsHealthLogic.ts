@@ -8,7 +8,7 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
   company_leadership: 'Leadership and board changes', company_capital: 'Dividends and capital actions',
   company_risks: 'Regulatory, clinical, financial and operations risks', company_ai_infrastructure: 'AI products and infrastructure',
   sector_nuclear: 'Nuclear sector milestone', earnings: 'Earnings reminder', macro: 'U.S. economic & Fed calendar',
-  rsi_below: 'RSI below', rsi_above: 'RSI above', daily_move: 'Daily move, either direction (%)', intraday_high: 'Price above the observed session high',
+  rsi_below: 'RSI below', rsi_above: 'RSI above', daily_move: 'Daily move, either direction (%)', intraday_high: 'Price above the observed session high', intraday_volume_pace: 'Intraday 15-minute volume pace above',
   high52: 'New 252-session high', low52: 'New 252-session low', price_above: 'Price above', price_below: 'Price below',
   volume: 'Volume ratio above', drawdown: 'Drawdown below', sma20_cross: '20-day average cross', sma50_cross: '50-day average cross',
   sma252_cross: '52-week average cross', macd_bullish_cross: 'MACD bullish crossover', macd_bearish_cross: 'MACD bearish crossover',
@@ -18,7 +18,7 @@ export const kindLabel = (kind: string) => ALERT_KIND_LABELS[kind] ?? kind;
 /** A rule threshold in the unit its kind uses: $ for prices, % for moves and drawdowns, × for volume ratios; a real minus sign. */
 export function thresholdText(kind: string, value: number): string {
   const n = `${value < 0 ? '−' : ''}${Math.abs(value)}`;
-  return kind === 'price_above' || kind === 'price_below' ? `${value < 0 ? '−' : ''}$${Math.abs(value)}` : kind === 'daily_move' || kind === 'drawdown' ? `${n}%` : kind === 'volume' ? `${n}×` : n;
+  return kind === 'price_above' || kind === 'price_below' ? `${value < 0 ? '−' : ''}$${Math.abs(value)}` : kind === 'daily_move' || kind === 'drawdown' ? `${n}%` : kind === 'volume' || kind === 'intraday_volume_pace' ? `${n}×` : n;
 }
 
 /** Range choices for /api/alerts/digest?days= (the service accepts 1 to 90). */

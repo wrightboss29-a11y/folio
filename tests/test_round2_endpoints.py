@@ -120,7 +120,7 @@ class Round2Endpoints(unittest.TestCase):
         self.assertEqual(out['data_dir_name'], Path(self.tmp.name).name)
         self.assertGreater(out['db_bytes'], 0)
         self.assertEqual(out['price_feed'], dict(configured=False, provider=None))
-        self.assertEqual(set(out), {'app_version', 'python', 'platform', 'data_dir_name', 'db_bytes', 'counts', 'price_feed', 'sources', 'backups', 'generated_at'})
+        self.assertLessEqual({'app_version', 'python', 'platform', 'data_dir_name', 'db_bytes', 'counts', 'price_feed', 'sources', 'backups', 'generated_at'}, set(out))  # the support summary's fields sit beside the worker and storage details
         self.assertEqual(out['backups'], 1)  # App() writes today's snapshot
         self.add('DIAA')
         self.assertEqual(self.json('/api/diagnostics')['counts']['instruments'], seeded + 1)

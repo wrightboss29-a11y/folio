@@ -1,0 +1,13 @@
+.top-of-book{box-sizing:border-box;width:100%;margin:8px 0;padding:10px 12px;border:1px solid rgba(148,163,184,.3);border-radius:10px;background:rgba(255,255,255,.035);color:inherit;font-size:12px;line-height:1.35}
+.top-of-book-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.top-of-book-side{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:3px 8px;min-width:0}
+.top-of-book-side>span{color:#aebbc9;font-size:11px}
+.top-of-book-side>strong{justify-self:end;font-variant-numeric:tabular-nums;color:#e9f0f7}
+.top-of-book-side>small{grid-column:1/-1;text-align:right;color:#98a6b5;font-size:10px}
+.top-of-book-summary{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:7px;font-variant-numeric:tabular-nums}
+.top-of-book-summary strong{color:#e9f0f7}
+.top-of-book-summary span,.top-of-book-meta,.top-of-book-note{color:#aebbc9;font-size:10px}
+.top-of-book-meta,.top-of-book-note{display:block;margin-top:3px}
+.top-of-book--stale .top-of-book-meta{color:#ffd18a}
+.top-of-book--compact{margin:5px 0;padding:7px 8px;border-radius:8px;font-size:11px}
+.top-of-book-unavailable{margin:6px 0;color:#aebbc9;font-size:11px}

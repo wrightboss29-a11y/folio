@@ -11,7 +11,7 @@ import './text-wrap.css';
 import './alerts-polish.css';
 import './print.css';
 import './settings-reports-polish.css';
-import { base, native } from './api';
+import { base, isLocalMonitorAddress, native, setLocalMonitorAddress } from './api';
 import { startPresetSync } from './presetSync';
 const MarketScreen = lazy(() => import('./MarketScreen'));
 // Dark is the default; the choice is remembered. Storage can be blocked (private mode), so never throw.
@@ -28,12 +28,12 @@ const printDone = () => { if (themeBeforePrint !== null) { applyTheme(themeBefor
 window.addEventListener('beforeprint', printLight);
 window.addEventListener('afterprint', printDone);
 window.matchMedia?.('print').addEventListener?.('change', e => (e.matches ? printLight() : printDone()));
-const inClaude = !!(window as unknown as { __FOLIO_CLAUDE__?: boolean }).__FOLIO_CLAUDE__;
-const isMarketScreen = new URLSearchParams(location.search).get('view') === 'screen' || (inClaude && location.hash === '#market-screen');
+const isMarketScreen = new URLSearchParams(location.search).get('view') === 'screen';
 if (isMarketScreen) document.documentElement.dataset.screen = 'true';
-const localMonitor = native && base === 'http://127.0.0.1:8766' && !isMarketScreen;
-const startup = localMonitor ? invoke('start_local_monitor')
-    .then(() => '', error => String(error || 'Could not start the local Folio monitor.')) : null;
+const desktopLocal = native && isLocalMonitorAddress(base) && !isMarketScreen;
+const startup = desktopLocal ? invoke<string>('start_local_monitor')
+    .then(address => { setLocalMonitorAddress(address); return ''; })
+    .catch(error => String(error || 'Could not start the local Folio monitor.')) : null;
 
 function FolioRoot() {
     const [restored, setRestored] = useState(false);
@@ -47,7 +47,7 @@ function FolioRoot() {
         window.addEventListener('storage', follow);
         return () => window.removeEventListener('storage', follow);
     }, []);
-    if (startupMessage === null) return <main className="loading-screen" role="status">Starting Folio…</main>;
+    if (startupMessage === null) return <main className="loading-screen" role="status">Starting Folio’s local monitor…</main>;
     if (isMarketScreen) return <Suspense fallback={<main role="status">Loading market screen…</main>}><MarketScreen/></Suspense>;
     return <>{startupMessage&&<div className="panel research-pad" role="alert"><strong>Folio could not start its local monitor.</strong> {startupMessage} <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div>}<App/>{restored&&<div className="preset-banner" role="status">Preferences restored from your saved copy — reload to apply <button className="button secondary" onClick={()=>location.reload()}>Reload</button></div>}<button type="button" className="folio-theme-switch" onClick={() => {
         const next = theme === 'dark' ? 'light' : 'dark';
@@ -56,7 +56,7 @@ function FolioRoot() {
         setTheme(next);
     }}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button></>;
 }
-if ('serviceWorker' in navigator && !native && !inClaude)
+if ('serviceWorker' in navigator && !native)
     window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { }); });
 createRoot(document.getElementById('root')!).render(<React.StrictMode><FolioRoot /></React.StrictMode>);
 if (native)

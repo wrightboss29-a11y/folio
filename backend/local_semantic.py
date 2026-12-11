@@ -55,7 +55,7 @@ class LocalSemanticNews:
                 'SELECT COUNT(*) FROM semantic_news_index').fetchone()[0], INDEX_LIMIT)
 
     def start(self):
-        threading.Thread(target=self.run, daemon=True, name='folio-local-semantic-news').start()
+        self.thread=threading.Thread(target=self.run, daemon=True, name='folio-local-semantic-news');self.thread.start()
 
     def status(self):
         with self._lock:

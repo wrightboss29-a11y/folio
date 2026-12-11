@@ -313,6 +313,12 @@ class StoreCase(unittest.TestCase):
         atom=b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Quarterly update</title><link href="https://example.com/update"/><updated>2026-10-17T10:00:00Z</updated><content type="html">&lt;p&gt;The company announced a new manufacturing agreement and expects delivery to begin next quarter.&lt;/p&gt;</content></entry></feed>'''
         event=feed_events(atom,'NVDA','IR')[0]
         self.assertIn('manufacturing agreement',event['summary'])
+    def test_atom_prefers_public_html_alternate_over_self_and_enclosure(self):
+        atom=b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Release</title><link rel="self" type="application/atom+xml" href="https://example.com/feed/item"/><link rel="enclosure" href="https://example.com/audio.mp3"/><link rel="alternate" type="application/pdf" href="https://example.com/release.pdf"/><link rel="alternate" type="text/html" href="https://example.com/news"/><updated>2026-10-17T10:00:00Z</updated></entry></feed>'''
+        self.assertEqual(feed_events(atom,'NVDA','IR')[0]['url'],'https://example.com/news')
+    def test_atom_does_not_use_an_unsafe_alternate_or_fall_back_to_self(self):
+        atom=b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Release</title><link rel="self" href="https://example.com/feed"/><link rel="alternate" href="https://127.0.0.1/private"/><updated>2026-10-17T10:00:00Z</updated></entry></feed>'''
+        self.assertEqual(feed_events(atom,'NVDA','IR'),[])
     def test_private_source_rejected(self):
         for u in ['http://example.com','https://localhost/x','https://127.0.0.1/x','https://192.168.1.1','https://[::1]','https://user:pass@example.com','https://pc.ts.net','https://127.1/','https://2130706433/','https://0x7f.0.0.1/','https://localhost./']:
             with self.assertRaises(ValueError,msg=u):public_url(u)
@@ -642,6 +648,7 @@ class ApiCase(unittest.TestCase):
         health=response['payload']
         self.assertTrue(health['ok'])
         self.assertEqual(health['version'],'0.3.0')
+        self.assertEqual(health['api_revision'],2)
         self.assertEqual(health['article_reader_version'],ARTICLE_TEXT_VERSION)
     def test_local_session_and_state(self):
         code,d=self.call('/api/local-session',{});self.assertEqual(code,200);code,s=self.call('/api/state',token=d['token']);self.assertEqual(code,200);self.assertIn('instruments',s)

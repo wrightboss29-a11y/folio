@@ -1,14 +1,15 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { request } from './api';
 import { marketPriceFeedInfo } from './marketPriceFeed';
+import TopOfBook from './TopOfBook';
 import type { Bar, Instrument } from './types';
 import './company-quote-preview.css';
 
 const cache = new Map<string, { until:number; data:Promise<{bars:Bar[]}> }>();
 
-export function QuotePreviewTarget({instrument,onOpen,children,className,title,label}:{
-  instrument:Instrument;onOpen:(symbol:string)=>void;children:ReactNode;className?:string;title?:string;label?:string;
+export function QuotePreviewTarget({instrument,onOpen,children,className,title,label,style}:{
+  instrument:Instrument;onOpen:(symbol:string)=>void;children:ReactNode;className?:string;title?:string;label?:string;style?:CSSProperties;
 }) {
   const anchor=useRef<HTMLButtonElement>(null);
   const id=useId();
@@ -31,7 +32,7 @@ export function QuotePreviewTarget({instrument,onOpen,children,className,title,l
       const element=anchor.current;
       if(!element)return;
       const rect=element.getBoundingClientRect();
-      setPosition({left:Math.max(8,Math.min(rect.left,window.innerWidth-306)),top:rect.bottom+175<window.innerHeight?rect.bottom+6:Math.max(8,rect.top-170)});
+      setPosition({left:Math.max(8,Math.min(rect.left,window.innerWidth-306)),top:rect.bottom+235<window.innerHeight?rect.bottom+6:Math.max(8,rect.top-230)});
       let entry=cache.get(chartKey);
       if(!entry||entry.until<Date.now()){
         const data=request<{bars:Bar[]}>(`/api/${feed?'intraday':'history'}/${encodeURIComponent(symbol)}`);
@@ -63,7 +64,7 @@ export function QuotePreviewTarget({instrument,onOpen,children,className,title,l
   const price=quote?.close??instrument.quote?.close;
   const move=instrument.indicators.daily_pct;
   return <>
-    <button type="button" ref={anchor} className={className} title={title} aria-label={label} aria-describedby={visible&&position?id:undefined}
+    <button type="button" ref={anchor} className={className} title={title} aria-label={label} style={style} aria-describedby={visible&&position?id:undefined}
       onPointerEnter={event=>{if(event.pointerType!=='touch'){setDismissed(false);setHover(true);}}}
       onPointerLeave={()=>{setHover(false);if(!focus)setPosition(null);}}
       onFocus={()=>{setDismissed(false);setFocus(true);}} onBlur={()=>{setFocus(false);if(!hover)setPosition(null);}}
@@ -71,6 +72,7 @@ export function QuotePreviewTarget({instrument,onOpen,children,className,title,l
     {visible&&position&&createPortal(<div id={id} role="tooltip" className="company-quote-preview" style={position}>
       <strong>{symbol} · {instrument.name}</strong>
       <div><b>{price==null?'—':`$${price.toFixed(2)}`}</b> <span className={move==null?'':move>=0?'positive':'negative'}>{move==null?'':`${move>0?'+':''}${move.toFixed(2)}%`}</span></div>
+      <TopOfBook quote={quote} compact/>
       {points.length>1?<svg viewBox="0 0 258 40" role="img" aria-label="Recent saved closing prices"><polyline fill="none" stroke="currentColor" strokeWidth="2" points={points.map((value,index)=>`${2+index*254/(points.length-1)},${high===low?20:37-(value-low)*34/(high-low)}`).join(' ')}/></svg>:<small>{loading?'Loading price history…':'No recent chart points saved'}</small>}
       <small>{feed?marketPriceFeedInfo(feed).clockLabel:'Daily price history'} · RSI {instrument.indicators.rsi14?.toFixed(1)||'—'} · 50-day avg {instrument.indicators.sma50?.toFixed(2)||'—'}</small>
       <small>Open for the full chart and company details</small>
