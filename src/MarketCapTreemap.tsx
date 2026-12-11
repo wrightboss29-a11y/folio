@@ -6,6 +6,7 @@ import { marketPriceFeedInfo, type MarketPriceFeed } from './marketPriceFeed';
 import { squarifyMarketCaps } from './marketCapTreemapLayout';
 import type { Instrument } from './types';
 import './market-screen.css';
+import './market-screen-compact.css';
 
 type MarketCapItem = {
   symbol: string; name: string; groups: string[]; market_cap_estimate: number;
@@ -81,7 +82,7 @@ export default function MarketCapTreemap({ instruments, onCompany }: {
   const feedInfo = data ? marketPriceFeedInfo(data.feed) : null;
   const exclusionCount = Object.values(data?.excluded || {}).reduce((sum, count) => sum + count, 0);
 
-  return <section className="market-screen-capmap" aria-label="Estimated market-cap treemap">
+  return <section className={`market-screen-capmap${data && !data.items.length ? ' is-empty' : ''}`} aria-label="Estimated market-cap treemap">
     <header><div><h2>Market-cap map</h2><p>Tile area represents estimated company value; color shows the saved daily price change.</p></div>
       <button type="button" onClick={() => setRevision(value => value + 1)} disabled={loading}><RefreshCw size={14} className={loading ? 'spin' : ''}/>{loading ? 'Updating…' : 'Refresh map'}</button>
     </header>

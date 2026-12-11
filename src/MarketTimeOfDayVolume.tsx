@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { request } from './api';
 import { marketPriceFeedInfo, type MarketPriceFeed } from './marketPriceFeed';
 import './market-screen.css';
+import './market-screen-compact.css';
 
 type VolumeBucket={start:string;end:string;ratio:number|null;symbols:number;baseline_sessions:number};
 type VolumeProfile={feed:MarketPriceFeed;session:string|null;as_of:string|null;is_live:boolean;symbols_total:number;symbols_current:number;symbols_with_baseline:number;lookback_sessions:number;bucket_minutes:number;buckets:VolumeBucket[];note:string};
@@ -14,7 +15,7 @@ function easternTime(value:string|null){
 }
 
 function VolumeLine({buckets}:{buckets:VolumeBucket[]}){
- const width=820,height=230,left=54,right=18,top=14,bottom=38,plotWidth=width-left-right,plotHeight=height-top-bottom;
+ const width=820,height=170,left=54,right=18,top=14,bottom=38,plotWidth=width-left-right,plotHeight=height-top-bottom;
  const values=buckets.flatMap(item=>item.ratio==null?[]:[item.ratio]);
  const maxY=Math.max(2,Math.min(8,Math.ceil(Math.max(...values,1.2))));
  const x=(index:number)=>left+(buckets.length<=1?0:index*plotWidth/(buckets.length-1));
@@ -57,7 +58,7 @@ export default function MarketTimeOfDayVolume(){
  },[revision]);
  const ratios=profile?.buckets.filter(bucket=>bucket.ratio!=null)||[];
  const feedInfo=profile?marketPriceFeedInfo(profile.feed):null;
- return <section className="market-screen-volume" aria-label="Time-of-day volume profile">
+ return <section className={`market-screen-volume${profile&&!loading&&!ratios.length?' is-empty':''}`} aria-label="Time-of-day volume profile">
   <header><div><h2>Time-of-day volume</h2><p>For each ticker, compare this 15-minute period with its own recent volume at the same time. The line is the median across matched tickers.</p></div><button type="button" onClick={()=>setRevision(value=>value+1)} disabled={loading}><RefreshCw size={14} className={loading?'spin':''}/>{loading?'Updating…':'Refresh profile'}</button></header>
   <div className="market-volume-meta" aria-live="polite"><span>{profile?.session?(profile.is_live?'Current session':'Latest saved session')+' · '+profile.session:'Loading saved sessions…'}</span><span>{feedInfo?.clockLabel||'Selected price feed'}{profile?.as_of?` · as of ${easternTime(profile.as_of)} ET`:''}</span><span>{profile?`${profile.symbols_with_baseline} of ${profile.symbols_total} tickers with a matched baseline · ${profile.lookback_sessions} prior sessions available`:'Matching saved bars required'}</span></div>
   {error&&<p className="market-volume-error" role="status">{error}{profile?' · showing the last saved profile':''}</p>}

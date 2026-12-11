@@ -5,6 +5,7 @@ import MarketBenchmarkStrip from './MarketBenchmarkStrip';
 import { BreadthChip } from './InsightPanels';
 import { WatchlistMovers } from './RoundTwoPanels';
 import MarketSessionBadge from './MarketSessionBadge';
+import TileRow from './TileRow';
 import AfterHoursMove from './AfterHoursMove';
 import SessionSparkline from './SessionSparkline';
 import MarketBreakdown from './MarketBreakdown';
@@ -649,7 +650,7 @@ export default function MarketScreen() {
     </details>}
     {!wall&&view!=='news'&&<details className="ms-pinned market-screen-prices" open={pinned.length>0||undefined}>
       <summary>Pinned tickers · {pinned.length} of {MAX_PINNED}</summary>
-      {pinnedItems.shown.length>0&&<div className="market-screen-tiles">{pinnedItems.shown.map(priceButton)}</div>}
+      {pinnedItems.shown.length>0&&<TileRow>{pinnedItems.shown.map(priceButton)}</TileRow>}
       <div className="ms-pinned-edit">
         <label>Pin a tracked company<select value="" onChange={event=>{if(event.target.value)togglePin(event.target.value);}} disabled={pinned.length>=MAX_PINNED}><option value="">Choose a ticker…</option>{pinnable.map(item=><option key={item.symbol} value={item.symbol}>{item.symbol} · {item.name}</option>)}</select></label>
         {pinned.map(symbol=><button type="button" key={symbol} className="ms-pin-chip" onClick={()=>togglePin(symbol)} aria-label={`Unpin ${symbol}`}>{symbol} ×</button>)}
@@ -683,7 +684,7 @@ export default function MarketScreen() {
         : id==='breakdown' ? <MarketBreakdown quietSource instruments={snapshot.instruments} sectorBenchmarks={snapshot.sector_benchmarks} timeZone={snapshot.settings.timezone} feed={selectedFeed} onCompany={setSelectedSymbol} onAddCompany={()=>window.location.assign('/?view=watchlists')}/>
         : id==='winners' || id==='losers' ? <section className="market-screen-prices"><header><h2>{PANEL_LABEL[id]}</h2><small>{latestSession || 'No session data'} · {id==='winners'?winners.length:losers.length} shown{moverUniverse.older>0&&` · ${moverUniverse.older} tracked ${moverUniverse.older===1?'name has':'names have'} an older price and ${moverUniverse.older===1?'is':'are'} not ranked`}</small>{!wall&&<button type="button" className="text-button" disabled={!(id==='winners'?winners:losers).length} onClick={()=>void copyMovers(id,id==='winners'?winners:losers)} title="Copy this list as CSV text for a spreadsheet">Copy CSV</button>}</header>
           {copyNote?.id===id&&<small role="status">{copyNote.text}</small>}
-          <div className="market-screen-tiles">{(id==='winners'?winners:losers).map(priceButton)}</div>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
+          <TileRow>{(id==='winners'?winners:losers).map(priceButton)}</TileRow>{!(id==='winners'?winners:losers).length && <p>{ranked.length?'No stocks match the current filters.':'No comparable prices yet.'}</p>}
         </section> : id==='heatmap' ? <section className="market-screen-map"><MarketHeatmap instruments={snapshot.instruments} onCompany={setSelectedSymbol} defaultOpen/></section>
         : id==='volume' ? <Suspense fallback={<section className="market-screen-volume"><p>Loading time-of-day volume…</p></section>}><MarketTimeOfDayVolume/></Suspense>
         : id==='cap' ? <Suspense fallback={<section className="market-screen-capmap"><p>Loading market-cap map…</p></section>}><MarketCapTreemap instruments={snapshot.instruments} onCompany={setSelectedSymbol}/></Suspense>
