@@ -19,11 +19,3 @@
 .after-hours-move[data-state="unavailable"] { border-left-color: var(--muted, #7d8995); }
 @media (max-width: 540px) { .after-hours-move { align-items: flex-start; flex-direction: column; gap: 5px; } .after-hours-move-value { text-align: left; } }
 
-html[data-theme="dark"]:not([data-screen="true"]) .after-hours-move {
-  background: #e8eef5;
-  border-color: #cbd6e3;
-  color: #172a40;
-}
-html[data-theme="dark"]:not([data-screen="true"]) .after-hours-move small { color: #293e54; }
-html[data-theme="dark"]:not([data-screen="true"]) .after-hours-move-value.positive { color: #155b38; }
-html[data-theme="dark"]:not([data-screen="true"]) .after-hours-move-value.negative { color: #8a303b; }

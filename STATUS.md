@@ -1,3 +1,13 @@
+# December 11, 2026 — Batch 2 polish and the Windows copy merged in
+
+- **Windows copy brought in:** the Folio from the Windows PC (Market-screen time-of-day volume and market-cap map, hourly moves, live Alpaca updates, portfolio imports, trades, cash and risk limits, diagnostics, publisher coverage, VWAP on the intraday chart, the guarded Windows launcher) is merged with this branch's work. Where both changed the same code, both are kept.
+- **Batch 2 (29 polish changes, PR 2):** alerts link to the rule that fired them, watchlist "has a price reading" screen, News/Events times in the settings timezone, arrow-key tabs, tabs that wrap at 380px, Settings layout no longer squeezed into one narrow column, readable small text.
+- **Market screen:** the time-of-day volume and market-cap map also appear in the Movers view and the wall display.
+- **Dark theme:** the imported Diagnostics and After-hours styles had rules written for the removed invert filter (bright boxes in dark mode); those are gone and the generated dark twin applies. Small grey text in Diagnostics and publisher coverage is darker.
+- **Alerts:** the 15-minute volume pace rule has a name and a × unit like the other volume rule.
+- **Tests:** raw-socket server tests send `Connection: close` (the service now keeps connections open). `/api/diagnostics` returns the support-summary fields next to the worker and storage details.
+- **Not verified:** the installers and Windows launcher were not run on a Windows PC here; the three `hooks.test.mjs` protect-data tests fail only when the repo sits under /tmp.
+
 # December 10, 2026 — Batch 1: page contents, watchlist breadth, tidier panels
 
 - **On this page:** Portfolio and Technicals open with a jump list of their panels (collapsed on phones).
