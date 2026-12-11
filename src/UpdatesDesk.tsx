@@ -15,7 +15,7 @@ const date=(value:string)=>{const d=new Date(value);return Number.isFinite(d.get
 const percent=(value:number|null|undefined)=>value==null||!Number.isFinite(value)?'—':`${value>0?'+':''}${value.toFixed(2)}%`;
 const freshness=(source:Source,now:number)=>{const status=sourceFreshness(source,now);return status==='fresh'?'Fresh':status==='stale'?'Stale':status==='paused'?'Paused':status==='partial'?'Partial':status==='setup'?'Setup needed':status==='error'?'Needs attention':status==='retrying'?'Retrying':'Waiting for first check';};
 
-function UpdatesDesk({data,busy,onRefresh,onNews,onAlerts,onEvents,onMarketSettings}:{data:Snapshot;busy:boolean;onRefresh:()=>void;onNews:(symbol?:string)=>void;onAlerts:()=>void;onEvents:()=>void;onMarketSettings:()=>void}){
+function UpdatesDesk({data,busy,onRefresh,onNews,onAlerts,onEvents,onWatchlists,onMarketSettings}:{data:Snapshot;busy:boolean;onRefresh:()=>void;onNews:(symbol?:string)=>void;onAlerts:()=>void;onEvents:()=>void;onWatchlists:()=>void;onMarketSettings:()=>void}){
  const [scope,setScope]=useState<Scope>('all'),[windowDays,setWindowDays]=useState(7),[query,setQuery]=useState('');
  const [shown,setShown]=useState(30);
  useEffect(()=>setShown(30),[scope,windowDays,query]);
@@ -39,7 +39,7 @@ function UpdatesDesk({data,busy,onRefresh,onNews,onAlerts,onEvents,onMarketSetti
  return <div className="updates-desk">
   <section className="updates-hero panel"><div><div className="eyebrow">YOUR SAVED MARKET ACTIVITY</div><h2>Recent changes, in one place.</h2><p>Company updates, filings, available price readings, alerts and source health from your Folio records. Nearby events and moves are context, not evidence of cause.</p></div><div className="updates-actions"><button className="button secondary" disabled={busy} onClick={onRefresh}><RefreshCw size={15}/>{busy?'Checking…':'Refresh sources'}</button><button className="button primary" onClick={()=>onNews()}><BookOpen size={15}/>Open News</button></div></section>
   <section className="updates-metrics" aria-label="Market activity summary">
-   <button className="updates-metric" onClick={()=>onNews()}><span>Tracked companies</span><strong>{verified}</strong><small>verified and watched</small></button>
+   <button className="updates-metric" onClick={()=>onWatchlists()}><span>Tracked companies</span><strong>{verified}</strong><small>verified and watched</small></button>
    <button className="updates-metric" onClick={()=>onNews()}><span>Saved updates</span><strong>{windowEvents.length}</strong><small>within the last {windowDays} days</small></button>
    <button className="updates-metric" onClick={onAlerts}><span>Unread alerts</span><strong>{unread}</strong><small>not currently snoozed</small></button>
    <button className="updates-metric" onClick={()=>onMarketSettings()}><span>Source checks</span><strong>{fresh}<i> / {data.sources.length}</i></strong><small>recent successful checks</small></button>
