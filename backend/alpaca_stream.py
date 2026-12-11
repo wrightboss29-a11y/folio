@@ -346,7 +346,6 @@ class AlpacaStreamWorker:
                     prior_stamp.replace('Z', '+00:00')).astimezone(ZoneInfo('America/New_York')).date() == market_day)
             except (TypeError, ValueError, OverflowError):
                 same_session = False
-            old_close = previous.get('close')
             old_high = previous.get('high') if same_session else None
             old_low = previous.get('low') if same_session else None
             high_values = [value for value in (old_high, bar.get('high'), close) if value is not None]
@@ -355,7 +354,7 @@ class AlpacaStreamWorker:
             live = {
                 'timestamp': stamp,
                 'close': close,
-                'previous_close': previous.get('previous_close') if same_session else old_close,
+                'previous_close': previous.get('previous_close') if same_session else None,  # a new session never inherits an older print; Store.snapshot falls back to the daily close
                 'open': previous.get('open') if same_session else None,
                 'high': max(high_values) if high_values else None,
                 'low': min(low_values) if low_values else None,

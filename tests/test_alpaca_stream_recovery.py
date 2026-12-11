@@ -60,6 +60,20 @@ class AlpacaStreamRecoveryTests(unittest.TestCase):
         self.assertIn('Waiting for price updates',args[3])
         self.assertFalse(args[4])
 
+    def test_first_write_of_a_new_session_does_not_borrow_an_older_print_as_previous_close(self):
+        self.store.live_quotes.return_value = {'NVDA': {'timestamp': '2026-01-07T20:59:00Z', 'close': 130.0, 'previous_close': 128.0}}
+        self.store.put_live_snapshot.return_value = True
+        self.worker._queue('trade', {'S': 'NVDA', 'p': 135.0, 't': '2026-01-09T15:00:00Z'})
+        self.worker._flush_pending()
+        live = self.store.put_live_snapshot.call_args[0][1]
+        self.assertEqual(live['close'], 135.0)
+        self.assertIsNone(live['previous_close'])  # the saved daily close fills it in, never a stale live print
+        self.worker._queue('trade', {'S': 'NVDA', 'p': 136.0, 't': '2026-01-09T15:00:20Z'})
+        self.store.live_quotes.return_value = {'NVDA': {**live, 'previous_close': 133.0}}
+        self.worker._last_write.clear()
+        self.worker._flush_pending()
+        self.assertEqual(self.store.put_live_snapshot.call_args[0][1]['previous_close'], 133.0)  # same session keeps its own
+
     def test_trade_rsi_requires_recent_in_order_prints(self):
         now = dt.datetime.now(dt.timezone.utc)
         for index in range(15):

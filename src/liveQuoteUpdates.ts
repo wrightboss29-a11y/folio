@@ -1,4 +1,4 @@
-import { marketPriceFeedInfo } from './marketPriceFeed';
+import { marketPriceFeedInfo } from './marketPriceFeed.ts';
 import type { MarketQuote, Snapshot } from './types';
 
 export function mergeLiveQuoteUpdates(snapshot: Snapshot, updates: Record<string, MarketQuote>): Snapshot {
@@ -25,7 +25,7 @@ export function mergeLiveQuoteUpdates(snapshot: Snapshot, updates: Record<string
       value: quantity * quote.close,
       unrealized: averageCost > 0 ? quantity * (quote.close - averageCost) : null,
       unrealized_pct: averageCost > 0 ? (quote.close / averageCost - 1) * 100 : null,
-      day_change: baseline == null ? instrument.metrics?.day_change ?? null : quantity * (quote.close - baseline),
+      day_change: baseline == null ? null : quantity * (quote.close - baseline),
     } : instrument.metrics;
     changed = true;
     return {
@@ -34,7 +34,7 @@ export function mergeLiveQuoteUpdates(snapshot: Snapshot, updates: Record<string
       quote: {
         date: quote.timestamp,
         close: quote.close,
-        volume: quote.volume ?? 0,
+        volume: quote.volume ?? instrument.quote?.volume ?? 0, // a live quote without volume keeps the saved bar's figure
         source: marketPriceFeedInfo(quote.feed).barSource,
         updated_at: quote.updated_at,
       },

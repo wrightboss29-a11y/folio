@@ -6,6 +6,7 @@
 - **Dark theme:** the imported Diagnostics and After-hours styles had rules written for the removed invert filter (bright boxes in dark mode); those are gone and the generated dark twin applies. Small grey text in Diagnostics and publisher coverage is darker.
 - **Alerts:** the 15-minute volume pace rule has a name and a × unit like the other volume rule.
 - **Tests:** raw-socket server tests send `Connection: close` (the service now keeps connections open). `/api/diagnostics` returns the support-summary fields next to the worker and storage details.
+- **Fixes from the data-integrity review of the Windows code:** importing holdings from a Folio export or old database now records them in the portfolio activity ledger (before, a later trade or split on an imported holding was refused as "differs from its activity history"); the first live write of a new session no longer uses an older print as the previous close (the saved daily close is used instead); a live quote without volume keeps the saved bar's volume instead of showing 0, and without a previous close the old day change is cleared instead of sitting beside the new price.
 - **Not verified:** the installers and Windows launcher were not run on a Windows PC here; the three `hooks.test.mjs` protect-data tests fail only when the repo sits under /tmp.
 
 # December 10, 2026 — Batch 1: page contents, watchlist breadth, tidier panels
