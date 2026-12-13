@@ -1,3 +1,11 @@
+# December 13, 2026 — Five years of annual SEC fundamentals (Financials)
+
+- **Financials:** a new "Five-year business quality" panel (`GET /api/financials-annual?symbol=NVDA`) shows up to five fiscal years from annual reports (10-K): revenue and its growth, gross margin, operating margin, free cash flow and its margin, capex share of revenue, share count change, stock-based pay share of revenue, with a small bar trend per measure.
+- **New tags read from the SEC data Folio already downloads:** GrossProfit, ShareBasedCompensation (or AllocatedShareBasedCompensationExpense) and WeightedAverageNumberOfDilutedSharesOutstanding. No new request or source. They appear after the next daily SEC check; until then those rows show a dash.
+- **Rules:** a missing tag is a dash and is listed under the table, never computed from other tags. Every ratio uses the same fiscal year's own facts; growth and share change compare with the year about 12 months earlier and are blank across a skipped year. Free cash flow is operating cash flow minus capital expenditures of the same year (blank if either is missing or capex is negative). A later 10-K/A for the same year replaces the earlier figure. A share-count change of 40% or more is starred as more likely a split than dilution (older years in a filing are not always restated).
+- **Checked:** 5 backend tests and 3 node tests; panel looked at with labelled test facts at 1280 and 380 in both themes (no sideways overflow); full suites and UI audit below.
+- **Not checked:** real SEC filings (the audit seed has no SEC facts, so the audit saw the panel's hidden state only); fiscal-year edge cases such as 52/53-week years that end on different dates for different tags.
+
 # December 13, 2026 — Daily after-close snapshot file (Settings)
 
 - **Settings → Daily snapshot file:** a switch (off by default), an absolute folder path, a Write now button and the last result (also in Service status as "Daily snapshot"). Once per closed session (45 minutes after the XNYS close, early closes included) Folio writes `folio-snapshot-YYYY-MM-DD.json` and `.md` plus `folio-snapshot-latest.json` and `.md`, written atomically.
