@@ -1,3 +1,11 @@
+# December 13, 2026 — Target weights and drift (Portfolio)
+
+- **Portfolio:** "Target weights" lets you set your own target share per holding (`POST /api/portfolio/target-weights`, remove with `DELETE /api/portfolio/target-weights/SYMBOL`) and shows each holding's weight, its target and the distance in percentage points, worded "over target" / "under target". Names with no target and targets on names you do not hold are listed too; targets cannot add up to more than 100%.
+- **Additive:** new table `portfolio_target_weights` (`IF NOT EXISTS`), separate from the maximum-weight alerts, which are untouched. Reading is `GET /api/portfolio/target-weights`.
+- **Deliberately not there:** no amounts, no instructions, no alerts. The panel only reports distance from a target you chose. Weights use each holding's newest saved close; when the closes are from different dates the panel names the dates, and a held name with no saved close hides the weights and says so. Cash and anything not entered in Folio are left out.
+- **Checked:** 7 backend tests (hand-computed +10 / −5 / −10 point drift and ordering, update-in-place, total cap, bad input, delete leaves weight alerts alone, every empty reason, sign-in required over HTTP) and 2 node tests; panel looked at with the audit's labelled TEST holdings at 1280 and 380, light and dark.
+- **Not checked:** your real targets and holdings.
+
 # December 13, 2026 — Your return vs SPY: time-weighted and money-weighted (Portfolio)
 
 - **Portfolio:** "Your return vs SPY" (`GET /api/portfolio/real-return`) shows your time-weighted return (ignores when you added or took out money), your money-weighted return (counts it) and SPY's price change over the same dates, built only from the trades and cash entries recorded in Folio and saved closes.

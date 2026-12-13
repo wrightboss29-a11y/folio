@@ -26,6 +26,7 @@ from .web_discovery import LocalWebDiscovery
 from .credentials import load as load_credentials,save_market_key,save_alpaca_keys,has_foreign_protected_credentials
 from .featured_events import add_featured_events
 from . import daily_snapshot
+from . import target_weights
 from .tracking import seed_official_feeds,seed_official_newsrooms,seed_palantir_newsroom,seed_micron_newsroom,seed_oklo_newsroom,seed_nuscale_feed,seed_coreweave_feed,seed_aaoi_feed,seed_arista_feed,seed_lam_feed,seed_sofi_feed,seed_hims_snow_feeds,seed_ionq_newsroom,seed_gevernova_feed,seed_official_research_feeds,seed_official_technical_feeds
 from .portfolio_import import PortfolioCsvImporter
 from .portfolio_cash_import import PortfolioCashCsvImporter
@@ -673,6 +674,8 @@ class Handler(BaseHTTPRequestHandler):
                 result=store.reverse_portfolio_trade(data['id'])
             elif path=='/api/portfolio/trade':result=store.post_portfolio_trade(data)
             elif path=='/api/portfolio/splits':result=store.post_portfolio_split(data)
+            elif path=='/api/portfolio/target-weights':
+                result={'saved':target_weights.save(store,data)}
             elif path=='/api/portfolio/risk-limits':
                 store.save_portfolio_weight_limit(data);result=store.evaluate_portfolio_weight_limits()
             elif path in ('/api/portfolio/cash/import/preview','/api/portfolio/cash-import/preview'):result=self.app.portfolio_cash_import.preview(data)
@@ -847,6 +850,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
             if not self.authorized():return self.send(401,{'error':'Sign in to your monitor'})
             path=urllib.parse.urlsplit(self.path).path
+            if path.startswith('/api/portfolio/target-weights/'):
+                symbol=urllib.parse.unquote(path.removeprefix('/api/portfolio/target-weights/'))
+                if not re.fullmatch(r'[A-Za-z0-9.\-]{1,20}',symbol):raise ValueError('Choose a valid ticker')
+                target_weights.delete(self.app.store,symbol)
+                return self.send(200,{'ok':True})
             if path.startswith('/api/portfolio/risk-limits/'):
                 symbol=urllib.parse.unquote(path.removeprefix('/api/portfolio/risk-limits/'))
                 if not re.fullmatch(r'[A-Za-z0-9.\-]{1,20}',symbol):raise ValueError('Choose a valid ticker')
