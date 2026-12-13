@@ -1064,7 +1064,7 @@ class Store:
                                 f'https://www.nasdaq.com/market-activity/stocks/{symbol.lower()}')
         return True
     def put_financial_facts(self,symbol,facts):
-        allowed={'revenue','operating_income','net_income','diluted_eps','operating_cash_flow','capital_expenditures','cash_and_equivalents','short_term_debt','long_term_debt','total_assets','shareholders_equity'}
+        allowed={'revenue','operating_income','net_income','diluted_eps','operating_cash_flow','capital_expenditures','cash_and_equivalents','short_term_debt','long_term_debt','total_assets','shareholders_equity','gross_profit','stock_based_compensation','diluted_shares'}
         rows=[]
         for f in facts:
             if f.get('symbol')!=symbol or f.get('metric') not in allowed or f.get('period_type') not in {'quarter','annual','instant'}:continue
