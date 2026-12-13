@@ -22,6 +22,7 @@ import ssl
 import xml.etree.ElementTree as ET
 import xml.parsers.expat as expat
 from .store import now, UTC, parse_time
+from . import daily_snapshot
 from .financials import normalize_companyfacts
 from .insider import parse_form4_xml,format_form4_summary
 from .event_dates import date_only_event_day, is_date_only_event
@@ -1333,6 +1334,10 @@ class Collector:
         self.reconcile_disabled_feeds()
         self.store.source('monitor','Background monitor','ok','Running; issuer checks and enabled news feeds rotate in small batches. Each source targets a five-minute interval, subject to queue length and source availability.',True)
         self.store.reminders()
+        if t-getattr(self,'last_snapshot_check',-300)>=300:
+            self.last_snapshot_check=t
+            try:daily_snapshot.maybe_write(self.store,os.path.dirname(self.store.path))
+            except Exception:pass  # the snapshot is optional; maybe_write records its own errors in Service status
         with self.source_lock:
             calendar_due=t-self.last_calendar>=self.calendar_interval or self.last_calendar==0
             treasury_due=t-self.last_treasury>=21600 or self.last_treasury==0
