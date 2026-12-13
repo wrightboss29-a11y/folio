@@ -325,6 +325,10 @@ class StoreCase(unittest.TestCase):
     def test_dns_private_rejected(self):
         with patch('socket.getaddrinfo',return_value=[(2,1,6,'',('127.0.0.1',443))]):
             with self.assertRaises(ValueError):resolve_public('https://example.com')
+    def test_dns_failure_is_a_bad_request_not_a_crash(self):
+        import socket
+        with patch('socket.getaddrinfo',side_effect=socket.gaierror(-2,'unknown')):
+            with self.assertRaises(ValueError):resolve_public('https://example.com')
 
 class IndicatorsCase(unittest.TestCase):
     def test_rsi_reference(self):
