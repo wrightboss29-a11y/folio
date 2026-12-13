@@ -116,8 +116,7 @@ def public_url(value):
 
 def resolve_public(url):
     url=public_url(url);host=urllib.parse.urlsplit(url).hostname
-    try:addresses=socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)
-    except socket.gaierror:raise ValueError('Could not look up this source\'s address. Check the URL and your connection.')
+    addresses=socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)
     if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses):raise ValueError('Source resolves to a private address')
     return url
 

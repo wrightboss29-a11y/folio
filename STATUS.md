@@ -2,7 +2,7 @@
 
 - **Full run on batch 3:** pytest 794 passed / 2 skipped, node tests pass, type check and build pass, 1280/380 audit in both themes.
 - **Fixed:** at 380px the price tape's empty state ("Connect prices") pushed every screen 9px sideways; the tape now wraps on narrow screens.
-- **Fixed:** adding a source whose host cannot be looked up returned a 500 "could not save"; it is now a 400 that says the address could not be looked up (test added).
+- **Fixed:** adding a source whose host cannot be looked up returned a 500 "could not save"; the POST handler now answers 400 (test added). The shared lookup helper is unchanged so the feed poller still retries it as a network failure.
 - **Not verified:** the audit's seed step needs `example.com` to resolve; this sandbox has no DNS, so it was mapped in the hosts file for the run. No real prices or holdings.
 
 # December 11, 2026 — Batch 2 polish and the Windows copy merged in
