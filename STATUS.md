@@ -1,3 +1,11 @@
+# December 13, 2026 — Leveraged fund drift table (Technicals)
+
+- **Technicals:** "Leveraged funds vs their stock" (`GET /api/leveraged-drift`) lists each watched, verified leveraged fund beside its stock for 1 month, 3 months and 1 year: the fund's change, the stated multiple times the stock's change, the gap in points, and a compounded daily-reset model for comparison.
+- **Multiples** are read from the official fund names Folio already holds (for example "2x"); funds with no multiple in the name (BNKU, SGOV) and unverified funds are left out. Pairs come from the existing fund-to-stock map.
+- **Never filled in:** only dates saved for both fund and stock are used; a pair with mismatched sessions, a gap between sessions, or too little history shows the reason instead of a number.
+- **Checked:** 5 backend tests (hand-computed simple and compounded figures, mismatched sessions, missing prices, omissions), 2 node tests; panel looked at with labelled sample MU/MULL/AMZU data at 1280 and 380, light and dark, no sideways overflow.
+- **Not checked:** real prices. The audit seed has no leveraged funds, so the audit only saw the hidden (empty) state.
+
 # December 13, 2026 — Theme baskets vs SPY and SMH (Technicals)
 
 - **Technicals:** "Theme baskets vs SPY and SMH" (`GET /api/theme-baskets`) treats each of your own groups with two or more watched, verified companies as an equal-weight basket and shows its change over 1 week, 1 month, 3 months and 1 year beside SPY and SMH, with the gap to SPY and the best and weakest names for the period you pick.
