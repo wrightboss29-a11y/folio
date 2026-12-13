@@ -102,6 +102,7 @@ const PriceExtremes = lazy(() => import('./PriceExtremes'));
 const ThemeBaskets = lazy(() => import('./ThemeBaskets'));
 const LeveragedDrift = lazy(() => import('./LeveragedDrift'));
 const DividendCalendar = lazy(() => import('./DividendCalendar'));
+const RealReturn = lazy(() => import('./RealReturn'));
 const PriceBreadth = lazy(() => import('./PriceBreadth'));
 const NotesBrowser = lazy(() => import('./NotesBrowser'));
 const CompanyAtAGlance = lazy(() => import('./CompanyAtAGlance'));
@@ -529,6 +530,7 @@ export default function App() {
  {view === 'Portfolio' && portfolio.positions > 0 && <section className="stats-grid" aria-label="Portfolio summary"><Stat icon={Wallet} label="Market value" value={money(portfolio.value)} sub={coverageLabel(portfolio)}/><Stat icon={TrendingUp} label="Today’s change" value={today.value} sub={today.note} positive={portfolio.day_change == null ? undefined : portfolio.day_change >= 0}/><Stat icon={Activity} label="Total profit / loss" value={signedMoney(portfolio.unrealized)} sub={portfolio.unrealized == null ? 'Needs a saved price and your cost' : `${pct(portfolio.unrealized_pct)} on priced holdings`} positive={portfolio.unrealized == null ? undefined : portfolio.unrealized >= 0}/><Stat icon={Eye} label="Holdings priced" value={`${portfolio.priced} of ${portfolio.positions}`} sub="Saved prices only. Nothing is estimated."/></section>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioMovers instruments={data.instruments} portfolio={portfolio} onCompany={symbol => { setSelected(symbol); setModal('detail'); }}/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioBenchmark/></LazyPanel>}
+ {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><RealReturn/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioMonthly/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioSensitivity/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><DividendCalendar/></LazyPanel>}

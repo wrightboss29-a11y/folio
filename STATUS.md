@@ -1,3 +1,11 @@
+# December 13, 2026 — Your return vs SPY: time-weighted and money-weighted (Portfolio)
+
+- **Portfolio:** "Your return vs SPY" (`GET /api/portfolio/real-return`) shows your time-weighted return (ignores when you added or took out money), your money-weighted return (counts it) and SPY's price change over the same dates, built only from the trades and cash entries recorded in Folio and saved closes.
+- **What counts as money moving in or out:** deposits, withdrawals and positions you opened (valued at that day's close). Buys, sells, dividends, interest and fees stay inside the portfolio. Value on a date is shares held at the end of it times the saved close, plus tracked cash.
+- **When it refuses (and says why):** no trade or cash record yet; a recorded buy/sell with no matching cash entry; any manual quantity adjustment since tracking began (adjustments are stored without a direction, so they cannot be placed); an opened position with no saved close on its date; SPY or the closes too thin. A date where any held name has no saved close is skipped and the sub-period spans it, with the count shown.
+- **Checked:** 7 backend tests (hand-computed 21% time-weighted and 10%-a-year money-weighted example, flow on a skipped date, mid-period deposit giving 15.5%, skipped close, every refusal) and 2 node tests; panel looked at with a labelled sample ledger at 1280 and 380, light and dark; the audit saw the refusal state.
+- **Not checked:** your real ledger. Because manual holding edits are stored as adjustments, a ledger that has any since tracking began will show the refusal until a clean window exists. Dates use the UTC day of each entry. Reversed cash entries are treated like any other entry (their balance effect nets out).
+
 # December 13, 2026 — Dividend calendar and split check (Portfolio)
 
 - **Portfolio:** "Dividends and splits" (`GET /api/dividend-calendar`) lists declared dividends coming up in the next four months for what you hold, with the expected cash (per-share amount times the shares you hold today), the last three months with a note saying whether a dividend in your own cash record sits near the pay date, and any split in the last four months with a check of the saved closes either side of it.
