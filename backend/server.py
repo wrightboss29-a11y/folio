@@ -25,6 +25,7 @@ from .research.engine import Research
 from .web_discovery import LocalWebDiscovery
 from .credentials import load as load_credentials,save_market_key,save_alpaca_keys,has_foreign_protected_credentials
 from .featured_events import add_featured_events
+from . import daily_snapshot
 from .tracking import seed_official_feeds,seed_official_newsrooms,seed_palantir_newsroom,seed_micron_newsroom,seed_oklo_newsroom,seed_nuscale_feed,seed_coreweave_feed,seed_aaoi_feed,seed_arista_feed,seed_lam_feed,seed_sofi_feed,seed_hims_snow_feeds,seed_ionq_newsroom,seed_gevernova_feed,seed_official_research_feeds,seed_official_technical_feeds
 from .portfolio_import import PortfolioCsvImporter
 from .portfolio_cash_import import PortfolioCashCsvImporter
@@ -708,6 +709,7 @@ class Handler(BaseHTTPRequestHandler):
                 result=True
             elif path=='/api/rules':result=store.save_rule(data)
             elif path=='/api/backups/now':result={'name':rounds.manual_backup(self.app.directory,store)}
+            elif path=='/api/daily-snapshot/run':result=daily_snapshot.run_now(store,self.app.directory)
             elif path=='/api/events':result=store.save_event(data)
             elif path=='/api/stories/flag':
                 flag=store.set_story_flag(data.get('story_id'),data.get('read'),data.get('saved'));return self.send(200,{'ok':True,'result':flag,**flag})

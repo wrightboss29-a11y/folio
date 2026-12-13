@@ -1,3 +1,11 @@
+# December 13, 2026 — Daily after-close snapshot file (Settings)
+
+- **Settings → Daily snapshot file:** a switch (off by default), an absolute folder path, a Write now button and the last result (also in Service status as "Daily snapshot"). Once per closed session (45 minutes after the XNYS close, early closes included) Folio writes `folio-snapshot-YYYY-MM-DD.json` and `.md` plus `folio-snapshot-latest.json` and `.md`, written atomically.
+- **What is in it:** for each watched, verified name: latest saved close, change from the previous saved close (only when the two are at most 4 days apart), volume vs the average of its previous 20 saved sessions (needs 10), a 20/60/250-session new high or low, the source of the bar, and whether the close is behind the session. Plus events dated in the next 14 days, SEC filings published in the last 3 days (insider Forms 3/4/5 left out), and names with no saved close listed apart. No quantities or cost basis, only a held flag.
+- **Safety:** reads saved data only, no network calls, nothing filled in. The folder must be absolute and outside Folio's own data folder. The two new settings are not written at startup: an older install reads them as off/empty until you save them (`/api/daily-snapshot`, `POST /api/daily-snapshot/run`).
+- **Checked:** 8 backend tests (rows, gaps, events/filings windows, files, once per session, unwritable folder, older installs, session clock) and 3 node tests; full suites and UI audit below.
+- **Not checked:** no real prices or real watchlist; no Google Drive account chosen or connected (the folder is whatever local path you give it, so a synced Drive folder works); the Stocks reports are not changed to read the file yet.
+
 # December 13, 2026 — Batch 3 check: one overflow fixed, DNS failure no longer a 500
 
 - **Full run on batch 3:** pytest 794 passed / 2 skipped, node tests pass, type check and build pass, 1280/380 audit in both themes.

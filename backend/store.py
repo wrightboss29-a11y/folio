@@ -31,7 +31,9 @@ def in_quiet(settings, moment=None):
 
 DEFAULTS={'timezone':'America/New_York','quiet_enabled':True,'quiet_start':'22:00','quiet_end':'07:00',
           'sec_user_agent':'','reminder_hours':[24,1],'push_enabled':False,'source_interval_minutes':5,
-          'alpaca_price_feed':'iex'}
+          'alpaca_price_feed':'iex','daily_snapshot_enabled':False,'daily_snapshot_folder':''}
+# Keys added after first install: not written at startup, read with these fallbacks until the user saves them.
+LATE_SETTINGS=('daily_snapshot_enabled','daily_snapshot_folder')
 
 RULE_KINDS=['filing','company','earnings','macro','rsi_below','rsi_above','daily_move','intraday_high','intraday_volume_pace','high52','low52','price_above','price_below','volume','drawdown','sma20_cross','sma50_cross','sma252_cross','macd_bullish_cross','macd_bearish_cross','bb_upper_cross','bb_lower_cross',*COMPANY_ALERT_LABELS]
 
@@ -203,7 +205,7 @@ class Store:
         with self.db() as c:return [dict(x) for x in c.execute(query,args).fetchall()]
     def settings(self):return {r['key']:json.loads(r['value']) for r in self.rows('SELECT * FROM settings') if r['key']!='initialized'}
     def checked_settings(self,values):
-        old=self.settings();new={**old,**{k:v for k,v in values.items() if k in DEFAULTS}}
+        old={**{k:DEFAULTS[k] for k in LATE_SETTINGS},**self.settings()};new={**old,**{k:v for k,v in values.items() if k in DEFAULTS}}
         try:ZoneInfo(new['timezone'])
         except (KeyError,ValueError,TypeError,OSError):raise ValueError('Choose a valid time zone such as America/New_York') from None
         for k in ['quiet_start','quiet_end']:
@@ -218,6 +220,10 @@ class Store:
         hours=new['reminder_hours']
         if not isinstance(hours,list) or len(hours)>6 or any(isinstance(x,bool) or not isinstance(x,int) or x<1 or x>720 for x in hours):raise ValueError('Reminders must be whole hours between 1 and 720')
         if new['source_interval_minutes']!=5:raise ValueError('Source polling interval is 5 minutes in this version')
+        if not isinstance(new['daily_snapshot_enabled'],bool):raise ValueError('Switches must be true or false')
+        if new['daily_snapshot_folder']!='' or new['daily_snapshot_enabled']:
+            from .daily_snapshot import check_folder
+            check_folder(new['daily_snapshot_folder'],Path(self.path).parent)
         selected_feed=new.get('alpaca_price_feed','iex')
         if not isinstance(selected_feed,str) or selected_feed not in PRICE_FEEDS:raise ValueError('Choose a supported market-data feed')
         return new
