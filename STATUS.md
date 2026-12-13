@@ -1,3 +1,11 @@
+# December 13, 2026 — Theme baskets vs SPY and SMH (Technicals)
+
+- **Technicals:** "Theme baskets vs SPY and SMH" (`GET /api/theme-baskets`) treats each of your own groups with two or more watched, verified companies as an equal-weight basket and shows its change over 1 week, 1 month, 3 months and 1 year beside SPY and SMH, with the gap to SPY and the best and weakest names for the period you pick.
+- **Your groups are the baskets:** nothing is seeded or stored; editing a group changes its basket, and a name you move out of a group leaves it. No theme list is hard-coded.
+- **Dates:** the end is SPY's newest saved session; the start is the newest SPY session at least 7, 30, 91 or 365 days earlier. A member with no saved close on both dates is skipped and named, never filled in; a basket needs two priced members for a period, otherwise it says why. SMH and SPY already ride the daily-history queue, so there is no new fetch.
+- **Checked:** 4 backend tests (hand-computed equal-weight return, contributor points add up, skipped member, windows, missing SPY, bad query) and 2 node tests; full suites and UI audit below (the audit seed has SPY and one three-name group, no SMH, so SMH shows dashes).
+- **Not checked:** real watchlist groups or real prices. Groups such as leveraged funds become baskets too; the panel does not judge which groups are themes.
+
 # December 13, 2026 — Five years of annual SEC fundamentals (Financials)
 
 - **Financials:** a new "Five-year business quality" panel (`GET /api/financials-annual?symbol=NVDA`) shows up to five fiscal years from annual reports (10-K): revenue and its growth, gross margin, operating margin, free cash flow and its margin, capex share of revenue, share count change, stock-based pay share of revenue, with a small bar trend per measure.
