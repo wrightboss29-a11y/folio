@@ -1440,7 +1440,24 @@ class Store:
                 'last_source_success':max((r['last_success'] for r in sources if r['last_success']),default=None),
                 'last_source_attempt':max((r['last_attempt'] for r in sources if r['last_attempt']),default=None),
                 'newest_live_quote':self.rows('SELECT MAX(timestamp) AS t FROM live_quotes')[0]['t'],
-                'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now()}
+                'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now(),**self.space()}
+    def space(self):
+        """Page accounting: free pages are space a VACUUM could give back to the disk (reported only, never run automatically)."""
+        with self.db() as c:
+            size,pages,free=(c.execute(f'PRAGMA {p}').fetchone()[0] for p in ('page_size','page_count','freelist_count'))
+        return {'page_size':size,'page_count':pages,'freelist_pages':free,'reclaimable_bytes':size*free}
+    def quick_check(self,limit=20):
+        """PRAGMA quick_check on a read-only connection: it can report a damaged database but cannot change it."""
+        started=dt.datetime.now(UTC)
+        c=sqlite3.connect(f'{Path(self.path).resolve().as_uri()}?mode=ro',uri=True,timeout=20)
+        try:rows=[r[0] for r in c.execute(f'PRAGMA quick_check({int(limit)})')]
+        finally:c.close()
+        ok=rows==['ok']
+        return {'ok':ok,'problems':[] if ok else rows,'truncated':not ok and len(rows)>=limit,'checked_at':started.isoformat(),
+                'duration_ms':int((dt.datetime.now(UTC)-started).total_seconds()*1000),'check':'quick_check'}
+    def optimize(self):
+        """PRAGMA optimize, as SQLite advises before a long-running connection closes: refreshes planner statistics only where they are stale."""
+        with self.db() as c:c.execute('PRAGMA optimize')
     def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False,kind=None,since=None):
         """Newest-first alert history beyond the 500 the dashboard snapshot carries; the cursor is (created_at,id) of the last row seen."""
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
