@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react';
 import {request} from './api';
+import {formatUsd,toCents} from './portfolioMoney';
 import './portfolioActivitySummary.css';
 
 type CashItem={id:string;kind:string;amount:number;symbol:string|null;occurred_at:string;note:string;reversed:boolean;can_reverse:boolean};
@@ -7,7 +8,7 @@ type CashState={started_at:string|null;tracked_balance:number;items:CashItem[];b
 type CashPayload={kind:string;amount:number;symbol:string;note:string;occurred_at:string;request_id:string};
 type CashAudit={status:'matched'|'mismatch'|'too_many_rows';checked_rows:number;issue_count:number;issues:{kind:string;row_number:number|null}[];computed_balance?:number;recorded_balance?:number;note:string};
 type DividendSummary={status:string;count:number;total:number|null;symbols:{symbol:string;count:number;total:number}[];invalid_records?:number;started_at:string|null};
-const currency=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n);
+const currency=(n:number)=>formatUsd(n); // cents-rounded: a float residue never reads -$0.00
 export default function PortfolioCash(){
  const [data,setData]=useState<CashState|null>(null),[kind,setKind]=useState('deposit'),[amount,setAmount]=useState(''),[symbol,setSymbol]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const pending=useRef<CashPayload|null>(null);
@@ -24,7 +25,7 @@ export default function PortfolioCash(){
  async function reverse(item:CashItem){if(!window.confirm(`Reverse this recorded ${item.kind} of ${currency(item.amount)}? Folio will keep both entries for the audit history.`))return;setBusy(true);setError('');try{await request('/api/portfolio/cash/reverse',{id:item.id});setAudit(null);setDividends(null);setData(await request<CashState>('/api/portfolio/cash'));setMessage('Cash entry reversed.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  return <details className="panel portfolio-activity-summary" onToggle={e=>{if(e.currentTarget.open&&!data&&!busy)void load();}}><summary>Cash activity</summary>
   <p>Only cash you enter from the ledger start is tracked. The calculated movement total is not your brokerage cash balance; earlier cash is unknown.</p>
-  {data&&<><p>Recorded cash movement total: <strong>{currency(data.tracked_balance)}</strong> · Ledger started {data.started_at?new Date(data.started_at).toLocaleString():'unknown'}</p>
+  {data&&<><p>Recorded cash movement total: <strong>{currency(data.tracked_balance)}</strong> · Ledger started {data.started_at?new Date(data.started_at).toLocaleString():'unknown'}</p>{toCents(data.tracked_balance)<0&&<p>The total is below zero: withdrawals, fees and purchases recorded since the ledger began are larger than the deposits recorded. Cash held before the ledger began is not known to Folio.</p>}
    <div className="cash-entry"><label>Type<select value={kind} onChange={e=>{change();setKind(e.target.value);}}>{['deposit','withdrawal','dividend','interest','fee','adjustment'].map(x=><option key={x} value={x}>{x}</option>)}</select></label>
     <label>Amount<input type="number" value={amount} step="any" onChange={e=>{change();setAmount(e.target.value);}}/></label>
     <label>Company ticker {kind==='dividend'?'(required)':'(optional)'}<input value={symbol} maxLength={32} onChange={e=>{change();setSymbol(e.target.value.toUpperCase());}}/></label>

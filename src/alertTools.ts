@@ -42,8 +42,9 @@ export function alertsToCsv(alerts: Alert[]): string {
 }
 
 /** Unread alerts per filter, so the filter list can show where unread items are. */
-export function unreadByFilter(alerts: Alert[]): Record<AlertFilter, number> {
-  const unread = alerts.filter(alert => !alert.read_at);
+export function unreadByFilter(alerts: Alert[], now = Date.now()): Record<AlertFilter, number> {
+  // A snoozed alert is hidden until it wakes, as in the app's unread badge, so it is not counted here either.
+  const unread = alerts.filter(alert => !alert.read_at && !(alert.snoozed_until && Date.parse(alert.snoozed_until) > now));
   return Object.fromEntries(ALERT_FILTERS.map(option => [option.value, filterAlerts(unread, option.value).length])) as Record<AlertFilter, number>;
 }
 
