@@ -103,6 +103,7 @@ const ThemeBaskets = lazy(() => import('./ThemeBaskets'));
 const LeveragedDrift = lazy(() => import('./LeveragedDrift'));
 const DividendCalendar = lazy(() => import('./DividendCalendar'));
 const RealReturn = lazy(() => import('./RealReturn'));
+const TargetWeights = lazy(() => import('./TargetWeights'));
 const PriceBreadth = lazy(() => import('./PriceBreadth'));
 const NotesBrowser = lazy(() => import('./NotesBrowser'));
 const CompanyAtAGlance = lazy(() => import('./CompanyAtAGlance'));
@@ -531,6 +532,7 @@ export default function App() {
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioMovers instruments={data.instruments} portfolio={portfolio} onCompany={symbol => { setSelected(symbol); setModal('detail'); }}/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioBenchmark/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><RealReturn/></LazyPanel>}
+ {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><TargetWeights instruments={data.instruments}/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioMonthly/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioSensitivity/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><DividendCalendar/></LazyPanel>}
