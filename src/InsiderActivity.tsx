@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { savedDateLabel } from './newsDates';
 import { withPanelBoundary } from './PanelBoundary';
 import { ExternalLink, FileText, Search, Sparkles } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
@@ -29,10 +30,7 @@ function parsedFiling(item: EventItem): Filing {
 
 const PAGE_SIZE = 20;
 function transactionCode(line: string) { return line.match(/\bcode\s+([A-Z])\b/i)?.[1]?.toUpperCase() || ''; }
-function shortDate(value: string) {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.valueOf()) ? 'Date unavailable' : parsed.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
+const shortDate = (value: string) => savedDateLabel(value);
 
 function InsiderActivity({ news, instruments, aiEnabled, busy, onAnalyze }: {
   news: EventItem[];

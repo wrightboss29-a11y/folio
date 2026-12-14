@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { savedDateLabel } from './newsDates';
 import { withPanelBoundary } from './PanelBoundary';
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ExternalLink, Newspaper, RefreshCw, Search, ShieldAlert, TrendingUp } from 'lucide-react';
 import type { Snapshot, Source } from './types';
@@ -11,7 +12,7 @@ import './watchlists-updates-polish.css';
 
 type Scope='all'|'company'|'filing'|'macro';
 const cleanUrl=(value:string)=>{try{const u=new URL(value);return u.protocol==='https:'?u.href:undefined;}catch{return undefined;}};
-const date=(value:string)=>{const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Date unavailable';};
+const date=(value:string)=>savedDateLabel(value);
 const percent=(value:number|null|undefined)=>value==null||!Number.isFinite(value)?'—':`${value>0?'+':''}${value.toFixed(2)}%`;
 const freshness=(source:Source,now:number)=>{const status=sourceFreshness(source,now);return status==='fresh'?'Fresh':status==='stale'?'Stale':status==='paused'?'Paused':status==='partial'?'Partial':status==='setup'?'Setup needed':status==='error'?'Needs attention':status==='retrying'?'Retrying':'Waiting for first check';};
 
