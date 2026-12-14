@@ -1,6 +1,6 @@
 // App-wide notices mounted once from main.tsx: offline / unreachable monitor, slow requests, update available,
 // clock check, blocked storage, page-error log with copyable support details, and section history (Back/Forward,
-// window title, copy link). Works only from what the browser and the monitor already report.
+// copy link). Works only from what the browser and the monitor already report.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { native, onApiActivity, request, storageBlocked } from './api';
 import { copyText } from './clipboard';
@@ -98,16 +98,14 @@ export default function PlatformLayer() {
     return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
-  // Section history: each section the sidebar marks as current gets its own ?view= entry and window title,
+  // Section history: each section the sidebar marks as current gets its own ?view= entry (App.tsx sets the title),
   // so the browser's Back and Forward buttons move between sections.
   useEffect(() => {
     if (new URLSearchParams(location.search).get('view') === 'screen') return;
-    const baseTitle = document.title;
     let shown: string | null = null;
     const follow = () => {
       const name = currentSection();
       if (!name || name === shown) return;
-      document.title = `${name} · ${baseTitle}`;
       const url = new URL(location.href);
       const slug = viewSlug(name);
       if (url.searchParams.get('view') !== slug) {
@@ -124,7 +122,7 @@ export default function PlatformLayer() {
     observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-current'], childList: true });
     window.addEventListener('popstate', back);
     follow();
-    return () => { observer.disconnect(); window.removeEventListener('popstate', back); document.title = baseTitle; };
+    return () => { observer.disconnect(); window.removeEventListener('popstate', back); };
   }, []);
 
   // Alt+Shift+D opens the support details from anywhere; Esc closes them.
