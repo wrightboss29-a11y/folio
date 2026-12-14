@@ -158,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Frame-Options','DENY')
         if self.headers.get('Origin') and self.origin_allowed():
-            self.send_header('Access-Control-Allow-Origin',self.headers['Origin']);self.send_header('Access-Control-Allow-Credentials','true');self.send_header('Vary','Origin')
+            self.send_header('Access-Control-Allow-Origin',self.headers['Origin']);self.send_header('Access-Control-Allow-Credentials','true');self.send_header('Vary','Origin');self.send_header('Access-Control-Expose-Headers','ETag, Date')
     def parse_request(self):
         self._started=time.monotonic();return super().parse_request()
     def handle_one_request(self):
@@ -188,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection=True
     def do_OPTIONS(self):
         if not self.origin_allowed():return self.send(403,{'error':'Origin is not allowed'})
-        self.send(204,headers={'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'})
+        self.send(204,headers={'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization, If-None-Match'})
     def authorized(self):
         token=self.headers.get('Authorization','').removeprefix('Bearer ')
         if not token:
