@@ -129,6 +129,14 @@ class ServerFeatures(Http):
             status, headers, body = self.call('/assets/app.js', 'HEAD', auth=False)
             self.assertEqual((status, body, headers['Content-Length']), (200, b'', str(len(script))))
             self.assertEqual(self.call('/api/health', 'HEAD', auth=False)[0], 501)
+            # A failed HEAD must not send a body: on a kept-alive connection it would be read as the next response.
+            import socket, time
+            with socket.create_connection(self.server.server_address, timeout=10) as sock:
+                sock.sendall(b'HEAD /nope.png HTTP/1.1\r\nHost: test\r\n\r\n')
+                time.sleep(0.3)
+                reply = sock.recv(65536)
+            self.assertTrue(reply.startswith(b'HTTP/1.1 404'))
+            self.assertTrue(reply.endswith(b'\r\n\r\n'), reply[-60:])
 
     def test_accepts_gzip(self):
         self.assertTrue(extras.accepts_gzip('gzip, deflate, br'))

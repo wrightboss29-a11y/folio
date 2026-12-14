@@ -125,7 +125,9 @@ function UntrackedTickers() {
   const [added, setAdded] = useState<Record<string, string>>({});
   async function add(symbol: string) {
     setAdded(s => ({ ...s, [symbol]: 'Adding…' }));
-    try { await request('/api/instruments', { symbol, name: symbol, status: 'unverified', groups: [] }); setAdded(s => ({ ...s, [symbol]: 'Added as unverified. Confirm the company in Watchlist.' })); }
+    try { // the CSV import never changes a ticker that is already saved (this list may be out of date)
+      const r = await request<{ applied: number; skipped: { reason: string }[] }>('/api/import/watchlist-csv', { csv: `symbol\n${symbol}`, dry_run: false });
+      setAdded(s => ({ ...s, [symbol]: r.applied ? 'Added as unverified. Confirm the company in Watchlist.' : `Not added: ${r.skipped[0]?.reason ?? 'nothing to add'}.` })); }
     catch (error) { setAdded(s => ({ ...s, [symbol]: (error as Error).message })); }
   }
   return <section className="panel b5-panel" aria-labelledby="b5-untracked">

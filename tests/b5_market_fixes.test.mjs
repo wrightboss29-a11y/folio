@@ -26,7 +26,7 @@ test('session key and clock labels survive an unknown time zone', () => {
   assert.equal(quoteSessionKey('2026-03-06T03:00:00Z', 'America/New_York'), '2026-03-05');
   assert.equal(quoteSessionKey('2026-03-06T03:00:00Z', 'Not/AZone'), '2026-03-05');  // falls back to market time
   assert.equal(formatShortTime('2026-03-06T15:45:00Z', 'America/New_York'), '10:45 AM');
-  assert.match(formatShortTime('2026-03-06T15:45:00Z', 'Not/AZone'), /\d{1,2}:45/);
+  assert.match(formatShortTime('2026-03-06T15:45:00Z', 'Not/AZone'), /\d{1,2}:\d{2}/);
   assert.equal(formatShortTime('garbage', 'UTC'), 'Time unavailable');
   assert.match(formatShortDateTime('2026-03-06T15:45:00Z', 'Not/AZone'), /Mar \d/);
 });

@@ -49,10 +49,10 @@ export function notesMarkdown(notes: Note[], diary: DiaryEntry[], exported: Date
 // and session are never exported.
 export const UI_PREF_KEYS = ['folio-theme', 'folio-sidebar-open-v1', 'folio-reduced-data-v1', 'folio-analysis-tab', 'folio-earnings-view',
   'folio-alert-inbox-filter', 'folio-event-inbox-filter', 'folio-calendar-preferences', 'folio-calendar-visible-categories',
-  'folio-chart-prefs-v1', 'folio-compare-symbols', 'folio-holding-filter', 'folio-holding-sort', 'folio-watchlist-filter', 'folio-watchlist-sort',
+  'folio-chart-prefs-v1', 'folio-holding-filter', 'folio-holding-sort', 'folio-watchlist-filter', 'folio-watchlist-sort',
   'folio-news-pulse-sort', 'folio-readings-filter', 'folio-market-ai-ready-only', 'folio-market-breakdown-v1', 'folio-market-density-v1',
   'folio-market-mover-filters-v1', 'folio-market-muted-publishers-v1', 'folio-market-screen-layout-v1', 'folio-market-screen-preset-v1',
-  'folio-market-screen-sizes-v1', 'folio-market-screen-view-v1', 'folio-market-screen-visibility-v1', 'folio-concentration-limit-v1'];
+  'folio-market-screen-sizes-v1', 'folio-market-screen-view-v1', 'folio-market-screen-visibility-v1'];
 export const UI_PREFS_FORMAT = 'folio-ui-preferences';
 
 export function exportUiPrefs(storage: Pick<Storage, 'getItem'>): { file: string; count: number } {

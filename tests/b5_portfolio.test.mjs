@@ -53,5 +53,6 @@ test('holding changes between snapshots', () => {
 });
 test('CSV keeps empty cells for missing data and neutralises formulas', () => {
   const csv = holdingsCsv(data([h('=X', { value: null })]));
-  assert.match(csv.split('\r\n')[1], /^"'=X","2","10","20","12","2026-12-01","",/);
+  assert.match(csv.split('\r\n')[1], /^"'=X",2,10,20,12,"2026-12-01","",/);
+  assert.match(holdingsCsv(data([h('LOSS', { unrealized: -4 })])).split('\r\n')[1], /,-4,/);  // a loss stays a number, not "'-4" text
 });

@@ -40,7 +40,8 @@ function SnoozeTicker({ alerts, onChanged }: { alerts: Alert[]; onChanged?: () =
 }
 
 export default function B5Alerts({ alerts, timezone, onChanged }: { alerts: Alert[]; timezone: string; onChanged?: () => void }) {
-  const { data, loading } = useFolioJson<Data>('/api/alerts/b5');
+  const [revision, setRevision] = useState(0);
+  const { data, loading } = useFolioJson<Data>('/api/alerts/b5', revision);
   if (loading || !isB5Alerts(data)) return null; // an older service: the hub stays hidden
   const when = whenAlertsArrive(data.created, timezone), now = Date.now();
   return <section className="panel b5a" aria-labelledby="b5a-title">
@@ -63,7 +64,7 @@ export default function B5Alerts({ alerts, timezone, onChanged }: { alerts: Aler
     {data.quiet_rules == null ? <p className="b5a-note">No alerts are linked to rules yet, so this cannot be shown.</p>
       : data.quiet_rules.length ? <ul className="b5a-list">{data.quiet_rules.map(r => <li key={r.id}>{r.text}</li>)}</ul> : <p className="b5a-note">Every active rule has a linked alert in this period.</p>}
     <h3>Snooze a ticker’s unread alerts</h3>
-    <SnoozeTicker alerts={alerts} onChanged={onChanged}/>
+    <SnoozeTicker alerts={alerts} onChanged={() => { setRevision(r => r + 1); onChanged?.(); }}/>
     <p className="b5a-note">{data.note}</p>
   </section>;
 }

@@ -1,6 +1,7 @@
 import datetime as dt
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from backend import b5_portfolio
@@ -41,7 +42,10 @@ class B5Case(unittest.TestCase):
             c.execute("INSERT INTO trade_reversals VALUES('4','5','2026-03-04T15:00:00+00:00','')")
         self.s.put_bars('AAA', [{'date': '2026-02-27', 'close': 10, 'volume': 1}, {'date': '2026-03-10', 'close': 12, 'volume': 1}, {'date': '2026-03-20', 'close': 11, 'volume': 1}])
         self.s.put_bars('BBB', [{'date': '2026-02-27', 'close': 30, 'volume': 1}, {'date': '2026-03-20', 'close': 33, 'volume': 1}])
-        r = b5_portfolio.get_portfolio(self.s, '')
+        with mock.patch('backend.insights.market_today', return_value=dt.date(2026, 3, 25)):
+            r = b5_portfolio.get_portfolio(self.s, '')
+        with mock.patch('backend.insights.market_today', return_value=dt.date(2026, 4, 1)):  # no April close yet: no 'this month' figure
+            self.assertIsNone(b5_portfolio.get_portfolio(self.s, '')['holdings'][0]['month_change'])
         a, b = r['holdings']
         self.assertEqual((a['symbol'], a['realized'], a['fees'], a['buys'], a['sells']), ('AAA', 2.5, 1.75, 2, 1))
         self.assertEqual(a['first_held_at'], '2026-03-02T15:00:00+00:00')  # the current run, not the first buy

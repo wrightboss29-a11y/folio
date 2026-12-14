@@ -16,8 +16,9 @@ def _cents(x):
 
 
 def get_portfolio(store, query):
-    from .insights import _args  # imported here: insights imports this module for its route table
+    from .insights import _args, market_today  # imported here: insights imports this module for its route table
     _args(query, set())
+    month_now = market_today().isoformat()[:7]
     held = {r['symbol']: r for r in store.rows('SELECT symbol,quantity,avg_cost FROM positions WHERE quantity>0')}
     ledger = store.rows('SELECT a.symbol,a.action,a.fees,a.realized_pl,a.before_quantity,a.after_quantity,a.occurred_at,'
                         '(r.original_activity_id IS NOT NULL) AS reversed FROM portfolio_activity a '
@@ -57,7 +58,7 @@ def get_portfolio(store, query):
         row['unrealized'] = _cents(row['value'] - row['cost'])
         before = [d for d in dates if d < last[:7] + '-01']
         start = before[-1] if before else next(d for d in dates if d[:7] == last[:7])
-        if start != last:  # month of the holding's newest close, from the last close before it (or the first close in it)
+        if start != last and last[:7] == month_now:  # only the current New York month; month of the holding's newest close, from the last close before it (or the first close in it)
             row['month_start_date'], row['month_change'] = start, _cents(p['quantity'] * (closes[s][last] - closes[s][start]))
     # Weight drift: today's quantities on the newest date every holding has a close, and on the first such date DRIFT_DAYS before it.
     complete = sorted(set.intersection(*(set(closes.get(s, {})) for s in held))) if held else []

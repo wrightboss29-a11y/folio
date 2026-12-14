@@ -2,6 +2,7 @@
 // Value and gain/loss come only from saved prices: an unpriced holding stays null and is left out of totals.
 import { sortRows, type SortState } from './tableSort.ts';
 import { toCents } from './portfolioMoney.ts';
+import { quoteSessionKey } from './marketBreadth.ts';
 
 export type CostBasisInput = {
   symbol: string;
@@ -26,7 +27,7 @@ export function costBasisRows(items: CostBasisInput[]): CostBasisRow[] {
       unrealized: priced && finite(metrics?.unrealized) ? metrics!.unrealized : null,
       unrealized_pct: priced && finite(metrics?.unrealized_pct) ? metrics!.unrealized_pct : null,
       // Date of the saved price, in the same order the holding summary uses: a current quote first, else the daily close.
-      asOf: !priced ? null : market_quote?.timestamp ? market_quote.timestamp.slice(0, 10) : quote?.date ?? null,
+      asOf: !priced ? null : market_quote?.timestamp ? quoteSessionKey(market_quote.timestamp) : quote?.date ?? null,
     }];
   });
 }

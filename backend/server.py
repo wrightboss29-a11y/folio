@@ -181,7 +181,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length',str(len(body)))
             if gzipped:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
             for k,v in (headers or {}).items():self.send_header(k,v)
-            self.end_headers();self.wfile.write(body)
+            self.end_headers()
+            if getattr(self,'command',None)!='HEAD':self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
             # Clients can close a request during navigation or a timeout.
             # Do not attempt a second response on the same closed connection.

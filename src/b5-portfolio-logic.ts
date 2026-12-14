@@ -99,7 +99,7 @@ export function holdingChanges(before: Snapshot, after: Snapshot): string[] {
   return out;
 }
 
-const cell = (v: string | number | null) => { const t = v == null ? '' : String(v); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"'; };
+const cell = (v: string | number | null) => { if (typeof v === 'number') return Number.isFinite(v) ? String(v) : ''; const t = v == null ? '' : String(v); return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"'; };
 /** The hub's figures as CSV, values as the service sent them; empty cells are missing data, not zero. */
 export function holdingsCsv(d: B5Portfolio): string {
   const head = ['Symbol', 'Shares', 'Average cost', 'Cost', 'Saved close', 'Close date', 'Value', 'Unrealized', 'Realized (recorded)', 'Fees (recorded)', 'Buys', 'Sells', 'Held in Folio since', 'Month change', 'Weight then %', 'Weight now %'];
