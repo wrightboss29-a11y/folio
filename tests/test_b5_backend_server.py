@@ -128,7 +128,7 @@ class ServerFeatures(Http):
             self.assertEqual((headers.get('Content-Encoding'), body.decode()), (None, script))
             status, headers, body = self.call('/assets/app.js', 'HEAD', auth=False)
             self.assertEqual((status, body, headers['Content-Length']), (200, b'', str(len(script))))
-            self.assertEqual(self.call('/api/health', 'HEAD', auth=False)[0], 405)
+            self.assertEqual(self.call('/api/health', 'HEAD', auth=False)[0], 501)
 
     def test_accepts_gzip(self):
         self.assertTrue(extras.accepts_gzip('gzip, deflate, br'))

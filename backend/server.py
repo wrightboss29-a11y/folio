@@ -878,7 +878,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         try:
             path=urllib.parse.urlsplit(self.path).path
-            if path.startswith('/api/'):return self.send_error(405,'Use GET for the API') # API answers need sign-in and a body
+            if path.startswith('/api/'):return self.send_error(501) # unchanged API contract: HEAD stays unsupported there
             self.static(path,head=True)
         except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
         except Exception:self.send_error(500)
