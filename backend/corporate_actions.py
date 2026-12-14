@@ -1,5 +1,6 @@
 """Dividend calendar and split check for the stocks you hold (GET /api/dividend-calendar).
 
+Source: Massive /stocks/v1/dividends and /stocks/v1/splits (the older /v3/reference ones are deprecated).
 Fetch: one Massive request per collector turn (dividends or splits for one held ticker), on every 4th turn of the shared 13-second
 price/news gate, so it adds no new pacing. Rows go into corporate_actions (created IF NOT EXISTS); nothing existing is touched.
 Display only: expected amounts are the declared per-share cash times the shares you hold today, and the cash-record match just looks
@@ -7,7 +8,7 @@ for a dividend row you already recorded. This module never writes cash rows or p
 import datetime as dt
 import urllib.parse
 
-BASE = 'https://api.massive.com/v3/reference/'
+BASE = 'https://api.massive.com/stocks/v1/'
 REFRESH_SECONDS = 20 * 3600
 RETRY_SECONDS = 3600
 LOOKAHEAD_DAYS = 120
@@ -83,7 +84,8 @@ def fetch_one(store, key, get_json):
     symbol, kind = due
     sid, label = f'corp-{kind}:{symbol}', f'{symbol} {kind}s'
     path = 'dividends' if kind == 'dividend' else 'splits'
-    params = urllib.parse.urlencode({'ticker': symbol, 'order': 'desc', 'limit': 50})
+    # These endpoints take sort=, not the old order=, which they silently ignore.
+    params = urllib.parse.urlencode({'ticker': symbol, 'sort': 'ex_dividend_date.desc' if kind == 'dividend' else 'execution_date.desc', 'limit': 50})
     try:
         rows = parse(kind, get_json(f'{BASE}{path}?{params}', {'Authorization': 'Bearer ' + key}))
         ensure_table(store)
@@ -114,6 +116,8 @@ def split_check(store, symbol, s, today):
     after = [x for x in sorted(c) if x >= s['event_date']]
     ratio = s['split_to'] / s['split_from']
     out = {'symbol': symbol, 'date': s['event_date'], 'from': s['split_from'], 'to': s['split_to'], 'ratio': ratio}
+    if abs(ratio - 1) < 0.3:  # stock dividends (e.g. 1 to 1.027): an ordinary day's move would look like the ratio
+        return {**out, 'status': 'too_small', 'text': 'The ratio is too close to 1 for the saved closes to show whether it was applied.'}
     if not before or not after:
         return {**out, 'status': 'no_prices', 'text': 'No saved closes on both sides of this date, so the history could not be checked.'}
     move = c[after[0]] / c[before[-1]]

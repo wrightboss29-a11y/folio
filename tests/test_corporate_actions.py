@@ -50,10 +50,13 @@ class Fetch(Base):
         self.assertEqual(calls, [])
         self.assertTrue(ca.fetch_one(self.s, 'K', fake))
         self.assertEqual(len(calls), 1)
-        self.assertIn('/v3/reference/dividends?ticker=AAA', calls[0][0])
+        self.assertIn('/stocks/v1/dividends?ticker=AAA', calls[0][0])
+        self.assertIn('sort=ex_dividend_date.desc', calls[0][0])
+        self.assertNotIn('order=', calls[0][0])
         self.assertEqual(calls[0][1], {'Authorization': 'Bearer K'})
         self.assertTrue(ca.fetch_one(self.s, 'K', fake))
-        self.assertIn('/splits?', calls[1][0])
+        self.assertIn('/stocks/v1/splits?', calls[1][0])
+        self.assertIn('sort=execution_date.desc', calls[1][0])
         self.assertFalse(ca.fetch_one(self.s, 'K', fake))  # both fresh; nothing due
         self.assertEqual(len(calls), 2)
 
@@ -105,6 +108,12 @@ class Calendar(Base):
         self.bars('CCC', [(day(-30), 100)])  # nothing near the split
         got = {s['symbol']: s['status'] for s in ca.get_calendar(self.s, '')['splits']}
         self.assertEqual(got, {'AAA': 'unadjusted', 'BBB': 'ok', 'CCC': 'no_prices'})
+
+    def test_stock_dividend_ratio_near_one_is_not_flagged(self):
+        self.hold('AAA', 1)
+        self.put(kind='split', symbol='AAA', date=day(-10), f=1, t=1.027)
+        self.bars('AAA', [(day(-11), 100), (day(-10), 97.4)])  # an ordinary down day that happens to match 1/1.027
+        self.assertEqual(ca.get_calendar(self.s, '')['splits'][0]['status'], 'too_small')
 
     def test_empty_and_bad_query(self):
         self.assertEqual(ca.get_calendar(self.s, '')['reason'], 'no_positions')
