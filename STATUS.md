@@ -1,3 +1,14 @@
+# December 14, 2026 — Batch 5: 61 features, 58 improvements (PR 5)
+
+- **Technicals:** new trend and range table (relative strength vs SPY, 20/50/200-day averages, 52-week position, ATR, correlation/beta, up days, day shape) with sort, search and CSV; gap fills, average crossings, monthly returns, sector funds and session VWAP from saved bars; keyboard zoom on the chart (+/-).
+- **Portfolio:** "Holdings in detail" (realized vs unrealized from recorded trades, fees, held since, 30-day weight drift, month leaders, close-as-of dates, cash share, changes since last visit, CSV). Money totals are summed in cents; no more "-$0.00".
+- **Alerts:** "Alert patterns" (by hour and weekday, most repeated, unread backlog, typical time to read, quiet rules, snooze a ticker's unread alerts).
+- **News / Events:** saved news per company with sparklines, headline search with highlights, news by hour, filings by form, untracked tickers with quick-add (saved as unverified), report-to-report diff, notes export, watchlist groups, display-settings file; earnings countdown, past earnings, 7/14/30-day agenda with copy and CSV. Filing dates no longer show a day early with an invented 8:00 PM.
+- **App-wide:** offline/unreachable banner, slow-request bar, "Folio was updated, reload" notice, page-error log with copyable support details (Alt+Shift+D), clock check, Back/Forward between sections, blocked-storage notice. API calls time out with plain messages, share duplicate GETs, retry GETs on network errors, and reuse ETag answers. Main bundle 600 kB → 349 kB.
+- **Service:** indexes for the price-bar and sample prunes and the unread count; bulk alert marking in one transaction; bounded calendar and upcoming-event reads; New York dates for value history and monthly returns; gzip + ETag for the screen files; HEAD for static files; `/api/diagnostics/integrity` (quick_check); cash `?limit=`; more ETag routes.
+- **Portable copy:** `pnpm package:portable:mac` / `pnpm package:portable:windows` (see docs/MAKE-A-COPY.md); CI builds both.
+- **Checked:** Python 820 passed, Node 552 passed, type check, build, UI audit 120 screens clean; each new panel looked at with TEST data at 380 dark and 1280 light. Not checked: portable copies on a real Mac/PC, the update/clock/storage notices in a real browser, Brave on the real Folio.
+
 # December 11, 2026 — Batch 4: four small fixes
 
 - **Settings:** the section tabs now move with the arrow, Home and End keys; the connections panel is titled "Connected sources" so it no longer shares its name with the "Source health" panel in the same tab.
