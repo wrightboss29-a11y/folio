@@ -154,6 +154,11 @@ class Store:
             c.execute('CREATE TABLE IF NOT EXISTS ui_presets(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS story_flags(story_id TEXT PRIMARY KEY,read_at TEXT,saved_at TEXT,updated_at TEXT NOT NULL)')
             from . import insights;insights.ensure_tables(c)
+            # Hot-path indexes: the per-quote intraday prune and the IEX sample prune filter on time alone (the primary keys start with symbol),
+            # and the dashboard's unread count reads only unread rows.
+            c.execute('CREATE INDEX IF NOT EXISTS intraday_bars_timestamp_idx ON intraday_bars(timestamp)')
+            c.execute('CREATE INDEX IF NOT EXISTS idx_iex_trade_checks_checked ON iex_trade_checks(checked_at)')
+            c.execute('CREATE INDEX IF NOT EXISTS alerts_unread_idx ON alerts(snoozed_until) WHERE read_at IS NULL')
             if not c.execute('SELECT 1 FROM portfolio_activity_state WHERE id=1').fetchone():
                 started=now();c.execute('INSERT INTO portfolio_activity_state VALUES(1,?)',(started,))
                 for holding in c.execute('SELECT symbol,quantity,avg_cost FROM positions WHERE quantity>0 ORDER BY symbol').fetchall():
@@ -1520,6 +1525,21 @@ class Store:
                 c.execute('DELETE FROM push_deliveries WHERE alert_id=?',(id,))
             else:raise ValueError('Unknown alert action')
             return cur.rowcount>0
+    def mark_alerts(self,ids,action,hours=1):
+        """mark_alert for many ids in one transaction (one connection and commit instead of one per id). Returns how many alerts matched."""
+        if action=='snooze':
+            hours=finite(hours,'hours',0.01)
+            if hours>720:raise ValueError('Snooze must be under 30 days')
+        stamp=now();until=(dt.datetime.now(UTC)+dt.timedelta(hours=hours)).isoformat() if action=='snooze' else None
+        sql={'read':('UPDATE alerts SET read_at=?,snoozed_until=NULL WHERE id=?',stamp),'unread':('UPDATE alerts SET read_at=NULL WHERE id=?',None),
+             'unsnooze':('UPDATE alerts SET snoozed_until=NULL WHERE id=?',None),'snooze':('UPDATE alerts SET snoozed_until=? WHERE id=?',until)}
+        if action not in sql:raise ValueError('Unknown alert action')
+        query,value=sql[action];matched=0
+        with self.db() as c:
+            for id in ids:
+                matched+=c.execute(query,(id,) if value is None else (value,id)).rowcount
+                if action=='snooze':c.execute('DELETE FROM push_deliveries WHERE alert_id=?',(id,))
+        return matched
     def session(self):
         token=secrets.token_urlsafe(32)
         with self.db() as c:
