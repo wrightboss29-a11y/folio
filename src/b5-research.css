@@ -1,5 +1,8 @@
 .b5-hub{display:grid;gap:16px;min-width:0}
-.b5-hub .b5-panel{min-width:0;overflow-wrap:anywhere}
+.b5-hub .b5-panel{min-width:0;overflow-wrap:anywhere;padding:18px 20px}
+@media (max-width:480px){.b5-hub .b5-panel{padding:14px}}
+.b5-chips .button[aria-pressed="true"]{background:#40563a;border-color:#40563a;color:#fff}
+.b5-row .b5-check{flex-direction:row;align-items:center}
 .b5-hub .b5-panel h2{margin:0 0 6px;font-size:17px}
 .b5-hub .b5-panel h3{margin:12px 0 6px;font-size:14px}
 .b5-hub .b5-panel p{margin:0 0 8px;color:#475569;font-size:13px}
@@ -23,7 +26,7 @@
 .b5-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .b5-hours{list-style:none;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:90px;margin:8px 0;padding:0}
 .b5-hours li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
-.b5-hour-bar{display:block;width:100%;min-height:1px;background:#60a5fa;border-radius:2px 2px 0 0}
+.b5-hour-bar{display:block;width:100%;min-height:1px;background:#2563eb;border-radius:2px 2px 0 0}
 .b5-hours small{font-size:10px;color:#64748b;height:12px}
 .b5-file{position:relative;cursor:pointer}
 .b5-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}

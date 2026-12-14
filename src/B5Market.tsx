@@ -17,6 +17,7 @@ export default function B5Market({ onCompany }: { onCompany?: (symbol: string) =
   // Nothing while loading, and nothing for an older service without these routes.
   if (loading || !data || !Array.isArray(data.rows)) return null;
   const sortBy = (key: SortKey) => update(prefs.sort === key ? { dir: prefs.dir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: key === 'symbol' ? 'asc' : 'desc' });
+  const mark = (key: SortKey) => prefs.sort === key ? <span aria-hidden="true">{prefs.dir === 'asc' ? ' ▲' : ' ▼'}</span> : null;
   const aria = (key: SortKey) => prefs.sort === key ? (prefs.dir === 'asc' ? 'ascending' : 'descending') : 'none';
   const name = (symbol: string) => onCompany ? <button type="button" className="b5-link" onClick={() => onCompany(symbol)}>{symbol}</button> : symbol;
   const sectors = (data.sectors ?? []).slice().sort((a, b) => (b.r21 ?? -Infinity) - (a.r21 ?? -Infinity) || a.symbol.localeCompare(b.symbol));
@@ -33,8 +34,8 @@ export default function B5Market({ onCompany }: { onCompany?: (symbol: string) =
       </div>
       {rows.length === 0 ? <p className="b5-note">{data.rows.length ? 'No watched company matches this search.' : 'No saved daily bars for watched companies yet.'}</p>
         : <div className="b5-scroll ux-scroll" tabIndex={0} role="region" aria-label="Trend and range table"><table className="b5-table">
-          <thead><tr><th scope="col" aria-sort={aria('symbol')}><button type="button" onClick={() => sortBy('symbol')}>Company</button></th>
-            {COLUMNS.map(c => <th key={c.key} scope="col" className="b5-num" aria-sort={aria(c.key)} title={c.title}><button type="button" onClick={() => sortBy(c.key)}>{c.label}</button></th>)}
+          <thead><tr><th scope="col" aria-sort={aria('symbol')}><button type="button" onClick={() => sortBy('symbol')}>Company{mark('symbol')}</button></th>
+            {COLUMNS.map(c => <th key={c.key} scope="col" className="b5-num" aria-sort={aria(c.key)} title={c.title}><button type="button" onClick={() => sortBy(c.key)}>{c.label}{mark(c.key)}</button></th>)}
             <th scope="col">Day</th></tr></thead>
           <tbody>{rows.map(r => <tr key={r.symbol}>
             <th scope="row">{name(r.symbol)}<span className="b5-sub">{r.date}</span></th>

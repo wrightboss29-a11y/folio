@@ -29,7 +29,7 @@ function NewsActivity({ timezone, onCompany }: { timezone: string; onCompany?: (
     <h2 id="b5-activity">Saved news by company · 30 days</h2>
     <p>Saved headlines per day for each company, and the last 7 days against the 7 before. Counts describe what Folio saved, not how much was published.</p>
     {loading ? <Loading/> : !data ? <Unavailable what="Saved news activity"/> : !rows.length ? <p className="b5-empty">No saved company news in the last 30 days.</p> : <>
-      <div className="b5-scroll"><table className="b5-table"><thead><tr><th scope="col">Company</th><th scope="col">{data.start} to {data.end}</th><th scope="col">30 days</th><th scope="col">Last 7 days</th><th scope="col">7 days before</th></tr></thead>
+      <div className="b5-scroll" tabIndex={0} role="region" aria-label="Saved news by company"><table className="b5-table"><thead><tr><th scope="col">Company</th><th scope="col">{data.start} to {data.end}</th><th scope="col">30 days</th><th scope="col">Last 7 days</th><th scope="col">7 days before</th></tr></thead>
         <tbody>{(showAll ? rows : rows.slice(0, 15)).map(row => { const week = weekChange(row.counts); return <tr key={row.symbol}>
           <td><Open symbol={row.symbol} onCompany={onCompany}/> <small>{row.name}</small></td>
           <td><svg className="b5-spark" viewBox="0 0 120 24" width="120" height="24" role="img" aria-label={`${row.total} saved items over 30 days`}><polyline points={sparkPoints(row.counts)}/></svg></td>

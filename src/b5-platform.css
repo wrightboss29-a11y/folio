@@ -17,5 +17,6 @@
 .b5p-muted { margin: 4px 0; color: #55645a; }
 .b5p-log { margin: 0; padding-left: 18px; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .b5p-log time { color: #55645a; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .b5p-error-chip { position: static; display: block; margin: 8px auto 0 14px; } .b5p-notices { position: static; transform: none; width: auto; margin: 8px; } }
 .b5p-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 @media print { .b5p-slow-bar, .b5p-notices, .b5p-error-chip, .b5p-panel { display: none !important; } }

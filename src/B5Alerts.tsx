@@ -52,7 +52,7 @@ export default function B5Alerts({ alerts, timezone, onChanged }: { alerts: Aler
     </dl>
     <h3>When alerts arrive, last {data.days} days ({timezone})</h3>
     {data.created.length ? <>
-      <Bars label="Alerts by hour" names={when.hours.map((_, h) => String(h).padStart(2, '0'))} counts={when.hours}/>
+      <Bars label="Alerts by hour" names={when.hours.map((_, h) => h % 6 === 0 ? String(h).padStart(2, '0') : '')} counts={when.hours}/>
       <Bars label="Alerts by weekday" names={WEEKDAYS} counts={when.weekdays}/>
       {data.created.length >= 5000 && <p className="b5a-note">Counts the newest 5000 alerts in the period.</p>}
     </> : <p className="b5a-note">No alerts in the last {data.days} days.</p>}

@@ -61,7 +61,7 @@ function FolioRoot() {
     }, []);
     if (startupMessage === null) return <main className="loading-screen" role="status">Starting Folio’s local monitor…</main>;
     if (isMarketScreen) return <><PanelBoundary label="Market screen"><Suspense fallback={<main role="status">Loading market screen…</main>}><MarketScreen/></Suspense></PanelBoundary><PlatformLayer/></>;
-    return <>{startupMessage&&<div className="panel research-pad" role="alert"><strong>Folio could not start its local monitor.</strong> {startupMessage} <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div>}<App/><PlatformLayer/>{restored&&<div className="preset-banner" role="status">Preferences restored from your saved copy — reload to apply <button className="button secondary" onClick={()=>location.reload()}>Reload</button></div>}<button type="button" className="folio-theme-switch" onClick={() => {
+    return <>{startupMessage&&<div className="panel research-pad" role="alert"><strong>Folio could not start its local monitor.</strong> {startupMessage} <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div>}<PlatformLayer/><App/>{restored&&<div className="preset-banner" role="status">Preferences restored from your saved copy — reload to apply <button className="button secondary" onClick={()=>location.reload()}>Reload</button></div>}<button type="button" className="folio-theme-switch" onClick={() => {
         const next = theme === 'dark' ? 'light' : 'dark';
         try { localStorage.setItem('folio-theme', next); } catch { /* not remembered, still applied */ }
         applyTheme(next);
