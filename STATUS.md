@@ -1,3 +1,11 @@
+# December 13, 2026 — Dividend calendar and split check (Portfolio)
+
+- **Portfolio:** "Dividends and splits" (`GET /api/dividend-calendar`) lists declared dividends coming up in the next four months for what you hold, with the expected cash (per-share amount times the shares you hold today), the last three months with a note saying whether a dividend in your own cash record sits near the pay date, and any split in the last four months with a check of the saved closes either side of it.
+- **New fetch, existing key:** Massive `/stocks/v1/dividends` and `/stocks/v1/splits` for held tickers, one request per turn on every fourth turn of the shared 13-second price/news gate, refreshed every 20 hours. It uses the Massive key Folio already has; with no key the panel says nothing is saved. New table `corporate_actions` (`IF NOT EXISTS`); nothing existing is changed and no cash row or position is ever written.
+- **Split check:** a one-day move in the saved closes close to the split ratio is flagged "may not be adjusted"; missing closes say so.
+- **Checked:** 7 backend tests with mocked HTTP (one request per call, no key means none, failures recorded and not retried at once, expected amounts, cash-record match without writing, split flagged / fine / no prices) and 2 node tests; panel looked at with labelled sample data at 1280 and 380, light and dark.
+- **Not checked:** a live Massive response. Endpoint paths, `sort=` parameter and field names (`ex_dividend_date`, `cash_amount`, `pay_date`, `execution_date`, `split_from`, `split_to`) were taken from Massive's published docs (the older `/v3/reference` ones are deprecated) but never called, and the key's plan may not include these endpoints; a mismatch would show as a source error, not wrong numbers. Stock dividends (ratio within 0.3 of 1) are listed but not checked against closes. The audit seed has no holdings with dividends, so the audit saw the hidden state only.
+
 # December 13, 2026 — Leveraged fund drift table (Technicals)
 
 - **Technicals:** "Leveraged funds vs their stock" (`GET /api/leveraged-drift`) lists each watched, verified leveraged fund beside its stock for 1 month, 3 months and 1 year: the fund's change, the stated multiple times the stock's change, the gap in points, and a compounded daily-reset model for comparison.

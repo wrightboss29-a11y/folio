@@ -101,6 +101,7 @@ const PriceVolatility = lazy(() => import('./PriceVolatility'));
 const PriceExtremes = lazy(() => import('./PriceExtremes'));
 const ThemeBaskets = lazy(() => import('./ThemeBaskets'));
 const LeveragedDrift = lazy(() => import('./LeveragedDrift'));
+const DividendCalendar = lazy(() => import('./DividendCalendar'));
 const PriceBreadth = lazy(() => import('./PriceBreadth'));
 const NotesBrowser = lazy(() => import('./NotesBrowser'));
 const CompanyAtAGlance = lazy(() => import('./CompanyAtAGlance'));
@@ -530,6 +531,7 @@ export default function App() {
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioBenchmark/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioMonthly/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioSensitivity/></LazyPanel>}
+ {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><DividendCalendar/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioBigDays/></LazyPanel>}
  {view === 'Portfolio' && portfolio.positions > 0 && <LazyPanel><PortfolioUpDown/></LazyPanel>}
  {view === 'Portfolio' && <DeferredView><PortfolioLivePnl instruments={data.instruments} streamActive={liveStreamActive} onConnect={() => openSettings('Market data')}/><details className="panel"><summary>Import holdings from CSV</summary><PortfolioCsvImport instruments={data.instruments} onComplete={(count,unchanged)=>{setToast(`Imported ${count} positions · ${unchanged} unchanged`);setPortfolioRevision(x=>x+1);void refresh();}}/></details><PortfolioStatementCompare/><PortfolioTrade instruments={data.instruments} onComplete={()=>{setPortfolioRevision(x=>x+1);void refresh();}}/><PortfolioRiskLimits key={`risk-${portfolioRevision}`} instruments={data.instruments}/><PortfolioSplit instruments={data.instruments} onComplete={()=>{setPortfolioRevision(x=>x+1);void refresh();}}/><PortfolioActivitySummary key={portfolioRevision} onReverse={()=>{setPortfolioRevision(x=>x+1);void refresh();}}/><PortfolioCash key={portfolioRevision}/><PortfolioCashImport onComplete={()=>setPortfolioRevision(x=>x+1)}/><PortfolioValueHistory/><PortfolioExposure instruments={data.instruments}/><PortfolioCostBasis instruments={data.instruments}/><PortfolioAllocation/><ComparePanel instruments={data.instruments}/><UpcomingHoldings link={companyLink}/><PortfolioHistoricalRisk revision={portfolioRevision}/><PortfolioContributions instruments={data.instruments}/><HoldingCorrelation instruments={data.instruments}/><RemovedHoldings onChanged={refresh}/></DeferredView>}
