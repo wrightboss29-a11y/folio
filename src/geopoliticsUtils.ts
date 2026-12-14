@@ -7,7 +7,7 @@ export const geopoliticsTopics = [
 export function policyDate(value:string, precision:'day'|'instant'|null|undefined, timezone:string):string {
   const date=new Date(value);
   if(!Number.isFinite(date.getTime()))return 'Date unavailable';
-  return precision==='day'
+  return precision==='day'||/^\d{4}-\d{2}-\d{2}$/.test(value.trim())
     ? date.toLocaleDateString('en-US',{timeZone:'UTC',year:'numeric',month:'short',day:'numeric'})+' · date only'
     : date.toLocaleString('en-US',{timeZone:timezone});
 }

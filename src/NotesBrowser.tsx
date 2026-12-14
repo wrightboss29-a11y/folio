@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { dateKeyInTimeZone } from './calendar';
 import { useFolioJson } from './useFolioJson';
-import { filterNotes, tagCounts, type SavedNote } from './notesBrowserLogic';
+import { filterNotes, noteDay, tagCounts, type SavedNote } from './notesBrowserLogic';
 import './insight-panels.css';
 import './notes-browser.css';
 
@@ -23,7 +22,7 @@ export default function NotesBrowser({ onCompany, timezone }: { onCompany: (symb
               {chips.map(c => <button type="button" key={c.tag} className="button secondary" aria-pressed={tag?.toLowerCase() === c.tag.toLowerCase()} onClick={() => setTag(c.tag)}>{c.tag} ({c.count})</button>)}
             </div>}
             <ul className="nb-list">{shown.map(n => <li key={n.symbol}>
-              <div className="nb-top"><strong>{n.symbol}</strong><span className="nb-date">Updated {dateKeyInTimeZone(new Date(n.updated_at), timezone)}</span>
+              <div className="nb-top"><strong>{n.symbol}</strong><span className="nb-date">Updated {noteDay(n.updated_at, timezone)}</span>
                 <button type="button" className="text-button" aria-label={`Open ${n.symbol}`} onClick={() => onCompany(n.symbol)}>Open {n.symbol}</button></div>
               {n.note && <p className="nb-text">{n.note}</p>}
               {n.tags.length > 0 && <div className="nb-tags">{n.tags.map(t => <span className="nb-tag" key={t}>{t}</span>)}</div>}
