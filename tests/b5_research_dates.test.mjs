@@ -20,3 +20,8 @@ test('newest first compares instants, not strings with different offsets', () =>
 test('geopolitics treats a bare date as date-only even without a precision flag', () => {
   assert.equal(policyDate('2026-12-07', undefined, 'America/New_York'), 'Dec 7, 2026 · date only');
 });
+
+test('a missing alert time reads as unavailable, not as 1970', () => {
+  assert.equal(savedDateLabel(null, 'America/New_York'), 'Date unavailable');
+  assert.equal(savedDateLabel(undefined), 'Date unavailable');
+});
