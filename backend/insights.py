@@ -23,7 +23,8 @@ SEARCH_SCOPES = ('all', 'tickers', 'notes', 'events', 'alerts')
 # Read-only answers that may be revalidated with If-None-Match (see etag_path in extras).
 ETAG_PATHS = {'/api/alerts', '/api/events/history', '/api/positions/removed', '/api/ui-presets', '/api/notes', '/api/saved-searches',
               '/api/alert-cooldowns', '/api/instruments/archived', '/api/alerts/digest', '/api/portfolio/history', '/api/sources/health',
-              '/api/alerts/by-rule'}
+              '/api/alerts/by-rule', '/api/calendar/week', '/api/backups', '/api/portfolio/allocation', '/api/market/breadth',
+              '/api/alert-mutes', '/api/portfolio/upcoming', '/api/portfolio/cash'}
 ETAG_PREFIXES = ('/api/history/', '/api/financials/')
 
 
@@ -37,6 +38,10 @@ def ensure_tables(c):
         c.execute('ALTER TABLE alert_mutes ADD COLUMN until TEXT')  # NULL = muted until the user unmutes; a time = a temporary mute
     c.execute('CREATE TABLE IF NOT EXISTS instrument_archive_log(id INTEGER PRIMARY KEY AUTOINCREMENT,symbol TEXT NOT NULL,previous_status TEXT NOT NULL,previous_verified INTEGER NOT NULL,archived_at TEXT NOT NULL,restored_at TEXT)')
     c.execute('CREATE INDEX IF NOT EXISTS alerts_symbol_kind_idx ON alerts(symbol,kind,created_at)')
+
+
+def market_today():
+    return dt.datetime.now(UTC).astimezone(ZoneInfo('America/New_York')).date()
 
 
 def _args(query, allowed):
@@ -197,7 +202,7 @@ def portfolio_history(store, query):
     note = 'Uses the quantities held now with each date\'s saved daily close; it is not a record of past holdings. A date with a missing close for any holding is left as a gap.'
     if not held:
         return {'days': days, 'points': [], 'complete_points': 0, 'note': note}
-    cutoff = (dt.date.today() - dt.timedelta(days=days)).isoformat()
+    cutoff = (market_today() - dt.timedelta(days=days)).isoformat()  # bar dates are New York session dates, not the server's local date
     marks = ','.join('?' for _ in held)
     closes = {}
     for r in store.rows(f'SELECT symbol,date,close FROM bars WHERE symbol IN ({marks}) AND date>=? ORDER BY date', (*held, cutoff)):

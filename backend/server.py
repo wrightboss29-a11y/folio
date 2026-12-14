@@ -119,6 +119,8 @@ class App:
         self.collector.stop.set();self.collector.wake.set();self.collector.live_wake.set();self.push.stop.set();self.research.stop.set();self.research.wake.set()
         self.collector.alpaca_stream.close()
         self.local_runtime.stop.set();self.local_runtime.wake.set()
+        try:self.store.optimize()
+        except sqlite3.Error:pass # statistics are an optimization; shutting down must not fail on them
 
 class FolioHTTPServer(ThreadingHTTPServer):
     # Windows permits two listeners on the same address with SO_REUSEADDR.
@@ -171,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
         if status==200 and data is not None and getattr(self,'command',None)=='GET' and not (headers and 'ETag' in headers) and extras.etag_path(urllib.parse.urlsplit(self.path).path):
             etag='"'+hashlib.sha256(body).hexdigest()[:32]+'"';headers={**(headers or {}),'ETag':etag}
             if extras.etag_matches(self.headers.get('If-None-Match'),etag):status=304;body=b''
-        gzipped=status==200 and len(body)>2048 and 'gzip' in self.headers.get('Accept-Encoding','')
+        gzipped=status==200 and len(body)>2048 and extras.accepts_gzip(self.headers.get('Accept-Encoding',''))
         if gzipped:body=gzip.compress(body,compresslevel=5)
         try:
             self.send_response(status);self.headers_common();self.send_header('Content-Type','application/json')
@@ -269,7 +271,10 @@ class Handler(BaseHTTPRequestHandler):
                     try:limit=int(query.get('limit',['50'])[0])
                     except ValueError:raise ValueError('Choose a page size from 1 to 200') from None
                     return self.send(200,store.events_page(limit,query.get('before_published_at',[None])[0],query.get('before_id',[None])[0],query.get('symbol',[''])[0].upper() or None,query.get('kind',[''])[0] or None,query.get('since',[''])[0] or None))
-                if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network,'pragmas':extras.pragmas(store)})
+                if path=='/api/health/details':return self.send(200,{**store.diagnostics(),'network':self.app.network,'pragmas':extras.pragmas(store),'started_at':self.app.started_at})
+                if path=='/api/diagnostics/integrity':
+                    if urllib.parse.urlsplit(self.path).query:raise ValueError('The integrity check does not take query options')
+                    return self.send(200,store.quick_check(),headers={'Cache-Control':'no-store'})
                 if path=='/api/capabilities':return self.send(200,extras.capabilities(self.app))
                 if path=='/api/market/session':return self.send(200,session_detail(dt.datetime.now(dt.timezone.utc)))
                 if path=='/api/positions/removed':return self.send(200,{'removed':store.removed_positions()})
@@ -434,8 +439,11 @@ class Handler(BaseHTTPRequestHandler):
                     if urllib.parse.urlsplit(self.path).query:raise ValueError('Cash reconciliation does not take query options')
                     return self.send(200,store.reconcile_portfolio_cash_activity())
                 if path=='/api/portfolio/cash':
-                    if urllib.parse.urlsplit(self.path).query:raise ValueError('Cash activity does not take query options')
-                    return self.send(200,store.portfolio_cash_activity())
+                    query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                    if set(query)-{'limit'} or any(len(v)!=1 for v in query.values()):raise ValueError('Cash activity takes only a limit')
+                    raw=query.get('limit',['100'])[0]
+                    if not re.fullmatch(r'\d{1,3}',raw):raise ValueError('Choose between 1 and 500 cash activity entries')
+                    return self.send(200,store.portfolio_cash_activity(int(raw)))
                 if path=='/api/portfolio/risk-limits':
                     if urllib.parse.urlsplit(self.path).query:raise ValueError('Risk limits do not take query options')
                     return self.send(200,store.portfolio_weight_limits())
@@ -626,10 +634,15 @@ class Handler(BaseHTTPRequestHandler):
                 # Proxied (tailnet) and rebound requests also arrive from 127.0.0.1; their bad keys must not lock out this machine's own sign-in.
                 if not local:
                     with self.app.auth_lock:
-                        attempts=[t for t in self.app.failures[ip] if time.monotonic()-t<300];self.app.failures[ip]=attempts
+                        attempts=[t for t in self.app.failures.get(ip,[]) if time.monotonic()-t<300]
+                        if attempts:self.app.failures[ip]=attempts
+                        else:self.app.failures.pop(ip,None) # an address with no recent failure keeps no entry
                         if len(attempts)>=10:return self.send(429,{'error':'Too many attempts. Try again in five minutes.'},headers={'Retry-After':str(max(1,int(300-(time.monotonic()-attempts[-10]))+1))})
                 if not local and not secrets.compare_digest(str(data.get('key','')).encode(),self.app.secret.encode()):
-                    with self.app.auth_lock:self.app.failures[ip].append(time.monotonic())
+                    with self.app.auth_lock:
+                        self.app.failures[ip].append(time.monotonic())
+                        # Forget addresses whose newest failure is older than the lockout window, so the table cannot grow without end.
+                        for old in [k for k,v in self.app.failures.items() if not v or time.monotonic()-v[-1]>=300]:del self.app.failures[old]
                     return self.send(401,{'error':'The access key is incorrect.'})
                 token=store.session();secure='; Secure' if self.headers.get('X-Forwarded-Proto')=='https' else ''
                 return self.send(200,{'token':token},headers={'Set-Cookie':f'folio_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000{secure}'})
@@ -717,7 +730,7 @@ class Handler(BaseHTTPRequestHandler):
                 action=data.get('action');ids=data.get('ids',[data.get('id')])
                 if action not in ('read','unread','snooze','unsnooze'):raise ValueError('Unknown alert action')
                 if not isinstance(ids,list) or len(ids)>500 or any(not isinstance(i,str) or not i for i in ids):raise ValueError('Invalid alert selection')
-                if ids and not any([store.mark_alert(str(id),action,data.get('hours',1)) for id in ids]):raise ValueError('Alert not found')
+                if ids and not store.mark_alerts(ids,action,data.get('hours',1)):raise ValueError('Alert not found')
                 result=True
             elif path=='/api/feeds':
                 symbol=str(data.get('symbol','')).upper();i=store.instrument(symbol)
@@ -860,8 +873,16 @@ class Handler(BaseHTTPRequestHandler):
                         if table=='feeds':c.execute('DELETE FROM sources WHERE id=?',('feed:'+id,))
                     return self.send(200,{'ok':True})
             return self.send(404,{'error':'Not found'})
-        except Exception:self.send(400,{'error':'Could not remove this record'})
-    def static(self,path):
+        except (ValueError,KeyError,TypeError):self.send(400,{'error':'Could not remove this record'})
+        except Exception:self.send(500,{'error':'The monitor could not remove this record.'}) # a database fault is not the client's mistake
+    def do_HEAD(self):
+        try:
+            path=urllib.parse.urlsplit(self.path).path
+            if path.startswith('/api/'):return self.send_error(501) # unchanged API contract: HEAD stays unsupported there
+            self.static(path,head=True)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
+        except Exception:self.send_error(500)
+    def static(self,path,head=False):
         if '\x00' in urllib.parse.unquote(path):return self.send(404,{'error':'Not found'})
         base=ROOT/'dist';candidate=(base/urllib.parse.unquote(path).lstrip('/')).resolve()
         if not candidate.is_relative_to(base.resolve()):return self.send(404,{'error':'Not found'})
@@ -870,11 +891,18 @@ class Handler(BaseHTTPRequestHandler):
             if '.' not in Path(path).name:candidate=base/'index.html'
             else:return self.send(404,{'error':'Not found'})
         if not candidate.is_file():return self.send(503,{'error':'Build the frontend first; see README.md.'})
-        body=candidate.read_bytes();self.send_response(200);self.headers_common()
-        self.send_header('Content-Type',mimetypes.guess_type(candidate)[0] or 'application/octet-stream');self.send_header('Content-Length',str(len(body)))
+        stat=candidate.stat();etag=f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"';kind=mimetypes.guess_type(candidate)[0] or 'application/octet-stream'
+        if extras.etag_matches(self.headers.get('If-None-Match'),etag):
+            self.send_response(304);self.headers_common();self.send_header('ETag',etag);self.send_header('Content-Length','0');self.end_headers();return
+        body=candidate.read_bytes();gzipped=stat.st_size>1024 and kind.startswith(extras.COMPRESSIBLE) and extras.accepts_gzip(self.headers.get('Accept-Encoding',''))
+        if gzipped:body=extras.gzip_file(str(candidate),stat.st_mtime_ns,stat.st_size)
+        self.send_response(200);self.headers_common()
+        self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(body)));self.send_header('ETag',etag);self.send_header('Vary','Accept-Encoding')
+        if gzipped:self.send_header('Content-Encoding','gzip')
         self.send_header('Cache-Control','no-cache' if candidate.name in ['index.html','sw.js'] else 'public, max-age=3600')
         self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:8766 http://localhost:8766; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
-        self.end_headers();self.wfile.write(body)
+        self.end_headers()
+        if not head:self.wfile.write(body)
 
 def main():
     p=argparse.ArgumentParser(description='Folio private stock monitor');p.add_argument('--host',default='127.0.0.1');p.add_argument('--port',type=int,default=8766)
