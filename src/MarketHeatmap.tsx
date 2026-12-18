@@ -3,6 +3,7 @@ import { Download, RefreshCw } from 'lucide-react';
 import { isFreshQuote, quoteSessionKey } from './marketBreadth';
 import { marketPriceFeedInfo } from './marketPriceFeed';
 import { cell } from './marketScreenExport';
+import { sortHeatmapRows } from './marketHeatmapSort';
 import { QuotePreviewTarget } from './CompanyQuotePreview';
 import SessionSparkline from './SessionSparkline';
 import { request } from './api';
@@ -34,7 +35,7 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
   const [chartStatus,setChartStatus]=useState<'idle'|'loading'|'ready'|'error'>('idle');
   const [chartRefresh,setChartRefresh]=useState(0);
   const tracked=useMemo(()=>instruments.filter(item=>item.verified&&item.status==='watching'),[instruments]);
-  const groups=[...new Set(tracked.flatMap(item=>item.groups))].sort();
+  const groups=useMemo(()=>[...new Set(tracked.flatMap(item=>item.groups))].sort(),[tracked]);
   useEffect(()=>{
     if(!showSessionCharts||!expanded||window!=='session'||tracked.length===0){setChartStatus('idle');return;}
     let active=true;
@@ -59,7 +60,8 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
     return()=>{active=false;globalThis.clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
   },[showSessionCharts,expanded,window,tracked,chartRefresh]);
   const metric=WINDOWS[window].metric;
-  const readings=tracked.map(item=>{
+  // Memoized: typing in the search box re-renders, and each tile formats a time and checks freshness.
+  const readings=useMemo(()=>tracked.map(item=>{
     const quote=window==='session'?item.quote:item.daily_quote;
     const values=window==='session'?item.indicators:item.daily_indicators;
     const marketQuote=window==='session'?item.market_quote:null;
@@ -70,16 +72,10 @@ export default function MarketHeatmap({ instruments, onCompany, defaultOpen = fa
     const source=marketQuote?marketPriceFeedInfo(marketQuote.feed).clockLabel:quote?.source||'Daily close';
     const observedAt=marketQuote?new Date(marketQuote.timestamp).toLocaleTimeString('en-US',{timeZone:MARKET_ZONE,hour:'numeric',minute:'2-digit'}):quote?.date||'';
     return {item,date,source,value:typeof value==='number'&&Number.isFinite(value)?value:null,marketQuote,fresh,observedAt};
-  });
+  }),[tracked,window,metric]);
   const latest=readings.map(row=>row.date).sort().at(-1)||'';
   const term=query.trim().toLocaleLowerCase();
-  const rows=readings.filter(row=>(!group||row.item.groups.includes(group))&&(!term||`${row.item.symbol} ${row.item.name}`.toLocaleLowerCase().includes(term))&&(!hideMissing||row.date===latest&&row.value!=null));
-  rows.sort((a,b)=>{
-    if(sort==='ticker')return a.item.symbol.localeCompare(b.item.symbol);
-    const av=a.date===latest?a.value:null,bv=b.date===latest?b.value:null;
-    if(av==null)return 1;if(bv==null)return -1;
-    return sort==='largest'?Math.abs(bv)-Math.abs(av):Math.abs(av)-Math.abs(bv);
-  });
+  const rows=sortHeatmapRows(readings.filter(row=>(!group||row.item.groups.includes(group))&&(!term||`${row.item.symbol} ${row.item.name}`.toLocaleLowerCase().includes(term))&&(!hideMissing||row.date===latest&&row.value!=null)),sort,latest);
   const covered=rows.filter(row=>row.date===latest&&row.value!=null).length;
   const sessionReadings=window==='session'?rows.filter(row=>row.date===latest&&row.value!=null):[];
   const freshCount=sessionReadings.filter(row=>row.marketQuote&&row.fresh).length;

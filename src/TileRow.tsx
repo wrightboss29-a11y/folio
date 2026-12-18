@@ -9,10 +9,11 @@ export default function TileRow({ children }: { children: ReactNode }) {
     const row = ref.current;
     if (row) setMore(row.scrollWidth - row.clientWidth - row.scrollLeft > 4);
   };
+  // Re-measure after every render (tiles change), but subscribe to resize once instead of on every render.
+  useEffect(measure);
   useEffect(() => {
-    measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  });
+  }, []);
   return <div ref={ref} className="market-screen-tiles" data-more={more} onScroll={measure}>{children}</div>;
 }

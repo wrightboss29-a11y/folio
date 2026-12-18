@@ -55,6 +55,18 @@ def compare(store, symbols, days):
     return {'days': days, 'series': series}
 
 
+def dated_events(store, first, last, symbols=None):
+    """Dated events whose stored occurs_at text falls within two days of [first, last].
+    The stored offset can be anything from -14h to +14h, so the margin keeps every event the caller's own time-zone check may accept,
+    while the indexed range read skips the years of past events."""
+    low, high = (first - dt.timedelta(days=2)).isoformat(), (last + dt.timedelta(days=3)).isoformat()
+    sql, args = 'SELECT * FROM events WHERE occurs_at>=? AND occurs_at<?', [low, high]
+    if symbols is not None:
+        if not symbols:return []
+        sql += ' AND symbol IN (%s)' % ','.join('?' * len(symbols));args += list(symbols)
+    return store.rows(sql + ' ORDER BY occurs_at,id', args)
+
+
 def upcoming(store, days, today=None):
     """Saved events for current holdings from today through today+days-1, in the settings timezone."""
     zone = ZoneInfo(store.settings()['timezone'])
@@ -62,8 +74,7 @@ def upcoming(store, days, today=None):
     end = start + dt.timedelta(days=days - 1)
     held = {r['symbol'] for r in store.rows('SELECT symbol FROM positions WHERE quantity>0')}
     items = []
-    for e in store.rows('SELECT * FROM events WHERE occurs_at IS NOT NULL ORDER BY occurs_at,id'):
-        if e['symbol'] not in held:continue
+    for e in dated_events(store, start, end, sorted(held)):
         try:
             day = date_only_event_day(e, zone.key) if is_date_only_event(e) else parse_time(e['occurs_at']).astimezone(zone).date()
         except (ValueError, TypeError, KeyError):continue

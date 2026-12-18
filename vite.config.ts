@@ -15,6 +15,20 @@ export default defineConfig({
       scheduler: fileURLToPath(new URL('./node_modules/.pnpm/scheduler@0.28.0/node_modules/scheduler/index.js', import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change far less often than Folio's own code: separate files stay cached across updates.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('@tauri-apps')) return 'vendor-tauri';
+          return 'vendor';
+        },
+      },
+    },
+  },
   server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8766' } },
   // Serve the production UI separately when the existing monitor's process
   // cannot safely be restarted. All data requests still reach its local API.

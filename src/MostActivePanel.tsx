@@ -5,6 +5,7 @@ import TileRow from './TileRow';
 import { quoteSessionKey } from './marketBreadth';
 import { marketPriceFeedInfo, type MarketPriceFeed } from './marketPriceFeed';
 import { formatVolume, rankMostActive } from './mostActive';
+import { formatShortTime } from './marketTime';
 import { useSessionBars } from './useSessionCharts';
 import type { Instrument } from './types';
 import './market-breakdown.css';
@@ -15,7 +16,7 @@ export default function MostActivePanel({instruments,timeZone,feed,limit,onOpen,
   const charts=useSessionBars(result.rows.map(row=>row.symbol),{feed,refreshToken});
   const bySymbol=new Map(instruments.map(item=>[item.symbol,item]));
   const info=marketPriceFeedInfo(feed);
-  const time=(stamp:string)=>new Date(stamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone});
+  const time=(stamp:string)=>formatShortTime(stamp,timeZone);
   return <section className="market-screen-prices most-active-panel"><header><h2>Most active</h2><small>{result.session||'No session data'} · {result.rows.length} shown</small></header>
     <TileRow>{result.rows.map(row=>{
       const item=bySymbol.get(row.symbol);

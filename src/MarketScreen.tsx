@@ -376,7 +376,10 @@ export default function MarketScreen() {
       .catch(()=>{if(active)setTickRsi({symbol:selectedSymbol,value:null,sample_count:0,timestamp:null,age_seconds:null,feed:null,status:'unavailable',note:'Trade-sampled RSI could not be loaded.'});});
     load();
     const timer=window.setInterval(()=>{if(!document.hidden)load();},15000);
-    return ()=>{active=false;window.clearInterval(timer);};
+    // Polling pauses while the tab is hidden; refresh as soon as it is shown again instead of after the next tick.
+    const onVisible=()=>{if(!document.hidden)load();};
+    document.addEventListener('visibilitychange',onVisible);
+    return ()=>{active=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};
   },[selectedSymbol]);
   useEffect(()=>{
     if(!selectedSymbol)return;
@@ -394,7 +397,9 @@ export default function MarketScreen() {
     });
     load(chartRetry>0);
     const timer=window.setInterval(()=>{if(!document.hidden)load(true);},refreshEvery(60000,reduced));
-    return ()=>{active=false;window.clearInterval(timer);};
+    const onVisible=()=>{if(!document.hidden)load(true);};
+    document.addEventListener('visibilitychange',onVisible);
+    return ()=>{active=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};
   },[selectedSymbol,chartFeed,chartRetry,reduced]);
 
   useEffect(() => {

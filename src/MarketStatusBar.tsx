@@ -3,6 +3,7 @@ import { startVisibleInterval } from './visibleInterval';
 import { compactAge, formatCountdown, sessionCountdown } from './marketStatus';
 import type { MarketStatus } from './marketStatus';
 import { marketPriceFeedInfo } from './marketPriceFeed';
+import { formatShortDateTime } from './marketTime';
 import type { MarketPriceFeed } from './marketPriceFeed';
 import './market-screen-ui.css';
 
@@ -13,7 +14,7 @@ import './market-screen-ui.css';
 export default function MarketStatusBar({status,feed,timeZone,monitorAt,connectionLost,onConnect}:{status:MarketStatus;feed:MarketPriceFeed;timeZone:string;monitorAt:number;connectionLost:boolean;onConnect:()=>void}) {
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{setNow(Date.now());return startVisibleInterval(()=>setNow(Date.now()),15000);},[]);
-  const clock=(ms:number)=>new Date(ms).toLocaleString('en-US',{timeZone,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const clock=(ms:number)=>formatShortDateTime(new Date(ms).toISOString(),timeZone);
   const countdown=sessionCountdown(now);
   const hours=countdown.state;
   const monitorAge=compactAge(monitorAt,now);

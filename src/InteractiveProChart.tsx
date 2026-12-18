@@ -5,7 +5,7 @@ import { dateKeyInTimeZone } from './calendar';
 import { barsCsv, computeKeyStats, latestSession, validBars } from './chartStats';
 import type { Stat } from './chartStats';
 import { canCopyImage, copySvgPng, downloadSvgPng, downloadText } from './chartExport';
-import { readChartPrefs, saveChartPrefs } from './chartPrefs';
+import { readChartPrefs, saveChartPrefs, zoomRange } from './chartPrefs';
 import type { ChartKind, ChartRange } from './chartPrefs';
 import { priceAtFraction, priceDomain, priceFraction } from './chartScale';
 import { barCopyText } from './chartCopy';
@@ -139,6 +139,9 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const [announce, setAnnounce] = useState<number | null>(null);
   const [exportNote, setExportNote] = useState('');
   const svgRef = useRef<SVGSVGElement>(null);
+  // App reuses this chart when another company is picked: a bar chosen on the old company must not stay selected on the new one.
+  const [shownSymbol, setShownSymbol] = useState(symbol);
+  if (shownSymbol !== symbol) { setShownSymbol(symbol); setHover(null); setAnnounce(null); if (compareSymbol === symbol) setCompareSymbol(''); }
 
   const dailyBars = useMemo(() => orderedBars(bars), [bars]);
   // 1D shows one session: the newest saved day, never a run of several days.
@@ -156,7 +159,8 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const s20 = intraday ? [] : dailySMA20.slice(startIndex);
   const s50 = intraday ? [] : dailySMA50.slice(startIndex);
   const s200 = intraday ? [] : dailySMA200.slice(startIndex);
-  const compareValues = !intraday && compareSymbol && compareBars.length ? normalizedOverlay(slice, orderedBars(compareBars)) : [];
+  // Memoized: pointer moves re-render on every pixel, and the overlay re-sorts all compare bars.
+  const compareValues = useMemo(() => !intraday && compareSymbol && compareBars.length ? normalizedOverlay(slice, orderedBars(compareBars)) : [], [intraday, compareSymbol, compareBars, slice]);
   const compareDays = compareValues.filter(value => value != null).length;
   const safeHover = hover != null && hover < slice.length ? hover : null;
   const activeIdx = safeHover ?? Math.max(0, slice.length - 1);
@@ -164,7 +168,7 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
   const previousBar = activeIdx > 0 ? slice[activeIdx - 1] : undefined;
   const currentMovePct = currentBar && previousBar && previousBar.close > 0
     ? (currentBar.close / previousBar.close - 1) * 100 : null;
-  const stats = computeKeyStats(intraday ? 'intraday' : 'daily', slice, dailyBars, marketQuote, timeZone || 'America/New_York');
+  const stats = useMemo(() => computeKeyStats(intraday ? 'intraday' : 'daily', slice, dailyBars, marketQuote, timeZone || 'America/New_York'), [intraday, slice, dailyBars, marketQuote, timeZone]);
   const refClose = stats.previousClose.value;
   const vsRefPct = currentBar && refClose ? (currentBar.close / refClose - 1) * 100 : null;
 
@@ -261,6 +265,12 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
     return index;
   };
   const onChartKey = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (event.key === '+' || event.key === '=' || event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      setRange(value => zoomRange(value, event.key === '+' || event.key === '=' ? 'in' : 'out'));
+      setHover(null);
+      return;
+    }
     if (!slice.length) return;
     const last = slice.length - 1, at = safeHover ?? last;
     const next = event.key === 'ArrowLeft' ? Math.max(0, at - 1) : event.key === 'ArrowRight' ? Math.min(last, at + 1) : event.key === 'Home' ? 0 : event.key === 'End' ? last : event.key === 'Escape' ? null : undefined;
@@ -346,7 +356,7 @@ export default function InteractiveProChart({ bars, intradayBars = [], events = 
     {exportNote && <p className="chart-key-stats-note" role="status">{exportNote}</p>}
 
     {slice.length > 1 ? <div className="price-action-canvas">
-      <svg ref={svgRef} viewBox={`0 0 ${VIEW_WIDTH} 275`} role="img" tabIndex={0} aria-label={`${symbol} ${intraday ? 'intraday' : 'daily'} ${drawnType === 'candles' ? 'candlestick' : 'line'} price history. Use the left and right arrow keys to read each bar.`} onPointerLeave={event => { if (event.pointerType === 'mouse') setHover(null); }} onPointerMove={pointAt} onPointerDown={event => setAnnounce(pointAt(event))} onKeyDown={onChartKey}>
+      <svg ref={svgRef} viewBox={`0 0 ${VIEW_WIDTH} 275`} role="img" tabIndex={0} aria-label={`${symbol} ${intraday ? 'intraday' : 'daily'} ${drawnType === 'candles' ? 'candlestick' : 'line'} price history. Use the left and right arrow keys to read each bar, and plus or minus to zoom the range.`} onPointerLeave={event => { if (event.pointerType === 'mouse') setHover(null); }} onPointerMove={pointAt} onPointerDown={event => setAnnounce(pointAt(event))} onKeyDown={onChartKey}>
         <defs><linearGradient id={`price-fill-${symbol}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4f7c58" stopOpacity=".16"/><stop offset="100%" stopColor="#4f7c58" stopOpacity="0"/></linearGradient></defs>
         {[0, 1, 2, 3].map(index => { const value = priceAtFraction(1 - index / 3, domain), y = priceY(value); return <g key={index}><line x1="0" y1={y} x2={PLOT_WIDTH} y2={y} className="price-action-gridline"/><text x="690" y={y + 3} className="price-action-axis-label">{money(value)}</text></g>; })}
         {refClose != null && <g className="price-action-prevclose"><line x1="0" y1={priceY(refClose)} x2={PLOT_WIDTH} y2={priceY(refClose)}/><text x="3" y={priceY(refClose) - 3}>Prev close {money(refClose)}</text></g>}

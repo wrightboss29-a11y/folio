@@ -17,8 +17,8 @@ export const ALERT_KIND_LABELS: Record<string, string> = {
 export const kindLabel = (kind: string) => ALERT_KIND_LABELS[kind] ?? kind;
 /** A rule threshold in the unit its kind uses: $ for prices, % for moves and drawdowns, × for volume ratios; a real minus sign. */
 export function thresholdText(kind: string, value: number): string {
-  const n = `${value < 0 ? '−' : ''}${Math.abs(value)}`;
-  return kind === 'price_above' || kind === 'price_below' ? `${value < 0 ? '−' : ''}$${Math.abs(value)}` : kind === 'daily_move' || kind === 'drawdown' ? `${n}%` : kind === 'volume' || kind === 'intraday_volume_pace' ? `${n}×` : n;
+  const n = `${value < 0 ? '−' : ''}${+Math.abs(value).toFixed(6)}`; // float residue such as 1.1000000000000001 reads 1.1
+  return kind === 'price_above' || kind === 'price_below' ? `${value < 0 ? '−' : ''}$${Number.isInteger(+Math.abs(value).toFixed(2)) ? +Math.abs(value).toFixed(2) : Math.abs(value).toFixed(2)}` : kind === 'daily_move' || kind === 'drawdown' ? `${n}%` : kind === 'volume' || kind === 'intraday_volume_pace' ? `${n}×` : n;
 }
 
 /** Range choices for /api/alerts/digest?days= (the service accepts 1 to 90). */

@@ -1,6 +1,8 @@
 import { Activity, ArrowDownRight, ArrowUpRight, Clock3, Wallet } from 'lucide-react';
 import type { Instrument } from './types';
 import { marketPriceFeed, marketPriceFeedInfo } from './marketPriceFeed';
+import { signedMoney } from './portfolioTable';
+import { formatUsd, moneyDirection } from './portfolioMoney';
 import './portfolio-live-pnl.css';
 
 type Summary = {
@@ -62,11 +64,7 @@ function freshPositionSummary(instruments: Instrument[]): Summary {
   };
 }
 
-function usd(value: number | null) {
-  return value == null || !Number.isFinite(value)
-    ? '—'
-    : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
-}
+const usd = formatUsd;
 
 function Metric({ icon: Icon, label, value, detail, positive }: {
   icon: typeof Wallet;
@@ -102,14 +100,14 @@ export default function PortfolioLivePnl({ instruments, streamActive, onConnect 
     <div className="stats-grid portfolio-live-grid">
       <Metric icon={Wallet} label="Fresh position value" value={usd(summary.value)}
         detail={`${summary.fresh} of ${summary.positions} positions with fresh quotes`}/>
-      <Metric icon={Activity} label="Move vs previous close" value={usd(summary.move)}
+      <Metric icon={Activity} label="Move vs previous close" value={signedMoney(summary.move)}
         detail={`${summary.movePositions} positions with a fresh previous close`}
-        positive={summary.move == null ? undefined : summary.move >= 0}/>
-      <Metric icon={ArrowUpRight} label="Unrealized P/L" value={usd(summary.unrealized)}
+        positive={moneyDirection(summary.move)}/>
+      <Metric icon={ArrowUpRight} label="Unrealized P/L" value={signedMoney(summary.unrealized)}
         detail={summary.unrealizedPct == null
           ? `${summary.costPositions} positions with entered average cost`
-          : `${summary.costPositions} positions · ${summary.unrealizedPct >= 0 ? '+' : ''}${summary.unrealizedPct.toFixed(2)}%`}
-        positive={summary.unrealized == null ? undefined : summary.unrealized >= 0}/>
+          : `${summary.costPositions} positions · ${summary.unrealizedPct >= 0.005 ? '+' : summary.unrealizedPct <= -0.005 ? '−' : ''}${Math.abs(summary.unrealizedPct).toFixed(2)}%`}
+        positive={moneyDirection(summary.unrealized)}/>
       <Metric icon={Clock3} label="Fresh quote coverage" value={`${summary.fresh}/${summary.positions}`}
         detail={streamActive ? 'Alpaca stream connected' : 'Provider snapshots · auto-refresh'}/>
     </div>

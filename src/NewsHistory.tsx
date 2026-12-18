@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { savedDateLabel } from './newsDates';
 import { ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react';
 import { request } from './api';
 import type { EventItem } from './types';
@@ -8,7 +9,7 @@ type VersionBody = {title?:string;summary?:string;url?:string;source?:string;pub
 type Version = {revision:number;observed_at:string|null;change_kind:string;body:VersionBody;diff?:{label:string}[]};
 type IssuerObservation = {revision:number;observed_at:string;text:string};
 type History = {event_id:string;symbol:string;head:number;total_count:number;offset:number;limit:number;has_more:boolean;tracking_available?:boolean;versions:Version[];issuer_page_observations?:IssuerObservation[];issuer_page_check?:{status:string;last_attempt:string;last_success:string|null;next_attempt_at:string|null;completed_at?:string|null}|null};
-const dateLabel=(value?:string|null)=>{if(!value)return 'Date unavailable';const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Date unavailable';};
+const dateLabel=(value?:string|null)=>savedDateLabel(value);
 const safeLink=(value?:string)=>{try{const link=new URL(value||'');return link.protocol==='https:'&&!link.username&&!link.password?link.href:undefined;}catch{return undefined;}};
 function changeLabel(kind:string){if(kind==='content')return 'Headline or excerpt changed';if(kind==='metadata')return 'Source details changed';if(kind==='baseline')return 'Legacy baseline';return 'First saved version';}
 

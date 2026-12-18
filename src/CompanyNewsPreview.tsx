@@ -1,4 +1,5 @@
 import { ArrowRight, ExternalLink } from 'lucide-react';
+import { newestFirst, savedDateLabel } from './newsDates';
 import type { EventItem, Instrument } from './types';
 import { explicitTrackedMentions } from './mentionedTickerMatches';
 import PublisherOpenButton from './PublisherOpenButton';
@@ -13,12 +14,7 @@ function safeSource(value: string) {
   }
 }
 
-function published(value: string) {
-  const date = new Date(value);
-  return Number.isFinite(date.valueOf())
-    ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-    : 'Date unavailable';
-}
+const published = (value: string) => savedDateLabel(value);
 
 function savedExcerpt(value: string) {
   const text = value.trim();
@@ -42,7 +38,7 @@ export default function CompanyNewsPreview({ symbol, instrument, events, onRead,
 }) {
   const savedStories = events
     .filter(event => event.symbol === symbol && ['news', 'company'].includes(event.kind) && !event.occurs_at)
-    .sort((left, right) => right.published_at.localeCompare(left.published_at))
+    .sort((left, right) => newestFirst(left.published_at, right.published_at))
   const canCheckHeadline = !!instrument?.verified && instrument.status === 'watching';
   const headlineMatch = (event: EventItem) => canCheckHeadline
     && explicitTrackedMentions(event.title, '', '', [instrument!]).some(match => match.symbol === symbol);
