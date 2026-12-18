@@ -7,3 +7,6 @@
 .move-warn{color:#8a5a00}
 .move-msg{color:#1f3d2f;overflow-wrap:anywhere;white-space:pre-line}
 .preset-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:4rem;z-index:50;display:flex;gap:.75rem;align-items:center;max-width:calc(100vw - 1.5rem);padding:.6rem .9rem;border-radius:8px;background:#fff;border:1px solid #cfd6d1;color:#1f3d2f}
+/* The panel has no body padding (only its heading does), so inset everything below the heading. */
+.move-your-data>:not(.panel-heading){margin-left:20px;margin-right:20px}
+.move-your-data>:last-child{margin-bottom:18px}

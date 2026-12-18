@@ -245,9 +245,19 @@ def _apply_export(store, export, dry_run, overwrite_positions):
             for r in inst_writes:
                 c.execute('INSERT INTO instruments VALUES(?,?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET name=excluded.name,groups_json=excluded.groups_json,status=excluded.status,verified=excluded.verified,cik=excluded.cik',
                           (r['symbol'], r['name'], json.dumps(r['groups']), r['status'], int(r['verified']), r['cik']))
+            if pos_writes:
+                if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
+                batch = store.prepare_portfolio_activity_batch(c)
             for symbol, q, cost in pos_writes:
-                c.execute('INSERT INTO position_archive(symbol,quantity,avg_cost,removed_at) SELECT symbol,quantity,avg_cost,? FROM positions WHERE symbol=?', (now(), symbol))
-                c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)', (symbol, q, cost, now()))
+                stamp = now()
+                prior = c.execute('SELECT quantity,avg_cost FROM positions WHERE symbol=?', (symbol,)).fetchone()
+                before = {'quantity': float(prior['quantity']), 'avg_cost': float(prior['avg_cost'])} if prior else None
+                after = {'quantity': q, 'avg_cost': cost}
+                # Keep the portfolio activity ledger in step with the saved holding, or later trades and splits are refused.
+                if store.record_position_change(c, symbol, before, after, 'manual', stamp):
+                    store.record_portfolio_adjustment(c, symbol, before, after, 'manual', stamp, 'Holdings imported from a Folio export', batch=batch)
+                c.execute('INSERT INTO position_archive(symbol,quantity,avg_cost,removed_at) SELECT symbol,quantity,avg_cost,? FROM positions WHERE symbol=?', (stamp, symbol))
+                c.execute('INSERT OR REPLACE INTO positions VALUES(?,?,?,?)', (symbol, q, cost, stamp))
             c.executemany('INSERT INTO rules VALUES(?,?,?,?,?,?)', rule_writes)
             c.executemany('UPDATE rules SET enabled=?,threshold=? WHERE id=?', rule_updates)
             c.executemany('INSERT INTO alert_mutes(symbol,created_at) VALUES(?,?) ON CONFLICT(symbol) DO UPDATE SET until=NULL', [(s, now()) for s in mute_writes])

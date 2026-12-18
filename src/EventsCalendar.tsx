@@ -11,6 +11,7 @@ import { moveCalendarDay } from './calendarNavigation';
 import './calendarViews.css';
 import './calendar-print.css';
 import './ux.css';
+import './events-news-polish.css';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FILTER_KEY = 'folio-calendar-visible-categories';
@@ -196,7 +197,7 @@ function EventsCalendar({ events, instruments, reminderHours, timezone, onAdd, o
 
   return <section className="panel month-calendar" aria-label="Economic and company calendar">
     <div className="calendar-heading">
-      <div className="calendar-title"><span className="calendar-icon"><CalendarDays size={18}/></span><div><h2>Market calendar</h2><p>Timed events use {timezone} · date-only events keep the source date · reminders {reminderLeadLabel(reminderHours)} · date-only events use calendar-day notices</p></div></div>
+      <div className="calendar-title"><span className="calendar-icon"><CalendarDays size={18}/></span><div><h2>Market calendar</h2><p>Times shown in <span className="calendar-zone">{timezone.replace(/_/g, ' ')}</span> · reminders {reminderLeadLabel(reminderHours)} · date‑only events keep the source date and get calendar‑day notices</p></div></div>
       <button className="button secondary calendar-add" onClick={onAdd}><Plus size={15}/>Add event</button>
     </div>
     <div className="calendar-toolbar">
