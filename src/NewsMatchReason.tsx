@@ -21,7 +21,7 @@ export default function NewsMatchReason({ event }: { event: EventItem }) {
     explanation = `Folio received this item from an enabled company feed configured for ${symbol}. Feed assignment is a navigation hint; it does not independently verify an issuer event or explain a price move.`;
   } else {
     const basis = BASIS_LABELS[attribution.basis] || 'a saved text-match rule';
-    explanation = `${basis} linked this story to ${symbol}.${evidence} This is a navigation hint, not independent verification of an issuer event or proof of price causation.`;
+    explanation = `${basis[0].toUpperCase()}${basis.slice(1)} linked this story to ${symbol}.${evidence} This is a navigation hint, not independent verification of an issuer event or proof of price causation.`;
   }
 
   return <details className="news-match-reason">

@@ -154,6 +154,11 @@ class Store:
             c.execute('CREATE TABLE IF NOT EXISTS ui_presets(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL)')
             c.execute('CREATE TABLE IF NOT EXISTS story_flags(story_id TEXT PRIMARY KEY,read_at TEXT,saved_at TEXT,updated_at TEXT NOT NULL)')
             from . import insights;insights.ensure_tables(c)
+            # Hot-path indexes: the per-quote intraday prune and the IEX sample prune filter on time alone (the primary keys start with symbol),
+            # and the dashboard's unread count reads only unread rows.
+            c.execute('CREATE INDEX IF NOT EXISTS intraday_bars_timestamp_idx ON intraday_bars(timestamp)')
+            c.execute('CREATE INDEX IF NOT EXISTS idx_iex_trade_checks_checked ON iex_trade_checks(checked_at)')
+            c.execute('CREATE INDEX IF NOT EXISTS alerts_unread_idx ON alerts(snoozed_until) WHERE read_at IS NULL')
             if not c.execute('SELECT 1 FROM portfolio_activity_state WHERE id=1').fetchone():
                 started=now();c.execute('INSERT INTO portfolio_activity_state VALUES(1,?)',(started,))
                 for holding in c.execute('SELECT symbol,quantity,avg_cost FROM positions WHERE quantity>0 ORDER BY symbol').fetchall():
@@ -1435,7 +1440,24 @@ class Store:
                 'last_source_success':max((r['last_success'] for r in sources if r['last_success']),default=None),
                 'last_source_attempt':max((r['last_attempt'] for r in sources if r['last_attempt']),default=None),
                 'newest_live_quote':self.rows('SELECT MAX(timestamp) AS t FROM live_quotes')[0]['t'],
-                'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now()}
+                'newest_daily_bar':self.rows('SELECT MAX(date) AS d FROM bars')[0]['d'],'server_time':now(),**self.space()}
+    def space(self):
+        """Page accounting: free pages are space a VACUUM could give back to the disk (reported only, never run automatically)."""
+        with self.db() as c:
+            size,pages,free=(c.execute(f'PRAGMA {p}').fetchone()[0] for p in ('page_size','page_count','freelist_count'))
+        return {'page_size':size,'page_count':pages,'freelist_pages':free,'reclaimable_bytes':size*free}
+    def quick_check(self,limit=20):
+        """PRAGMA quick_check on a read-only connection: it can report a damaged database but cannot change it."""
+        started=dt.datetime.now(UTC)
+        c=sqlite3.connect(f'{Path(self.path).resolve().as_uri()}?mode=ro',uri=True,timeout=20)
+        try:rows=[r[0] for r in c.execute(f'PRAGMA quick_check({int(limit)})')]
+        finally:c.close()
+        ok=rows==['ok']
+        return {'ok':ok,'problems':[] if ok else rows,'truncated':not ok and len(rows)>=limit,'checked_at':started.isoformat(),
+                'duration_ms':int((dt.datetime.now(UTC)-started).total_seconds()*1000),'check':'quick_check'}
+    def optimize(self):
+        """PRAGMA optimize, as SQLite advises before a long-running connection closes: refreshes planner statistics only where they are stale."""
+        with self.db() as c:c.execute('PRAGMA optimize')
     def alerts_page(self,limit=50,before_created_at=None,before_id=None,symbol=None,unread=False,kind=None,since=None):
         """Newest-first alert history beyond the 500 the dashboard snapshot carries; the cursor is (created_at,id) of the last row seen."""
         if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=200:raise ValueError('Choose a page size from 1 to 200')
@@ -1520,6 +1542,21 @@ class Store:
                 c.execute('DELETE FROM push_deliveries WHERE alert_id=?',(id,))
             else:raise ValueError('Unknown alert action')
             return cur.rowcount>0
+    def mark_alerts(self,ids,action,hours=1):
+        """mark_alert for many ids in one transaction (one connection and commit instead of one per id). Returns how many alerts matched."""
+        if action=='snooze':
+            hours=finite(hours,'hours',0.01)
+            if hours>720:raise ValueError('Snooze must be under 30 days')
+        stamp=now();until=(dt.datetime.now(UTC)+dt.timedelta(hours=hours)).isoformat() if action=='snooze' else None
+        sql={'read':('UPDATE alerts SET read_at=?,snoozed_until=NULL WHERE id=?',stamp),'unread':('UPDATE alerts SET read_at=NULL WHERE id=?',None),
+             'unsnooze':('UPDATE alerts SET snoozed_until=NULL WHERE id=?',None),'snooze':('UPDATE alerts SET snoozed_until=? WHERE id=?',until)}
+        if action not in sql:raise ValueError('Unknown alert action')
+        query,value=sql[action];matched=0
+        with self.db() as c:
+            for id in ids:
+                matched+=c.execute(query,(id,) if value is None else (value,id)).rowcount
+                if action=='snooze':c.execute('DELETE FROM push_deliveries WHERE alert_id=?',(id,))
+        return matched
     def session(self):
         token=secrets.token_urlsafe(32)
         with self.db() as c:
