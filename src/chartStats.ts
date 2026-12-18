@@ -97,12 +97,14 @@ function cell(value: string | number | null | undefined) {
 
 /** CSV of exactly the bars given, with blanks (never zeros) where a field was not saved. */
 export function barsCsv(bars: Bar[], symbol: string, range: string, timeZone = 'America/New_York'): string {
+  // One formatter per export, not one per bar: a long export has thousands of bars. An unknown zone leaves the local-time column blank.
+  let format: Intl.DateTimeFormat | null = null;
+  try { format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); } catch { /* blank column */ }
   const local = (value: string) => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
     const date = new Date(value);
-    if (!Number.isFinite(date.getTime())) return '';
-    try { return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date).replace(',', ''); }
-    catch { return ''; }
+    if (!format || !Number.isFinite(date.getTime())) return '';
+    return format.format(date).replace(',', '');
   };
   const lines = [['Symbol', 'Range', 'Date or time (saved)', `Local time (${timeZone})`, 'Open', 'High', 'Low', 'Close', 'Volume', 'Source']];
   for (const bar of bars) lines.push([symbol, range, bar.date, local(bar.date), finite(bar.open) ? bar.open : '', finite(bar.high) ? bar.high : '', finite(bar.low) ? bar.low : '', bar.close, finite(bar.volume) ? bar.volume : '', bar.source ?? ''] as never);

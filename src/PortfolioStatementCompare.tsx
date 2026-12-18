@@ -1,0 +1,21 @@
+import {useState,type ChangeEvent} from 'react';
+import {ArrowLeftRight,LoaderCircle,Upload} from 'lucide-react';
+import {request} from './api';
+import './portfolioStatementCompare.css';
+
+type CompareRow={symbol:string;name:string|null;status:string;folio_quantity:number|null;folio_avg_cost:number|null;statement_quantity:number|null;statement_avg_cost:number|null;quantity_difference:number|null;avg_cost_difference:number|null;row:number|null};
+type Result={rows:CompareRow[];errors:{row:number;symbol:string;message:string}[];counts:Record<string,number>;row_count:number;statement_rows:number;can_compare:boolean;tolerances:{shares:number;average_cost_usd:number};note:string};
+type Response={ok:boolean;result:Result};
+const amount=(value:number|null)=>value==null?'—':new Intl.NumberFormat('en-US',{maximumFractionDigits:6}).format(value);
+const money=(value:number|null)=>value==null?'—':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:4}).format(value);
+const statusText:Record<string,string>={match:'Matches',mismatch:'Different',only_in_statement:'Only in file',only_in_folio:'Missing from file',instrument_not_saved:'Company not saved'};
+
+export default function PortfolioStatementCompare(){
+  const [fileName,setFileName]=useState(''),[result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  async function choose(event:ChangeEvent<HTMLInputElement>){const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(!file)return;setFileName(file.name);setResult(null);setError('');if(file.size>1_000_000){setError('Choose a CSV file up to 1 MB.');return;}setBusy(true);try{const response=await request<Response>('/api/portfolio/statement/preview',{csv_text:await file.text()});setResult(response.result);}catch(reason){setError((reason as Error).message||'Could not compare this file.');}finally{setBusy(false);}}
+  return <section className="panel portfolio-statement-compare"><div className="panel-heading"><div><h2><ArrowLeftRight size={17}/> Compare a holdings statement</h2><p>Check a CSV against Folio’s saved positions without importing it.</p></div><label className="button secondary portfolio-statement-upload"><Upload size={14}/>{fileName?'Choose another file':'Choose CSV'}<input type="file" accept=".csv,text/csv" onChange={event=>void choose(event)}/></label></div>
+    <p className="portfolio-statement-note">Use columns <code>symbol,quantity,avg_cost</code>. Folio reports matched shares/costs, differences, names only in either list, and tickers not saved in Folio. Nothing is written to the portfolio.</p>
+    {busy&&<p role="status" className="portfolio-statement-note"><LoaderCircle size={14} className="spin"/> Comparing {fileName||'CSV'}…</p>}{error&&<p className="portfolio-statement-error" role="alert">{error}</p>}
+    {result&&<><div className="portfolio-statement-counts">{Object.entries(result.counts).filter(([,count])=>count>0).map(([key,count])=><span className={key} key={key}><strong>{count}</strong> {statusText[key]||key}</span>)}</div>{!!result.errors.length&&<div className="portfolio-statement-errors" role="alert"><strong>Fix these CSV rows before relying on the comparison</strong>{result.errors.map((item,index)=><small key={`${item.row}-${index}`}>Row {item.row} · {item.symbol||'Ticker'} · {item.message}</small>)}</div>}<div className="portfolio-statement-table-wrap"><table><thead><tr><th>Ticker</th><th>Folio shares</th><th>File shares</th><th>Share difference</th><th>Folio avg. cost</th><th>File avg. cost</th><th>Status</th></tr></thead><tbody>{result.rows.map(row=><tr key={`${row.symbol}-${row.status}`}><th scope="row">{row.symbol}<small>{row.name||'Not in Folio universe'}</small></th><td>{amount(row.folio_quantity)}</td><td>{amount(row.statement_quantity)}</td><td>{row.quantity_difference==null?'—':amount(row.quantity_difference)}</td><td>{money(row.folio_avg_cost)}</td><td>{money(row.statement_avg_cost)}</td><td><span className={`portfolio-statement-status ${row.status}`}>{statusText[row.status]||row.status}</span></td></tr>)}</tbody></table></div><p className="portfolio-statement-note">{result.note} Match tolerances: {result.tolerances.shares} shares and {money(result.tolerances.average_cost_usd)} per share.</p></>}
+  </section>;
+}

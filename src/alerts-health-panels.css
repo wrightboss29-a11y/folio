@@ -30,3 +30,8 @@
 .ah-failing{background:#f6e4df;color:#9a3a2a}
 .ah-unknown{background:#eeeeec;color:#5c5c58}
 @media (max-width:420px){.ah-cooldowns li{grid-template-columns:minmax(0,1fr)}.ah-cd-form{flex-wrap:wrap}}
+/* Day rows open on click: show it (a flex summary drops the native marker) and give keyboard focus a visible ring. */
+.ah-days summary::-webkit-details-marker{display:none}
+.ah-days summary strong::before{content:"\203A";display:inline-block;width:1em;color:#59764b;transition:transform .15s}
+.ah-days details[open]>summary strong::before{transform:rotate(90deg)}
+.ah-days summary:focus-visible{outline:2px solid #59764b;outline-offset:2px;border-radius:4px}

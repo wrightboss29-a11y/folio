@@ -25,10 +25,12 @@ from .store import now, UTC, parse_time
 from .financials import normalize_companyfacts
 from .insider import parse_form4_xml,format_form4_summary
 from .event_dates import date_only_event_day, is_date_only_event
-from .tracking import TECHMEME_FEED_URL
+from .tracking import TECHMEME_FEED_URL,LAM_PRESS_RSS
 from .market_price_feeds import MARKET_BENCHMARKS, PRICE_FEEDS, REFERENCE_SYMBOLS, SECTOR_BENCHMARKS, price_feed
+from .alpaca_stream import AlpacaStreamWorker
 
 NEWS_ONLY_FEEDS={
+    'https://www.gevernova.com/news/subscribe/all/rss.xml',
     'https://blog.google/innovation-and-ai/technology/ai/rss/',
     'https://about.fb.com/news/feed/',
 }
@@ -55,8 +57,11 @@ def publisher_mentions_instrument(title, summary, instrument):
     """Recognize issuer names or uppercase ticker tokens, never common lowercase words."""
     raw=str(title or '')+' '+str(summary or '')
     haystack=re.sub(r'[^a-z0-9]+',' ',raw.lower()).strip()
+    return _publisher_match_normalized(raw,haystack,instrument)
+
+def _publisher_match_normalized(raw,haystack,instrument):
     name=re.sub(r'[^a-z0-9]+',' ',str(instrument.get('name') or '').lower()).strip()
-    name_pattern=r'(?<![a-z0-9])'+re.escape(name).replace(' ',r'\s+')+r'(?![a-z0-9])'
+    name_pattern=r'(?<![a-z0-9])'+re.escape(name).replace(r'\ ',r'\s+')+r'(?![a-z0-9])'
     name_match=len(name)>=5 and re.search(name_pattern,haystack) is not None
     ticker=str(instrument.get('symbol') or '')
     ticker_match=len(ticker)>=4 and re.search(r'(?<![A-Za-z0-9])'+re.escape(ticker)+r'(?![A-Za-z0-9])',raw) is not None
@@ -65,9 +70,34 @@ def publisher_mentions_instrument(title, summary, instrument):
         ticker_match=re.search(r'(?:\$MULL\b|\b(?:NASDAQ|NYSE|NYSEARCA)\s*:\s*MULL\b|\(MULL\)|\bMULL\s+(?:ETF|fund|shares|stock)\b)',raw) is not None
     return name_match or ticker_match
 
+def publisher_mentioned_symbols(title,summary,instruments):
+    """Match one publisher story against active instruments with one text normalization."""
+    raw=str(title or '')+' '+str(summary or '')
+    haystack=re.sub(r'[^a-z0-9]+',' ',raw.lower()).strip()
+    return [i['symbol'] for i in instruments if i.get('verified') and i.get('status')=='watching'
+            and _publisher_match_normalized(raw,haystack,i)]
+
 def material_news_title(title):
     """Notify on company releases likely to change outlook, operations, or plans."""
     return bool(MATERIAL_NEWS_TITLE.search(str(title or '')))
+
+OFFICIAL_NEWSROOM_ALERT_SOURCES={
+    'NBIS':'https://nebius.com/newsroom',
+    'PLTR':'https://investors.palantir.com/news',
+    'MU':'https://www.micron.com/about/press/news',
+    'OKLO':'https://oklo.com/newsroom',
+    'IONQ':'https://www.ionq.com/news',
+}
+
+def official_newsroom_alert_eligible(feed,story,baseline,moment=None):
+    """Allow recent material headlines from exact official sources after baseline."""
+    if baseline or OFFICIAL_NEWSROOM_ALERT_SOURCES.get(feed.get('symbol'))!=str(feed.get('url') or '').rstrip('/'):
+        return False
+    if not material_news_title(story.get('title')):return False
+    try:
+        stamp=parse_time(story.get('published_at'));at=moment or dt.datetime.now(UTC)
+        return at-dt.timedelta(hours=48)<=stamp<=at
+    except (ValueError,TypeError,AttributeError,OverflowError):return False
 
 def public_url(value):
     value=str(value).strip();u=urllib.parse.urlsplit(value)
@@ -91,7 +121,7 @@ def resolve_public(url):
     return url
 
 class _FeedDiscoveryParser(HTMLParser):
-    """Collect only RSS/Atom alternate links explicitly advertised by a page."""
+    """Collect supported alternate links explicitly advertised by a page."""
     def __init__(self,base_url):
         super().__init__(convert_charrefs=True);self.base_url=base_url;self.items=[];self.seen=set()
     def handle_starttag(self,tag,attrs):
@@ -99,7 +129,7 @@ class _FeedDiscoveryParser(HTMLParser):
         values={str(key).lower():str(value or '') for key,value in attrs if key}
         relations=set(values.get('rel','').lower().split())
         media=values.get('type','').split(';',1)[0].strip().lower()
-        kind={'application/rss+xml':'RSS','application/atom+xml':'Atom'}.get(media)
+        kind={'application/rss+xml':'RSS','application/atom+xml':'Atom','application/feed+json':'JSON Feed'}.get(media)
         if 'alternate' not in relations or not kind or not values.get('href'):return
         try:url=resolve_public(urllib.parse.urljoin(self.base_url,html.unescape(values['href'])))
         except (ValueError,OSError):return
@@ -108,8 +138,8 @@ class _FeedDiscoveryParser(HTMLParser):
         label=re.sub(r'\s+',' ',html.unescape(values.get('title',''))).strip()[:160]
         self.items.append({'url':url,'label':label or f'{kind} feed','format':kind})
 
-def discover_feeds(page_url,robots_cache):
-    """Read one user-selected public issuer page and return its advertised feeds only."""
+def fetch_publisher_source(page_url,robots_cache):
+    """Fetch a public source after checking publisher rules at every redirect."""
     from .publisher_reader import REDIRECT_CODES,fetch_page
     current=resolve_public(page_url)
     operation=object()
@@ -125,22 +155,90 @@ def discover_feeds(page_url,robots_cache):
             try:current=resolve_public(urllib.parse.urljoin(current,location))
             except (ValueError,TypeError,OSError):raise ValueError('The issuer page redirected to an unsafe address.') from None
             continue
+        if page.status in (403,429):
+            raise urllib.error.HTTPError(current,page.status,'Publisher denied access',page.headers,None)
         if page.status!=200:raise ValueError(f'The issuer page could not be read (HTTP {page.status}).')
-        if page.content_type not in ('text/html','application/xhtml+xml'):
-            raise ValueError('The URL did not return an HTML page. Enter a feed URL directly instead.')
-        parser=_FeedDiscoveryParser(current)
-        content_type=next((value for key,value in (page.headers or {}).items() if str(key).lower()=='content-type'),'')
-        charset=re.search(r'\bcharset\s*=\s*["\']?([A-Za-z0-9._-]+)',content_type,re.I)
-        encoding=charset.group(1) if charset else 'utf-8-sig'
-        try:
-            try:document=page.body.decode(encoding,errors='replace')
-            except LookupError:document=page.body.decode('utf-8-sig',errors='replace')
-            parser.feed(document)
-        except Exception as error:
-            if isinstance(error,ValueError):raise
-            raise ValueError('The issuer page could not be checked for advertised feeds.') from None
-        return parser.items[:10]
+        return current,page
     raise ValueError('The issuer page redirected too many times.')
+
+def discover_feeds(page_url,robots_cache,include_newsroom=False):
+    """Read one user-selected public issuer page and return its advertised feeds."""
+    current,page=fetch_publisher_source(page_url,robots_cache)
+    if page.content_type not in ('text/html','application/xhtml+xml'):
+        raise ValueError('The URL did not return an HTML page. Enter a feed URL directly instead.')
+    parser=_FeedDiscoveryParser(current)
+    content_type=next((value for key,value in (page.headers or {}).items() if str(key).lower()=='content-type'),'')
+    charset=re.search(r'\bcharset\s*=\s*["\']?([A-Za-z0-9._-]+)',content_type,re.I)
+    encoding=charset.group(1) if charset else 'utf-8-sig'
+    try:
+        try:document=page.body.decode(encoding,errors='replace')
+        except LookupError:document=page.body.decode('utf-8-sig',errors='replace')
+        parser.feed(document)
+    except Exception as error:
+        if isinstance(error,ValueError):raise
+        raise ValueError('The issuer page could not be checked for advertised feeds.') from None
+    if include_newsroom:
+        from .web_news_crawler import parse_newsroom_page
+        try:
+            stories,quality=parse_newsroom_page(document,current,'Publisher newsroom',public_url)
+            host=urllib.parse.urlsplit(current).hostname
+            total_before_filter=len(stories)
+            micron_index=host=='www.micron.com' and urllib.parse.urlsplit(current).path.rstrip('/')=='/about/press/news'
+            stories=[story for story in stories if urllib.parse.urlsplit(story['url']).hostname==host or
+                     (micron_index and urllib.parse.urlsplit(story['url']).hostname=='investors.micron.com' and
+                      urllib.parse.urlsplit(story['url']).path.startswith('/news/press-release/'))]
+            quality['offsite_filtered']=total_before_filter-len(stories)
+        except (ValueError,TypeError,OverflowError,RecursionError):
+            stories,quality=[],{'error':'The newsroom preview could not be parsed.'}
+        return {'feeds':parser.items[:10], 'stories':stories, 'quality':quality}
+    return parser.items[:10]
+
+class UnsupportedNewsSitemap(ValueError):
+    """A fetched response cannot be used as a News sitemap."""
+
+def discover_json_feed(url,robots_cache,label='Publisher'):
+    """Read a publisher JSON Feed using the same checks as scheduled polling."""
+    from .web_news_crawler import parse_json_feed_articles
+    current,page=fetch_publisher_source(url,robots_cache)
+    if page.content_type not in ('application/json','application/feed+json','text/json','text/plain'):
+        raise ValueError('The source did not return a JSON Feed.')
+    stories,quality=parse_json_feed_articles(page.body,current,label,public_url)
+    return {'stories':stories,'quality':quality,'current_url':current}
+
+def discover_wordpress_feed(url,robots_cache,label='Publisher'):
+    """Inspect a public WordPress article endpoint with normal access checks."""
+    from .web_news_crawler import is_wordpress_content_endpoint,parse_wordpress_api_posts
+    if not is_wordpress_content_endpoint(url):
+        raise ValueError('Choose a public WordPress article API endpoint.')
+    current,page=fetch_publisher_source(url,robots_cache)
+    if page.content_type not in ('application/json','text/json','text/plain'):
+        raise ValueError('The source did not return WordPress JSON.')
+    stories,quality=parse_wordpress_api_posts(page.body,current,label,public_url)
+    total_pages=next((v for k,v in (page.headers or {}).items() if str(k).lower()=='x-wp-totalpages'),'')
+    try:total_pages=max(0,int(total_pages))
+    except (TypeError,ValueError):total_pages=0
+    return {'stories':stories,'quality':quality,'current_url':current,'total_pages':total_pages}
+
+
+def discover_news_sitemap(url,robots_cache,label='Publisher'):
+    """Inspect one News sitemap using the same access checks as the collector."""
+    from .web_news_crawler import parse_news_sitemap
+    current,page=fetch_publisher_source(url,robots_cache)
+    if page.content_type not in ('application/xml','text/xml','application/rss+xml','application/xhtml+xml'):
+        raise UnsupportedNewsSitemap('The source did not return an XML News sitemap.')
+    try:
+        parsed=parse_news_sitemap(page.body,current,label,public_url)
+    except ValueError as error:
+        raise UnsupportedNewsSitemap(str(error)) from error
+    host=urllib.parse.urlsplit(current).hostname
+    if parsed.get('is_index'):
+        parsed['children']=[item for item in parsed['children']
+                            if urllib.parse.urlsplit(item).hostname==host and item!=current]
+    else:
+        stories=parsed['items']
+        parsed['items']=[story for story in stories if urllib.parse.urlsplit(story['url']).hostname==host]
+        parsed['quality']['offsite_filtered']=len(stories)-len(parsed['items'])
+    return current,parsed
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
@@ -311,9 +409,29 @@ def feed_events(content,symbol,source,base_url='',quality=None):
         def txt(tag):return item.findtext(tag) or item.findtext('{http://www.w3.org/2005/Atom}'+tag) or ''
         url=txt('link')
         if not url:
-            link=item.find('{http://www.w3.org/2005/Atom}link')
-            if link is not None:url=link.get('href','')
-        try:url=public_url(url)
+            # Atom entries may list their own API URL or an enclosure before
+            # the human-readable article. Select an alternate link and prefer
+            # HTML, rather than treating the first link as the story.
+            links=item.findall('{http://www.w3.org/2005/Atom}link')
+            alternatives=[link for link in links if (link.get('rel') or 'alternate').lower()=='alternate' and link.get('href')]
+            alternatives.sort(key=lambda link: 0 if (link.get('type') or '').lower().split(';')[0].strip() in ('','text/html','application/xhtml+xml') else 1)
+            for link in alternatives:
+                candidate=link.get('href','').strip()
+                try:
+                    public_url(urllib.parse.urljoin(base_url,candidate) if base_url else candidate)
+                except ValueError:
+                    continue
+                url=candidate
+                break
+        if not url or not url.strip():continue
+        # The FDA's official press feed publishes its own article links with
+        # http:// even though the corresponding pages are served over HTTPS.
+        # Upgrade only this specific feed's exact FDA host; all other links
+        # still pass through the normal public HTTPS validator unchanged.
+        if base_url=='https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml':
+            parts=urllib.parse.urlsplit(url.strip())
+            if parts.scheme=='http' and parts.netloc.lower()=='www.fda.gov':url=urllib.parse.urlunsplit(parts._replace(scheme='https'))
+        try:url=public_url(urllib.parse.urljoin(base_url,url) if base_url else url)
         except ValueError:continue
         stamp=txt('pubDate') or txt('published') or txt('updated') or item.findtext('{http://purl.org/dc/elements/1.1/}date') or ''
         try:
@@ -342,8 +460,19 @@ def feed_events(content,symbol,source,base_url='',quality=None):
         publisher=re.sub(r'\s+',' ',(txt('source') or '').strip())[:100]
         source_label=source+(' · '+publisher if publisher and publisher.lower()!=source.lower() else '')
         if not title:continue
-        result.append({'id':'feed:'+hashlib.sha256((symbol+url).encode()).hexdigest(),'symbol':symbol,'kind':'company','title':title,'url':url,
-                       'published_at':date.astimezone(UTC).isoformat(),'occurs_at':None,'source':source_label,'summary':summary,'article_text':article_text})
+        item_event={'id':'feed:'+hashlib.sha256((symbol+url).encode()).hexdigest(),'symbol':symbol,'kind':'company','title':title,'url':url,
+                    'published_at':date.astimezone(UTC).isoformat(),'occurs_at':None,'source':source_label,'summary':summary,'article_text':article_text}
+        release_id=urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get('releaseId',[''])[0]
+        if base_url==LAM_PRESS_RSS and date.utcoffset()==dt.timedelta(0) and date.time()==dt.time(0) and release_id.startswith(date.date().isoformat()+'-'):
+            item_event['source_date_precision']='day'
+        feed_parts=urllib.parse.urlsplit(base_url)
+        article_parts=urllib.parse.urlsplit(url)
+        if (feed_parts.scheme=='https' and feed_parts.hostname=='www.federalregister.gov'
+                and feed_parts.path=='/api/v1/documents.rss'
+                and article_parts.scheme=='https' and article_parts.hostname=='www.federalregister.gov'
+                and article_parts.path.startswith('/documents/'+date.astimezone(UTC).strftime('%Y/%m/%d')+'/')):
+            item_event['source_date_precision']='day'
+        result.append(item_event)
     return result
 
 EARNINGS_ANNOUNCEMENT=re.compile(r'\b(?:earnings|quarter(?:ly)? results|financial results|fiscal results)\b',re.I)
@@ -1059,11 +1188,17 @@ def treasury_yield_curve_evidence(documents,moment=None):
 
 class Collector:
     def __init__(self,store):
+        from .worker_heartbeat import WorkerHeartbeat
+        self.heartbeat=WorkerHeartbeat()
         self.store=store;self.stop=threading.Event();self.wake=threading.Event();self.thread=None;self.last_sec=0;self.last_feeds=0;self.last_prices=0;self.last_calendar=0;self.calendar_interval=21600;self.last_treasury=0;self.last_live=0;self.last_form4=0;self.last_iex_trade_sample=0
         self.source_lock=threading.Lock();self.source_cycle_active=False;self.source_refresh_pending=False;self.force_source_refresh=False;self.force_paused_calendar=False
         self.live_thread=None;self.live_wake=threading.Event();self.live_lock=threading.Lock();self.live_retry_until=0
+        self.discovery_heartbeats={}
         self.key=os.environ.get('MASSIVE_API_KEY','');self.tickers=None;self.last_directory=0;self.next_price=0;self.price_cursor=0;self.news_turn=True
         self.alpaca_key=os.environ.get('ALPACA_API_KEY_ID','');self.alpaca_secret=os.environ.get('ALPACA_API_SECRET_KEY','')
+        self.alpaca_stream=AlpacaStreamWorker(self.store,self.stop,
+            lambda:(self.alpaca_key,self.alpaca_secret),
+            lambda:self.store.settings().get('alpaca_price_feed','iex'))
     def request_refresh(self):
         """Wake the monitor for a source refresh without overlapping an active cycle."""
         with self.source_lock:
@@ -1078,6 +1213,7 @@ class Collector:
     def start(self):
         self.live_thread=threading.Thread(target=self.run_live_prices,daemon=True,name='folio-market-prices')
         self.live_thread.start()
+        self.alpaca_stream.start()
         discovery=getattr(self,'web_discovery',None)
         if discovery is not None:
             searches=(
@@ -1085,19 +1221,30 @@ class Collector:
                 (discovery.poll_gdelt_background,'search:gdelt','GDELT global news discovery'),
                 (discovery.poll_google_news_background,'search:google-news-rss','Google News RSS discovery'),
             )
+            self.discovery_threads={}
             for poll,source_id,label in searches:
-                threading.Thread(target=self.run_discovery,args=(poll,source_id,label),
-                                 daemon=True,name='folio-'+source_id.replace(':','-')).start()
+                from .worker_heartbeat import WorkerHeartbeat
+                self.discovery_heartbeats[source_id]=WorkerHeartbeat()
+                thread=threading.Thread(target=self.run_discovery,args=(poll,source_id,label),
+                                        daemon=True,name='folio-'+source_id.replace(':','-'))
+                self.discovery_threads[source_id]=thread;thread.start()
         self.thread=threading.Thread(target=self.run,daemon=True,name='folio-monitor');self.thread.start()
     def run_discovery(self,poll,source_id,label):
         """Check one provider's saved schedule without delaying other collectors."""
         while not self.stop.is_set():
             delay=15
+            heartbeat=self.discovery_heartbeats.get(source_id)
+            if heartbeat:heartbeat.start()
+            success=False
             try:
                 poll()
+                success=True
             except Exception as exc:
                 delay=60
-                self.error(source_id,label,exc)
+                try:self.error(source_id,label,exc)
+                except Exception:pass
+            finally:
+                if heartbeat:heartbeat.finish(success)
             self.stop.wait(delay)
     def run_live_prices(self):
         """Keep quote checks responsive even during a long news or SEC cycle."""
@@ -1116,10 +1263,13 @@ class Collector:
         self.next_price=0
         self.live_wake.set()
         self.wake.set()
+        self.alpaca_stream.reset()
     def run(self):
         while not self.stop.is_set():
-            try:self.tick()
+            self.heartbeat.start();success=False
+            try:self.tick();success=True
             except Exception:self.store.source('monitor','Background monitor','error','A monitoring cycle failed; retrying automatically.')
+            finally:self.heartbeat.finish(success)
             self.wake.wait(5);self.wake.clear()
     def error(self,id,label,e):
         # Do not echo URLs, keys, responses, or contact credentials into logs/UI.
@@ -1502,7 +1652,7 @@ class Collector:
             etag=etag or saved[0]['etag'];modified=modified or saved[0]['last_modified']
         cache_control=str(info.get('cache_control') or '')
         no_store=info.get('expires')=='0' or any(part.split('=',1)[0].strip().lower()=='no-store' for part in cache_control.split(','))
-        if no_store or quality and quality.get('capped'):etag=modified=None
+        if no_store or quality and (quality.get('capped') or quality.get('unusable')):etag=modified=None
         def valid(value):
             return value if isinstance(value,str) and len(value)<=2000 and '\r' not in value and '\n' not in value else None
         with self.store.db() as c:
@@ -1514,6 +1664,18 @@ class Collector:
         if not i or not i['verified'] or i['status']!='watching':return
         source='feed:'+f['id'];old=self.store.rows('SELECT last_success FROM sources WHERE id=?',(source,));baseline=not old or not old[0]['last_success']
         underlying=(i.get('tracking') or {}).get('underlying')
+        if self.store.rows('SELECT 1 FROM company_wordpress_sources WHERE feed_id=?',(f['id'],)):
+            self.poll_company_newsroom(f,source,baseline,underlying,wordpress=True)
+            return
+        if self.store.rows('SELECT 1 FROM company_json_feed_sources WHERE feed_id=?',(f['id'],)):
+            self.poll_company_newsroom(f,source,baseline,underlying,jsonfeed=True)
+            return
+        if self.store.rows('SELECT 1 FROM company_sitemap_sources WHERE feed_id=?',(f['id'],)):
+            self.poll_company_newsroom(f,source,baseline,underlying,sitemap=True)
+            return
+        if self.store.rows('SELECT 1 FROM company_newsroom_sources WHERE feed_id=?',(f['id'],)):
+            self.poll_company_newsroom(f,source,baseline,underlying)
+            return
         content,info=self.feed_content(f['url'],source)
         if content is None:
             self.save_feed_validators(source,info)
@@ -1526,6 +1688,7 @@ class Collector:
                 self.enrich_issuer_release('MRVL')
             return
         quality={};items=feed_events(content,f['symbol'],f['label'],base_url=f['url'],quality=quality)
+        quality['unusable']=bool(quality.get('examined') and not items)
         for e in items:
             if underlying:e['summary']=f"Underlying-company news for {f['symbol']} ({underlying}); not a fund-specific announcement.\n"+e['summary']
             if f['url'] in NEWS_ONLY_FEEDS:e['kind']='news'
@@ -1538,13 +1701,232 @@ class Collector:
         capped=bool(quality.get('capped'))
         message=('Feed baseline saved. ' if baseline else 'Feed checked. ')
         if capped:message+=f"Only the first 100 of {quality['total']} entries were examined; conditional polling remains disabled while the feed is capped."
-        self.store.source(source,f['label'],'partial' if capped else 'ok',message,True)
+        if quality['unusable']:message+='No entries could be imported; check source links and dates. Conditional polling is disabled for retry.'
+        self.store.source(source,f['label'],'partial' if capped or quality['unusable'] else 'ok',message,not quality['unusable'])
         if f['symbol']=='INTC' and f['url']=='https://www.intc.com/news-events/press-releases/rss':
             self.enrich_intel_release()
         elif f['symbol']=='AMD' and f['url']=='https://ir.amd.com/news-events/press-releases/rss':
             self.enrich_issuer_release('AMD')
         elif f['symbol']=='MRVL' and f['url']=='https://investor.marvell.com/news-events/press-releases/rss':
             self.enrich_issuer_release('MRVL')
+    def poll_company_newsroom(self,feed,source,baseline,underlying,sitemap=False,jsonfeed=False,wordpress=False):
+        cache=getattr(self,'article_robots_cache',None)
+        if cache is None:
+            from .publisher_reader import RobotsPolicyCache
+            cache=self.article_robots_cache=RobotsPolicyCache()
+        if wordpress:
+            from .web_news_crawler import is_wordpress_content_endpoint
+            if not is_wordpress_content_endpoint(feed['url']):
+                raise ValueError('Choose a public WordPress article API endpoint.')
+            parts=urllib.parse.urlsplit(feed['url'])
+            query=urllib.parse.parse_qsl(parts.query,keep_blank_values=True)
+            specified=[value for key,value in query if key=='page']
+            if len(specified)>1 or (specified and (not specified[0].isdigit() or not 1<=int(specified[0])<=10000)):
+                raise ValueError('WordPress page must be a single positive page number.')
+            initial_page=int(specified[0]) if specified else 1
+            state=self.store.rows('SELECT page,depth FROM company_wordpress_pages WHERE feed_id=?',(feed['id'],))
+            wp_page=initial_page
+            wp_depth=0
+            if state:
+                try:
+                    next_page=int(state[0]['page']);depth=int(state[0]['depth'])
+                    if 1<=depth<=2 and initial_page+depth==next_page<=10000:
+                        wp_page=next_page;wp_depth=depth
+                except (TypeError,ValueError):pass
+            next_query=[(key,value) for key,value in query if key!='page']
+            if wp_depth or specified:next_query.append(('page',str(wp_page)))
+            requested=urllib.parse.urlunsplit((parts.scheme,parts.netloc,parts.path,urllib.parse.urlencode(next_query),''))
+            checked=discover_wordpress_feed(requested,cache,feed['label'])
+            if wp_depth and urllib.parse.urlsplit(checked['current_url']).hostname!=parts.hostname:
+                raise ValueError('The WordPress API page redirected to another website.')
+            stories,quality=checked['stories'],checked['quality']
+            wp_has_next=checked['total_pages']>wp_page
+            quality['more_pages']=bool(wp_has_next and wp_depth<2 and wp_page<10000)
+            quality['page_limit_reached']=bool(wp_has_next and not quality['more_pages'])
+            result={'stories':stories,'quality':quality}
+        elif jsonfeed:
+            page_state=self.store.rows('SELECT next_url,depth,seen FROM company_json_feed_pages WHERE feed_id=?',(feed['id'],))
+            page_depth=0
+            seen=[]
+            requested=feed['url']
+            if page_state:
+                try:
+                    page_depth=int(page_state[0]['depth'])
+                    seen=json.loads(page_state[0]['seen'])
+                    if not isinstance(seen,list) or not 1<=page_depth<=2:raise ValueError('Invalid page cursor')
+                    requested=public_url(page_state[0]['next_url'])
+                except (TypeError,ValueError):
+                    page_depth=0;seen=[];requested=feed['url']
+            result=discover_json_feed(requested,cache,feed['label'])
+            if page_depth and urllib.parse.urlsplit(result['current_url']).hostname!=urllib.parse.urlsplit(requested).hostname:
+                raise ValueError('The JSON Feed page redirected to another website.')
+        elif sitemap:
+            state=self.store.rows('SELECT children,cursor,capped FROM company_sitemap_index_state WHERE feed_id=?',(feed['id'],))
+            children=[]
+            cursor=0
+            flags=0
+            if state:
+                try:
+                    children=json.loads(state[0]['children'])
+                    cursor=int(state[0]['cursor'])
+                    flags=int(state[0]['capped'])
+                    if not isinstance(children,list) or not 0<=cursor<len(children):children=[]
+                except (TypeError,ValueError):children=[]
+            requested=children[cursor] if children else feed['url']
+            try:
+                current,parsed=discover_news_sitemap(requested,cache,feed['label'])
+            except UnsupportedNewsSitemap:
+                if not children:raise
+                with self.store.db() as c:
+                    if cursor+1>=len(children):
+                        c.execute('DELETE FROM company_sitemap_index_state WHERE feed_id=?',(feed['id'],))
+                    else:
+                        c.execute('UPDATE company_sitemap_index_state SET cursor=?,capped=? WHERE feed_id=?',(cursor+1,flags|2,feed['id']))
+                self.save_feed_validators(source,{})
+                self.store.source(source,feed['label'],'partial',
+                    'A child was not a readable News sitemap. Folio will continue on later cycles.',True)
+                return
+            if children and urllib.parse.urlsplit(current).hostname!=urllib.parse.urlsplit(requested).hostname:
+                raise ValueError('The News sitemap redirected to another website.')
+            if children and parsed.get('is_index'):
+                # An unsupported child must not permanently block later siblings.
+                with self.store.db() as c:
+                    if cursor+1>=len(children):
+                        c.execute('DELETE FROM company_sitemap_index_state WHERE feed_id=?',(feed['id'],))
+                    else:
+                        c.execute('UPDATE company_sitemap_index_state SET cursor=?,capped=? WHERE feed_id=?',(cursor+1,flags|2,feed['id']))
+                self.save_feed_validators(source,{})
+                self.store.source(source,feed['label'],'partial',
+                    'One child is another sitemap index, which Folio cannot follow. Folio will continue on later cycles.',True)
+                return
+            if parsed.get('is_index'):
+                host=urllib.parse.urlsplit(current).hostname
+                children=[url for url in parsed['children'] if urllib.parse.urlsplit(url).hostname==host and url!=current]
+                if children:
+                    with self.store.db() as c:
+                        c.execute('''INSERT INTO company_sitemap_index_state(feed_id,children,cursor,capped) VALUES(?,?,0,?)
+                            ON CONFLICT(feed_id) DO UPDATE SET children=excluded.children,cursor=0,capped=excluded.capped''',
+                            (feed['id'],json.dumps(children),int(parsed['quality']['capped'])))
+                    self.save_feed_validators(source,{})
+                    self.store.source(source,feed['label'],'partial',
+                        f"Sitemap index found; {len(children)} same-site sitemaps queued for later checks.",True)
+                    return
+                self.store.source(source,feed['label'],'partial',
+                    'The sitemap index contains no supported same-site News sitemap links.',True)
+                return
+            result={'stories':parsed['items'],'quality':parsed['quality']}
+            if children:
+                result['quality']['capped']=bool(result['quality'].get('capped') or flags&1)
+                result['quality']['skipped_sitemap']=bool(flags&2)
+        elif feed['symbol']=='PLTR' and feed['url'].rstrip('/')=='https://investors.palantir.com/news':
+            from .web_news_crawler import parse_palantir_ir_api
+            year=dt.datetime.now(UTC).year
+            api=f'https://investors.palantir.com/feed/PressRelease.svc/GetPressReleaseList?languageId=1&bodyType=1&year={year}&includeTags=true&pressReleaseDateFilter=1'
+            current,page=fetch_publisher_source(api,cache)
+            if urllib.parse.urlsplit(current).hostname!='investors.palantir.com' or page.content_type!='application/json':
+                raise ValueError('The official investor API did not return same-site JSON')
+            result=parse_palantir_ir_api(page.body,feed['label'],public_url)
+            if dt.datetime.now(UTC).month==1:result['quality']['year_boundary']=True
+        else:
+            result=discover_feeds(feed['url'],cache,include_newsroom=True)
+        quality=result['quality']
+        if quality.get('error'):
+            raise ValueError(quality['error'])
+        notified_candidates=0
+        for story in result['stories']:
+            event_id='feed:'+hashlib.sha256((feed['symbol']+story['url']).encode()).hexdigest()
+            summary=str(story.get('summary') or '').strip()
+            # A sparse listing must not erase a fuller excerpt already saved by
+            # the same source or a previously connected RSS feed.
+            existing=self.store.rows('SELECT e.kind,e.summary,e.published_at,p.precision FROM events e LEFT JOIN event_publication_precision p ON p.event_id=e.id WHERE e.id=?',(event_id,))
+            if not summary and existing:
+                summary=existing[0]['summary'] or ''
+            elif underlying:
+                summary=f"Underlying-company news for {feed['symbol']} ({underlying}); not a fund-specific announcement.\n"+summary
+            event={'id':event_id,
+                   'symbol':feed['symbol'],'kind':'news','title':story['title'],'summary':summary,
+                   'url':story['url'],'source':feed['label'],'published_at':story['published_at'],'occurs_at':None,
+                   'article_text':story.get('article_text',''),'source_date_precision':story.get('source_date_precision')}
+            if existing and existing[0]['kind']=='company':
+                # The official RSS release is the primary record. Only fill a
+                # missing excerpt; keep its timestamp, source and alert history.
+                self.store.enrich_feed_excerpt({**event,'kind':'company'})
+                continue
+            if existing and story.get('source_date_precision')=='day':
+                try:
+                    old_stamp=parse_time(existing[0]['published_at'])
+                    new_stamp=parse_time(story['published_at'])
+                    if old_stamp.date()==new_stamp.date() and (existing[0]['precision']=='instant' or old_stamp.time()!=dt.time.min):
+                        event['published_at']=existing[0]['published_at']
+                        event['source_date_precision']='instant'
+                except (TypeError,ValueError):
+                    pass
+            notify=not existing and notified_candidates<3 and official_newsroom_alert_eligible(feed,story,baseline)
+            fresh=self.store.ingest_event(event,notify=notify)
+            if notify and fresh:notified_candidates+=1
+            if not fresh:self.store.enrich_feed_excerpt(event)
+            if not underlying and OFFICIAL_NEWSROOM_ALERT_SOURCES.get(feed['symbol'])==feed['url'].rstrip('/'):
+                timezone=self.store.settings()['timezone'];zone=ZoneInfo(timezone)
+                announced=announced_earnings_event(event,timezone) or announced_company_event(event,timezone)
+                if announced:
+                    event_day=parse_time(announced['occurs_at']).astimezone(zone).date()
+                    publication_day=dt.date.fromisoformat(event['published_at'][:10]) if event.get('source_date_precision')=='day' else None
+                    if event_day>=dt.datetime.now(zone).date() and (publication_day is None or event_day>publication_day):
+                        duplicate=False
+                        if announced['kind']=='earnings':
+                            prior=self.store.rows("SELECT occurs_at FROM events WHERE symbol=? AND kind='earnings' AND occurs_at IS NOT NULL",(feed['symbol'],))
+                            for saved in prior:
+                                try:
+                                    if parse_time(saved['occurs_at']).astimezone(zone).date()==event_day:duplicate=True;break
+                                except (ValueError,TypeError,AttributeError):pass
+                        if not duplicate:self.store.ingest_event(announced,notify=False)
+        self.save_feed_validators(source,{})
+        if wordpress:
+            with self.store.db() as c:
+                if quality['more_pages']:
+                    c.execute('''INSERT INTO company_wordpress_pages(feed_id,page,depth) VALUES(?,?,?)
+                        ON CONFLICT(feed_id) DO UPDATE SET page=excluded.page,depth=excluded.depth''',
+                        (feed['id'],wp_page+1,wp_depth+1))
+                else:
+                    c.execute('DELETE FROM company_wordpress_pages WHERE feed_id=?',(feed['id'],))
+        if jsonfeed:
+            next_page=quality.get('next_url')
+            seen=[*seen,result['current_url']]
+            pending=bool(next_page and next_page not in seen and page_depth<2)
+            quality['more_pages']=pending
+            quality['page_limit_reached']=bool(next_page and not pending)
+            with self.store.db() as c:
+                if pending:
+                    c.execute('''INSERT INTO company_json_feed_pages(feed_id,next_url,depth,seen) VALUES(?,?,?,?)
+                        ON CONFLICT(feed_id) DO UPDATE SET next_url=excluded.next_url,depth=excluded.depth,seen=excluded.seen''',
+                        (feed['id'],next_page,page_depth+1,json.dumps(seen)))
+                else:
+                    c.execute('DELETE FROM company_json_feed_pages WHERE feed_id=?',(feed['id'],))
+        if sitemap and children:
+            with self.store.db() as c:
+                if cursor+1>=len(children):
+                    c.execute('DELETE FROM company_sitemap_index_state WHERE feed_id=?',(feed['id'],))
+                else:
+                    c.execute('UPDATE company_sitemap_index_state SET cursor=? WHERE feed_id=?',(cursor+1,feed['id']))
+        partial=bool(quality.get('more_pages') or quality.get('page_limit_reached') or quality.get('invalid_next_url') or (sitemap and children and cursor+1<len(children)) or quality.get('skipped_sitemap') or quality.get('capped') or quality.get('year_boundary') or not result['stories'] or quality.get('undated') or quality.get('offsite_filtered') or quality.get('invalid_link') or quality.get('missing_title') or quality.get('future') or quality.get('unavailable_body') or quality.get('missing_id'))
+        source_type='WordPress article API' if wordpress else 'JSON Feed' if jsonfeed else 'News sitemap' if sitemap else 'Newsroom'
+        message=f"{source_type} checked; {len(result['stories'])} dated stories found. Original links and publisher dates are retained."
+        if partial:
+            reasons=[]
+            if not result['stories']:reasons.append('no dated same-site stories found')
+            if quality.get('undated'):reasons.append(f"{quality['undated']} undated")
+            if quality.get('offsite_filtered'):reasons.append(f"{quality['offsite_filtered']} offsite")
+            if quality.get('capped'):reasons.append('result limit reached')
+            if quality.get('year_boundary'):reasons.append('only the current calendar year is checked')
+            if quality.get('more_pages'):reasons.append('another feed page queued')
+            if quality.get('page_limit_reached'):reasons.append('feed page limit or loop reached')
+            if quality.get('invalid_next_url'):reasons.append('unsupported next-page link')
+            if quality.get('skipped_sitemap'):reasons.append('an unsupported sitemap was skipped')
+            if sitemap and children and cursor+1<len(children):reasons.append(f'{len(children)-cursor-1} sitemaps still queued')
+            if quality.get('invalid_link') or quality.get('missing_title') or quality.get('future'):reasons.append('some entries unavailable')
+            if quality.get('unavailable_body') or quality.get('missing_id'):reasons.append('some feed entries lack usable text or identity')
+            message+=' Partial coverage ('+', '.join(reasons)+'); open the newsroom for complete coverage.'
+        self.store.source(source,feed['label'],'partial' if partial else 'ok',message,True)
     def enrich_intel_release(self):
         return self.enrich_issuer_release('INTC')
     def enrich_issuer_release(self,symbol):
@@ -1576,21 +1958,20 @@ class Collector:
             self.store.source(source,f['label'],'ok','Topic feed unchanged. Excerpts only; not complete coverage.',True)
             return
         quality={};items=feed_events(content,'MARKET',f['label'],base_url=f['url'],quality=quality)
+        quality['unusable']=bool(quality.get('examined') and not items)
         evidence_rows=[]
         nuclear_alerts=[]
         from .company_alerts import is_nuclear_sector_milestone
-        instruments=self.store.instruments() if f['kind']=='news' else []
+        match_companies=(f['kind']=='news' or f['url']=='https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml')
+        instruments=self.store.instruments() if match_companies else []
         for e in items:
             symbol=''
-            if f['kind']=='news':
+            if match_companies:
                 # Attribute broad publisher headlines only when the title or excerpt
                 # contains a distinctive company name or an unambiguous ticker.
                 # Search-feed membership alone is never treated as proof.
-                matches=[]
-                for instrument in instruments:
-                    if not instrument['verified'] or instrument['status']!='watching':continue
-                    if publisher_mentions_instrument(e['title'],e['summary'],instrument):matches.append(instrument['symbol'])
-                for matched in matches[:5]:
+                matches=publisher_mentioned_symbols(e['title'],e['summary'],instruments)
+                for matched in matches:
                     attributed={**e,'id':'feed:'+hashlib.sha256((matched+e['url']).encode()).hexdigest(),
                                     'symbol':matched,'kind':'news'}
                     # General publisher coverage is useful research context, but a
@@ -1598,9 +1979,10 @@ class Collector:
                     # of the alert inbox; issuer releases and SEC filings retain
                     # their existing alert rules.
                     self.store.ingest_event(attributed,notify=False)
-                if matches:symbol=', '.join(matches[:5])
+                if matches:symbol=', '.join(matches)
             id='rss:'+hashlib.sha256((f['kind']+e['url']).encode()).hexdigest()
             evidence={'id':id,'title':e['title'],'text':e['title']+'\n'+e['summary'],'url':e['url'],'source':e['source'],'published_at':e['published_at'],'symbol':symbol}
+            if e.get('source_date_precision'):evidence['source_date_precision']=e['source_date_precision']
             evidence_rows.append((id,f['kind'],json.dumps(evidence)))
             if f['label']=='DOE Nuclear Energy press releases' and is_nuclear_sector_milestone(e['title']):
                 nuclear_alerts.append((id,e))
@@ -1617,7 +1999,8 @@ class Collector:
         capped=bool(quality.get('capped'))
         message='Topic feed checked. Excerpts only; not complete coverage.'
         if capped:message+=f" Only the first 100 of {quality['total']} entries were examined; conditional polling remains disabled while the feed is capped."
-        self.store.source(source,f['label'],'partial' if capped else 'ok',message,True)
+        if quality['unusable']:message+=' No entries could be imported; check source links and dates. Conditional polling is disabled for retry.'
+        self.store.source(source,f['label'],'partial' if capped or quality['unusable'] else 'ok',message,not quality['unusable'])
     def load_amd_calendar_events(self):
         """Fetch AMD's official upcoming-events page and its linked calendar records."""
         page=fetch(AMD_EVENT_CALENDAR_URL)
@@ -1805,6 +2188,8 @@ class Collector:
             if not bars:raise ValueError('No daily data returned')
             old=self.store.rows('SELECT last_success FROM sources WHERE id=?',('price:'+i['symbol'],))
             self.store.put_bars(i['symbol'],bars,source=source_label)
+            try:self.store.evaluate_portfolio_weight_limits()
+            except Exception:self.store.source('portfolio:weight-limits','Portfolio weight alerts','error','Weight limits could not be checked; no weight result was recorded.')
             if i['symbol'] in tracked and old and old[0]['last_success'] and (today-dt.date.fromisoformat(bars[-1]['date'])).days<=4:self.store.technical_alerts(i['symbol'])
             self.store.source('price:'+i['symbol'],i['symbol']+' prices','ok',f'Daily history updated from {provider}.',True)
             source_id='massive' if provider=='Massive' else 'alpaca-daily'
@@ -1947,7 +2332,8 @@ class Collector:
         query=urllib.parse.urlencode({'symbols':','.join(request_symbols),'feed':feed})
         data=get_json('https://data.alpaca.markets/v2/stocks/snapshots?'+query,{'APCA-API-KEY-ID':self.alpaca_key,'APCA-API-SECRET-KEY':self.alpaca_secret,'Accept':'application/json'})
         snapshots=data if isinstance(data,dict) else {}
-        updated=0;minute_count=0;benchmark_updated=0;iex_trade_checks={}
+        updated=0;minute_count=0;benchmark_updated=0;fresh_count=0;iex_trade_checks={}
+        checked_at=dt.datetime.now(UTC);freshness=dt.timedelta(minutes=price_feed(feed)['freshness_minutes'])
         for symbol in request_symbols:
             item=snapshots.get(symbol)
             if not isinstance(item,dict):continue
@@ -1960,14 +2346,28 @@ class Collector:
             trade_stamp=stamp(trade.get('t'));minute_stamp=stamp(minute.get('t'))
             if feed=='iex' and trade_stamp is not None and trade.get('p') is not None:
                 iex_trade_checks[symbol]={'price':trade.get('p'),'traded_at':trade_stamp.isoformat()}
+            latest_quote=item.get('latestQuote') or {}
+            quote_stamp=stamp(latest_quote.get('t')) if isinstance(latest_quote,dict) else None
+            def quote_number(name):
+                try:
+                    value=float(latest_quote.get(name))
+                    return value if math.isfinite(value) and value>=0 else None
+                except (TypeError,ValueError,OverflowError,AttributeError):return None
             use_minute=minute_stamp is not None and (trade_stamp is None or minute_stamp>trade_stamp)
             rawstamp=minute.get('t') if use_minute else trade.get('t')
             close=minute.get('c') if use_minute else trade.get('p')
             if not rawstamp or close is None:continue
-            quote={'timestamp':rawstamp,'close':close,'previous_close':previous.get('c'),'open':day.get('o'),'high':day.get('h'),'low':day.get('l'),'volume':day.get('v'),'feed':feed}
+            quote={'timestamp':rawstamp,'close':close,'previous_close':previous.get('c'),'open':day.get('o'),'high':day.get('h'),'low':day.get('l'),'volume':day.get('v'),'feed':feed,
+                   'bid':quote_number('bp'),'ask':quote_number('ap'),'bid_size':quote_number('bs'),'ask_size':quote_number('as'),
+                   'quote_timestamp':quote_stamp.isoformat() if quote_stamp else None,
+                   'bid_exchange':latest_quote.get('bx') if isinstance(latest_quote,dict) else None,
+                   'ask_exchange':latest_quote.get('ax') if isinstance(latest_quote,dict) else None}
             bar={'timestamp':minute.get('t'),'open':minute.get('o'),'high':minute.get('h'),'low':minute.get('l'),'close':minute.get('c'),'volume':minute.get('v')} if minute.get('t') is not None else None
             company_saved,benchmark_saved=self.persist_live_market_quote(symbol,quote,bar,active_symbols)
-            if company_saved:updated+=1;minute_count+=bool(bar)
+            if company_saved:
+                updated+=1;minute_count+=bool(bar)
+                chosen_stamp=minute_stamp if use_minute else trade_stamp
+                if chosen_stamp and dt.timedelta(0)<=checked_at-chosen_stamp<=freshness:fresh_count+=1
             if benchmark_saved:benchmark_updated+=1
         # Reuse the existing snapshot request. Saving a two-hour sample here avoids
         # a second Alpaca poller while retaining exact IEX trade times and prices.
@@ -1980,7 +2380,7 @@ class Collector:
                     'SIP covers U.S. exchanges in real time, subject to the account subscription.')
         message=(f'{updated} of {len(symbols)} confirmed symbols returned usable Alpaca snapshots from {feed_name}; '
                  f'{minute_count} latest minute bars were supplied. Market references saved: {benchmark_updated}/{len(REFERENCE_SYMBOLS)}. '
-                 f'Snapshot timestamps determine freshness; {feed_scope}')
+                 f'{fresh_count} of {updated} returned company snapshots have timestamps within {int(freshness.total_seconds()/60)} minutes; older snapshots can be normal outside trading hours. {feed_scope}')
         if not symbols:message=(f'No companies are confirmed yet, so only the market references were requested from {feed_name}: '
                                 f'{benchmark_updated}/{len(REFERENCE_SYMBOLS)} saved. Confirm company identities in Watchlists to price them.')
         elif not updated:message+=' No usable quotes were returned on this check; this can happen outside trading hours or for unavailable symbols.'

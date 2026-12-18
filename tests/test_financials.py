@@ -1,6 +1,6 @@
 import unittest
 
-from backend.financials import normalize_companyfacts
+from backend.financials import normalize_companyfacts, trailing_four_quarter_totals, summarize_financial_fact_coverage
 from backend.store import Store
 import tempfile
 
@@ -12,6 +12,25 @@ def entry(val, start, end, filed='2026-05-01', form='10-Q', accn='0001045810-26-
 
 
 class FinancialFactsTests(unittest.TestCase):
+    def test_coverage_counts_zero_and_collapses_amendments(self):
+        row={'metric':'revenue','period_type':'quarter','period_end':'2026-03-31','filed':'2026-05-01','value':0,'form':'10-Q'}
+        result=summarize_financial_fact_coverage([row,{**row,'filed':'2026-05-20','form':'10-Q/A'},{**row,'period_end':'2026-06-30','value':float('nan')}])
+        revenue=result['quarter']['items'][0]
+        self.assertEqual(revenue['period_count'],1);self.assertEqual(revenue['latest_form'],'10-Q/A')
+        self.assertEqual(result['quarter']['metrics_with_data'],1)
+        self.assertEqual(result['instant']['items'][0]['status'],'no_standard_tag_data')
+
+    def test_trailing_totals_require_four_contiguous_same_unit_quarters(self):
+        periods=[('2025-01-01','2025-03-31'),('2025-04-01','2025-06-30'),('2025-07-01','2025-09-30'),('2025-10-01','2025-12-31')]
+        rows=[{'metric':'revenue','period_type':'quarter','period_start':start,'period_end':end,'filed':'2026-02-01','accession':str(i),'unit':'USD','value':100+i,'source_url':'https://www.sec.gov/'} for i,(start,end) in enumerate(periods)]
+        result=trailing_four_quarter_totals(rows)[0]
+        self.assertEqual(result['status'],'available');self.assertEqual(result['total'],406);self.assertEqual(len(result['quarters']),4)
+        amended={**rows[-1],'filed':'2026-03-01','value':200}
+        self.assertEqual(trailing_four_quarter_totals(rows+[amended])[0]['total'],503)
+        self.assertEqual(trailing_four_quarter_totals(rows[:-1])[0]['status'],'insufficient_history')
+        self.assertEqual(trailing_four_quarter_totals(rows[:-1]+[{**rows[-1],'unit':'EUR'}])[0]['status'],'unit_mismatch')
+        self.assertEqual(trailing_four_quarter_totals(rows[:-1]+[{**rows[-1],'period_start':'2025-10-20'}])[0]['status'],'period_gap')
+
     def test_normalizes_quarters_annuals_and_instant_facts(self):
         payload={'facts':{'us-gaap':{
             'RevenueFromContractWithCustomerExcludingAssessedTax':{'units':{'USD':[

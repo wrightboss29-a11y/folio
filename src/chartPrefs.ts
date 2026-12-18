@@ -30,3 +30,11 @@ export function readChartPrefs(storage: ReadStorage | null = browserStorage()): 
 export function saveChartPrefs(prefs: ChartPrefs, storage: WriteStorage | null = browserStorage()): boolean {
   try { if (!storage) return false; storage.setItem(CHART_PREFS_KEY, JSON.stringify(prefs)); return true; } catch { return false; }
 }
+
+const ZOOM_ORDER: readonly ChartRange[] = [5, 21, 63, 126, 252, 9999];
+/** Next shorter ('in') or longer ('out') daily range for keyboard zoom; 1D zooms out to 5 sessions. Stays put at either end. */
+export function zoomRange(range: ChartRange, direction: 'in' | 'out'): ChartRange {
+  if (range === '1D') return direction === 'out' ? 5 : '1D';
+  const at = ZOOM_ORDER.indexOf(range);
+  return ZOOM_ORDER[Math.max(0, Math.min(ZOOM_ORDER.length - 1, at + (direction === 'in' ? -1 : 1)))];
+}

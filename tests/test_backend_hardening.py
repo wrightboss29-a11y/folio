@@ -48,24 +48,24 @@ class ServerCase(unittest.TestCase):
 
     @classmethod
     def session(cls):
-        _, _, body = raw_request(cls.port, b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}')
+        _, _, body = raw_request(cls.port, b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}')
         return json.loads(body)['token']
 
     def post(self, path, payload, token=True, wait=3):
         body = json.dumps(payload).encode()
         auth = f'Authorization: Bearer {self.token}\r\n' if token else ''
-        return raw_request(self.port, (f'POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n{auth}Content-Length: {len(body)}\r\n\r\n').encode() + body, wait)
+        return raw_request(self.port, (f'POST {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\n{auth}Content-Length: {len(body)}\r\n\r\n').encode() + body, wait)
 
     def test_unsigned_post_is_refused_before_its_body_is_read(self):
         # Declares a 6 MB document upload but never sends it: must answer 401 at once, not wait for the body.
-        request = b'POST /api/research/document/pdf HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 6000000\r\n\r\n{}'
+        request = b'POST /api/research/document/pdf HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 6000000\r\n\r\n{}'
         status, _, body = raw_request(self.port, request, wait=2)
         self.assertIsNotNone(status, 'server waited for an unauthenticated request body')
         self.assertIn('401', status)
         self.assertIn('error', json.loads(body))
 
     def test_stalled_signed_in_request_times_out_with_408(self):
-        request = (f'POST /api/instruments HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nAuthorization: Bearer {self.token}\r\nContent-Length: 100\r\n\r\n{{').encode()
+        request = (f'POST /api/instruments HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nAuthorization: Bearer {self.token}\r\nContent-Length: 100\r\n\r\n{{').encode()
         with patch.object(Handler, 'timeout', 0.5):
             status, _, body = raw_request(self.port, request, wait=3)
         self.assertIsNotNone(status, 'a stalled body kept the connection open')
@@ -74,22 +74,22 @@ class ServerCase(unittest.TestCase):
 
     def test_protocol_level_errors_are_json(self):
         for method in (b'TRACE', b'HEAD', b'PATCH'):
-            status, headers, body = raw_request(self.port, method + b' /api/health HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n')
+            status, headers, body = raw_request(self.port, method + b' /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
             self.assertIn('501', status)
             self.assertEqual(headers.get('content-type'), 'application/json')
             if method != b'HEAD':
                 self.assertIn('error', json.loads(body))
-        status, headers, body = raw_request(self.port, b'GET /' + b'a' * 70000 + b' HTTP/1.1\r\nHost: localhost\r\n\r\n')
+        status, headers, body = raw_request(self.port, b'GET /' + b'a' * 70000 + b' HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
         self.assertIn('414', status)
         self.assertEqual(headers.get('content-type'), 'application/json')
 
     def test_null_byte_path_is_not_found(self):
-        status, _, body = raw_request(self.port, b'GET /%00 HTTP/1.1\r\nHost: localhost\r\n\r\n')
+        status, _, body = raw_request(self.port, b'GET /%00 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
         self.assertIn('404', status)
         self.assertNotIn('lstat', body.decode())
 
     def test_bad_json_and_missing_fields_get_plain_messages(self):
-        status, _, body = raw_request(self.port, f'POST /api/rules HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nAuthorization: Bearer {self.token}\r\nContent-Length: 3\r\n\r\n{{x}}'.encode())
+        status, _, body = raw_request(self.port, f'POST /api/rules HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nAuthorization: Bearer {self.token}\r\nContent-Length: 3\r\n\r\n{{x}}'.encode())
         self.assertIn('400', status)
         self.assertEqual(json.loads(body)['error'], 'Send valid JSON')
         self.assertEqual(problem(KeyError('occurs_at')), 'Missing field: occurs_at')
@@ -120,7 +120,7 @@ class ServerCase(unittest.TestCase):
             self.assertIn('429', status)
             self.assertTrue(1 <= int(headers['retry-after']) <= 300)
             # The locked-out address is also where proxied/rebound requests come from; this machine can still sign in.
-            status, _, _ = raw_request(self.port, b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}')
+            status, _, _ = raw_request(self.port, b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}')
             self.assertIn('200', status)
         finally:
             self.app.failures.clear()
@@ -128,7 +128,7 @@ class ServerCase(unittest.TestCase):
 
     def get(self, path, token=True):
         auth = f'Authorization: Bearer {self.token}\r\n' if token else ''
-        status, headers, body = raw_request(self.port, f'GET {path} HTTP/1.1\r\nHost: localhost\r\n{auth}\r\n'.encode())
+        status, headers, body = raw_request(self.port, f'GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{auth}\r\n'.encode())
         return status, json.loads(body)
 
     def test_health_details_need_sign_in_and_report_only_recorded_facts(self):

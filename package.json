@@ -17,6 +17,8 @@
     "check:case": "node scripts/check-case-collisions.mjs",
     "check:bundle": "node claude-desktop/check-bundle.mjs",
     "build:desktop": "node claude-desktop/build.mjs",
+    "package:portable:mac": "node scripts/package-portable.mjs mac",
+    "package:portable:windows": "node scripts/package-portable.mjs windows",
     "hooks:install": "node scripts/install-git-hooks.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "desktop:dev": "tauri dev",

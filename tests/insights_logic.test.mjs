@@ -74,3 +74,6 @@ test('breadth chip date', () => {
   assert.equal(breadthAsOf({ up: 1 }), '');
   assert.equal(breadthAsOf(null), '');
 });
+test('alert kind chips use the same names as the rule list', () => {
+  assert.deepEqual(alertStripView({ days: 30, total: 2, by_kind: { rsi_below: 1, price_above: 1 }, by_day: [] }).kinds.map(k => k.kind), ['Price above', 'RSI below']);
+});

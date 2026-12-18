@@ -175,6 +175,7 @@ def list_backups(directory):
     if not os.path.isdir(folder):return []
     out = []
     for name in sorted((n for n in os.listdir(folder) if LISTED_RE.fullmatch(n)), key=lambda n: n.replace('-', ''), reverse=True):
-        st = os.stat(os.path.join(folder, name))
+        try:st = os.stat(os.path.join(folder, name))
+        except FileNotFoundError:continue  # rotated away between the listing and the stat
         out.append({'name': name, 'bytes': st.st_size, 'created': dt.datetime.fromtimestamp(st.st_mtime, UTC).isoformat()})
     return out

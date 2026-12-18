@@ -14,7 +14,7 @@ from backend.store import Store
 
 def post(port, path, token, payload):
     body = json.dumps(payload).encode()
-    raw = f'POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nAuthorization: Bearer {token}\r\nContent-Length: {len(body)}\r\n\r\n'.encode() + body
+    raw = f'POST {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nAuthorization: Bearer {token}\r\nContent-Length: {len(body)}\r\n\r\n'.encode() + body
     with socket.create_connection(('127.0.0.1', port), timeout=3) as s:
         s.sendall(raw)
         out = b''
@@ -35,7 +35,7 @@ class SharedFeedUrlCase(unittest.TestCase):
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
             port = server.server_port
-            raw = b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}'
+            raw = b'POST /api/local-session HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}'
             with socket.create_connection(('127.0.0.1', port), timeout=3) as s:
                 s.sendall(raw)
                 out = b''

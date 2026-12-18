@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Alert, EventItem, Instrument, Rule } from './types';
 import { formatEventDate } from './calendar';
+import { savedDateLabel } from './newsDates';
 import { companyGlance, plural } from './companyAtAGlanceLogic';
 import './company-glance.css';
 
@@ -8,7 +9,7 @@ export default function CompanyAtAGlance({ instrument, events, alerts, rules, ti
   instrument: Instrument; events: EventItem[]; alerts: Alert[]; rules: Rule[]; timezone: string; onOpenAlerts: () => void; onOpenEvents: () => void;
 }) {
   const glance = useMemo(() => companyGlance(instrument.symbol, instrument.groups, events, alerts, rules, new Date(), timezone), [instrument.symbol, instrument.groups, events, alerts, rules, timezone]);
-  const when = (value: string) => new Date(value).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: timezone });
+  const when = (value: string | null) => savedDateLabel(value, timezone); // a missing stamp must not read as 1 Jan 1970
   return <section className="company-glance" aria-label={`${instrument.symbol} at a glance`}>
     <h3>Company at a glance</h3>
     <div className="company-glance-block">

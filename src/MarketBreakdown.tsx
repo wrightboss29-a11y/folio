@@ -5,6 +5,7 @@ import { marketPriceFeedInfo, type MarketPriceFeed } from './marketPriceFeed';
 import { barGeometry, buildSectorRows, describeSectorRow, filterSectorRows, formatChange, sectorBreakdownCsv, sortSectorRows, summarizeSectors, symmetricExtent } from './sectorBreakdown';
 import type { SectorFilter, SectorRow, SectorSort } from './sectorBreakdown';
 import { useSessionBars } from './useSessionCharts';
+import { formatShortTime } from './marketTime';
 import { overlaySectorBenchmarks } from './sectorBenchmarkRows';
 import { fiveSessionRows } from './sectorPeriod';
 import type { Instrument, SectorBenchmarkQuote } from './types';
@@ -40,7 +41,7 @@ export default function MarketBreakdown({instruments,sectorBenchmarks,timeZone,f
   const shown=useMemo(()=>sortSectorRows(filterSectorRows(rows,prefs.filter),prefs.sort),[rows,prefs.filter,prefs.sort]);
   const trackedSymbols=rows.filter(row=>row.state!=='not-tracked').map(row=>row.symbol);
   const charts=useSessionBars(trackedSymbols,{feed:rows.find(row=>row.feed)?.feed??undefined,enabled:trackedSymbols.length>0});
-  const time=(stamp:string)=>new Date(stamp).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone});
+  const time=(stamp:string)=>formatShortTime(stamp,timeZone);
   const freshSnapshots=rows.filter(row=>row.basis==='snapshot'&&row.fresh).length;
   const snapshotRows=rows.filter(row=>row.basis==='snapshot').length;
   const closeRows=rows.filter(row=>row.basis==='daily-close').length;

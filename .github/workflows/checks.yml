@@ -44,6 +44,10 @@ jobs:
         run: pnpm run test:frontend
       - name: Type check and build
         run: pnpm run build
+      - name: Portable copies can be packaged (docs/MAKE-A-COPY.md)
+        run: |
+          node scripts/package-portable.mjs mac --skip-build --out "$RUNNER_TEMP/folio-mac.zip"
+          node scripts/package-portable.mjs windows --skip-build --out "$RUNNER_TEMP/folio-windows.zip"
 
   ui-audit:
     # Builds the UI and audits every screen at 1280px and 380px, dark and light, against an

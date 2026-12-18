@@ -1,0 +1,5 @@
+.portfolio-live-grid{margin:0 21px 14px;gap:12px}
+.portfolio-live-grid .stat-card{min-height:116px}
+.portfolio-live-note{margin:0!important;padding:0 21px 18px}
+@media(max-width:760px){.portfolio-live-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){.portfolio-live-grid{gap:9px}.portfolio-live-grid .stat-card{padding:13px 11px}.portfolio-live-grid .stat-card>strong{font-size:22px}}
