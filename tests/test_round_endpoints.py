@@ -56,6 +56,17 @@ class RoundEndpoints(unittest.TestCase):
         if quantity:
             store.save_position(dict(symbol=symbol, quantity=quantity, avg_cost=10))
 
+    def test_feed_with_unresolvable_host_is_a_400_not_a_500(self):
+        import socket
+        from unittest.mock import patch
+        self.add('DNSX', ['t'])
+        req = urllib.request.Request(self.base + '/api/feeds', method='POST', headers={'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json'},
+                                     data=json.dumps({'symbol': 'DNSX', 'url': 'https://nodns.example/feed.xml', 'label': 'x'}).encode())
+        with patch('backend.server.resolve_public', side_effect=socket.gaierror(-2, 'unknown')):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(req, timeout=5)
+        self.assertEqual(caught.exception.code, 400)
+
     def test_requires_sign_in(self):
         for path in ['/api/portfolio/allocation', '/api/alerts/stats', '/api/market/breadth', '/api/export/holdings.csv', '/api/backups']:
             self.assertEqual(self.get(path, token=False)[0], 401)
