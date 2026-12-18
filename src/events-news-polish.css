@@ -1,0 +1,19 @@
+/* Events and News screen polish. Light-mode rules only; the dark twin is generated. */
+
+/* Keep "Dec 7, 1:00 PM" and "2026-12-09" on one line instead of splitting at the space or hyphen. */
+.news-result-meta .news-time,
+.hp-meta .hp-day,
+.news-date-divider { white-space: nowrap; }
+
+/* "America/New York" in the calendar subtitle stays together. */
+.calendar-zone { white-space: nowrap; }
+
+@media (max-width: 560px) {
+  /* All News tabs stay visible on a phone instead of hiding "Sources" off-screen in a scroll strip. */
+  .research-tabs { flex-wrap: wrap; overflow-x: visible; }
+
+  /* Market calendar: the description gets the full width and "Add event" drops below it. */
+  .month-calendar .calendar-heading { flex-wrap: wrap; }
+  .month-calendar .calendar-title { flex: 1 1 100%; align-items: flex-start; }
+  .month-calendar .calendar-title p { max-width: none; }
+}

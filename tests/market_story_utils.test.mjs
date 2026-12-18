@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeStorySymbols,isRecentStory,trackedStorySymbols,marketReviewEligibility,matchesMarketSearch,marketStoryIdentity} from '../src/marketStoryUtils.ts';
+import {addAlternateRecord,mergeStorySymbols,isRecentStory,trackedStorySymbols,marketReviewEligibility,matchesMarketSearch,marketStoryIdentity} from '../src/marketStoryUtils.ts';
+test('combined cards retain distinct saved records without duplicating a reader',()=>{
+ const primary={id:'1',origin:'company',symbol:'NVDA'};
+ const alternate={id:'2',origin:'company',symbol:'MSFT'};
+ const otherOrigin={id:'1',origin:'market',symbol:'ORCL'};
+ let records=addAlternateRecord(primary,[],alternate);
+ records=addAlternateRecord(primary,records,alternate);
+ records=addAlternateRecord(primary,records,primary);
+ records=addAlternateRecord(primary,records,otherOrigin);
+ assert.deepEqual(records,[alternate,otherOrigin]);
+ assert.equal(mergeStorySymbols(primary.symbol,...records.map(item=>item.symbol)),'MSFT, NVDA, ORCL');
+});
 test('one article preserves every linked tracked ticker without duplicate labels',()=>{
  const symbols=mergeStorySymbols('NVDA, AMD','AMD, INTC','MARKET');
  assert.equal(symbols,'AMD, INTC, MARKET, NVDA');

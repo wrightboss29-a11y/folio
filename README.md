@@ -10,9 +10,17 @@ Open **Financials** to compare SEC-reported quarterly or annual company fundamen
 
 ### Public article reading
 
+Background discovery retains up to 25,000 search leads, normally for 90 days. Up to 1,000 of the most recently rated Useful leads are protected from routine age and capacity cleanup; clearing or changing a rating removes that protection. **Useful leads across the archive** loads those links directly without paging through newer results, filters them by title, publisher, or preview, and opens one in Folio's existing source reader. **Search all saved discovery leads** can filter the full archive by rating before results are paged. These remain search leads and should be checked against their original sources.
+
 In News, **Read article** opens the saved story's reader and requests its public page. Folio expands all text it captured and labels the source, word count, capture limit, and whether completeness is verified. **Refresh text from publisher** can re-read a saved page even when Folio did not hit its own length limit; if the publisher blocks the refresh, the existing saved copy stays visible. If a page is blocked or unavailable, it shows publisher-supplied RSS/Atom text when available and labels it as a possible excerpt. The reader version is saved with each page capture; after an extraction improvement, an older cached copy is refreshed the next time you request it. On desktop, Folio can open the publisher page in a separate Folio window; the browser link opens your browser so you can sign in with a subscription you already have. A background-discovery lead can also be read without promoting it to confirmed News or triggering alerts. You can request a one-off lead read, or turn on **Reports → AI & connections → Read public pages for saved search leads I mark Useful** (on by default) to queue only leads you explicitly rate Useful. Background reading is limited to one page every 15 minutes and six pages per rolling 24 hours. Folio checks public HTTPS destinations and `robots.txt` at every redirect, fails closed when site rules cannot be confirmed, stops at subscriber gates or access restrictions, and keeps response/text sizes bounded. Reads honor a publisher's `Crawl-delay` and `Request-rate` when supplied, with a 30-second minimum between reads to one host. If local AI and automatic news analysis are enabled, readable text may enter the existing bounded review queue. The separate manual reader remains available when automatic reading is off.
 
 News also includes an on-demand cross-source comparison builder for two to eight saved stories about one confirmed, active company. The local model receives bounded saved excerpts, returns source-linked similarities, differences, disagreements, and uncertainties, and makes no claim that different domains prove independent reporting. The action reads saved records only; it does not fetch articles or run automatically. Comparisons are rejected when sources are stale, future-dated, from different companies, or the same canonical article link.
+
+In News → Coverage and activity, **Publisher article access** summarizes the distinct public-page URLs Folio checked or captured over 7, 30, or 90 days. It reports saved page text, blocks, unavailable pages, and Folio capture-limit hits by publisher domain. This is based on stories you requested Folio to read; it does not crawl publishers or guarantee full-text availability.
+
+### Earnings-call transcript import
+
+In Reports → Earnings & releases → Earnings call transcripts, search for a public transcript lead and choose **Review page text** or **Review PDF text**. Folio shows the extracted text separately; choose **Replace draft with this text** to use it, then save or analyze. Existing draft text is preserved while the read completes. PDF reads reuse the installed `pypdf` library, cap downloads at 5 MB and extraction at 100 pages/118,000 characters, and reject scanned-only PDFs because OCR is not configured. Both page and PDF reads use Folio's public-HTTPS, redirect, robots, and rate-limit checks and fail closed when the publisher's rules cannot be confirmed. If a source is blocked, use a transcript you can access via paste or the existing PDF upload. Local analysis continues through the existing transcript-review flow. This adds no package or public endpoint.
 
 The existing local Qdrant news index now uses publisher-supplied feed text and recent public-page text that you already chose to read, when those excerpts add detail beyond the headline summary. Query and index embeddings remain on the local LM Studio endpoint. The index still caps itself at 160 recent substantive items, only embeds the first 1,800 characters per item, and pauses below the 1 GiB disk floor or while the local AI queue is busy; it does not fetch pages itself. When the embeddings or Qdrant service is unavailable, the current source falls back to in-memory BM25 keyword matching over those same saved texts, with shared terms shown to the reader. Those are discovery cues, not semantic matches, event identity, or confirmation.
 
@@ -55,7 +63,7 @@ The existing local Qdrant news index now uses publisher-supplied feed text and r
 
 ## Open the app on this Mac
 
-The service normally runs at **http://127.0.0.1:8766**. Open that URL on the service computer. Localhost sign-in is automatic. Other devices must use your private HTTPS address and access key.
+The service normally runs at **http://127.0.0.1:8766**. On Windows, the guarded launcher tries 8767, 8768, and 18766 if the default is unavailable, and reports the selected local port. Open that URL on the service computer. Localhost sign-in is automatic. Other devices must use your private HTTPS address and access key at the selected port.
 
 For the source project, install Node.js 22 or newer, pnpm 10 or newer, and Python 3.11+ (Python 3.12 recommended), then (CI builds and tests with Node 22 and pnpm 10; the desktop release workflow uses Node 22 and pnpm 10; see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)):
 
@@ -77,7 +85,7 @@ For frontend development, start the Python service, then `pnpm dev`. Vite forwar
 
 1. **Confirm companies:** In Watchlists, open the edit control on a company. Check the ticker, listing, and company identity, then check the confirmation box. Until confirmed, a name does not receive prices, event alerts, or a holding.
 2. **Enter holdings:** Open Portfolio → Add holding. Enter the quantity and average purchase cost. Enter zero shares to remove a current position. To mark a held instrument sold, remove its position first, then change its status.
-3. **Connect SEC:** In Settings, enter a real descriptive contact identity, such as `Your Name [REDACTED EMAIL]`. SEC uses that User-Agent on outbound requests. Exact ticker-to-CIK matches are mapped from SEC's directory; an explicit CIK can also be entered in the company editor. The first successful poll saves a quiet baseline; later filings notify.
+3. **Connect SEC:** In Settings, enter a real descriptive contact identity, such as `Your Name your-email@example.com`. SEC uses that User-Agent on outbound requests. Exact ticker-to-CIK matches are mapped from SEC's directory; an explicit CIK can also be entered in the company editor. The first successful poll saves a quiet baseline; later filings notify.
 4. **Connect prices and charts:** In Settings → Market data, save your Alpaca key ID and secret, then choose real-time IEX first. A Paper Only account is enough for free live IEX, polled in one batch about every 15 seconds. Delayed SIP is an optional broad-market route for accounts with SIP-history access; Paper Only accounts cannot use it. Real-time SIP across all exchanges requires the paid plan. Folio stores keys privately and loads completed daily history on a paced queue; historical daily bars fall back to IEX if SIP is denied. Massive is optional for its separate end-of-day dataset and publisher news; do not paste provider keys into chat, source files, or frontend code.
 5. **Company releases:** Settings → Add feed accepts an official **RSS or Atom feed URL**, not a general investor-relations webpage. Some issuers do not offer feeds. Configure only sources you have checked. First successful feed ingestion also stays quiet.
 6. **Calendar:** Add an earnings date or other company event with its original HTTPS source. Times entered in the form use the device's displayed timezone and are stored in UTC. Dates are manually confirmed; edit by deleting and re-adding if a company reschedules.
@@ -105,7 +113,7 @@ A private configured backup is provided beside the source ZIP. Follow the restor
 Run **one** monitoring service on the Windows Mini PC. All clients connect to that service; do not run separate production databases on each device and expect synchronization.
 
 1. Install Python on the Mini PC and copy this project, including its built `dist/` folder. Create a virtual environment and install `requirements.txt` there.
-2. Start `.venv\Scripts\python.exe -m backend.server`. It binds only to `127.0.0.1:8766`.
+2. Start `.venv\Scripts\python.exe -m backend.server`. By default it binds only to `127.0.0.1:8766`. If Windows has reserved that port, use `scripts\Open-Folio-Windows.ps1`; it safely selects an available local port and serves the production UI from the same address.
 3. Install and sign in to Tailscale on the Mini PC, Mac, and iPhone using your own account. Configure private HTTPS serving on the Mini PC:
 
    ```text
@@ -122,7 +130,7 @@ Tailscale setup and device enrollment are user/account steps. They were not perf
 
 Open the private HTTPS URL in Safari, choose **Share → Add to Home Screen**, then launch Folio from that icon. Use Settings → Enable on this device. A manifest and service worker are included. The cached public shell can open offline, but authenticated portfolio data is not cached offline in this version.
 
-Set `VAPID_SUBJECT` on the service to a real contact, e.g. `mailto:[REDACTED EMAIL]`, or use the real email in your SEC contact identity. VAPID private keys are generated locally inside `data/`. Notification permission requires your interaction on each device. Quiet hours, read state, and snoozes suppress delivery. Push respects device Focus/sound settings and does not override them. No actual iPhone delivery is claimed until tested on your phone.
+Set `VAPID_SUBJECT` on the service to a real contact, e.g. `mailto:you@example.com`, or use the real email in your SEC contact identity. VAPID private keys are generated locally inside `data/`. Notification permission requires your interaction on each device. Quiet hours, read state, and snoozes suppress delivery. Push respects device Focus/sound settings and does not override them. No actual iPhone delivery is claimed until tested on your phone.
 
 ### Keep Folio available after closing its window
 
@@ -231,3 +239,24 @@ Company detail adds the provider's session range position and opening gap, a cha
 The monitor checks Alpaca IEX or real-time SIP independently of news and filings, targeting one poll every 15 seconds when connected. Delayed SIP and Massive delayed snapshots target one poll per minute. HTTP 429 waits at least one minute and honors a longer Retry-After value in seconds. Access denials pause price polling for five minutes or until the connection changes. Folio uses documented market data APIs, including [Alpaca Market Data](https://docs.alpaca.markets/us/docs/about-market-data-api). The Antigravity daemon used Yahoo and Nasdaq website endpoints. Those were omitted because supported programmatic access for this use was not established. See [Nasdaq’s terms](https://www.nasdaq.com/legal).
 
 Portfolio includes a 5%, 10%, and 20% drop scenario for priced holdings. Financials adds operating, net, and free cash flow margins. Missing inputs remain blank and the denominator must be positive reported USD revenue for the same period.
+
+## Top-of-book quote context — December 5, 2026
+
+For the Alpaca IEX/SIP snapshot feeds, Folio now saves the best bid and ask, displayed size, venue codes, and the quote's own provider timestamp from the existing snapshot response. Company detail shows the spread in dollars and as a share of midpoint; the shared company hover preview shows the same quote across the price tape, company lists, and Market screen. Old quote timestamps are labeled, and older databases receive nullable columns without changing existing prices.
+
+This is best bid/ask context, not a full order book or market depth. Feeds that do not return a timestamped two-sided quote show it as unavailable. Folio reuses its existing batched request to Alpaca's [stock snapshots endpoint](https://docs.alpaca.markets/us/reference/stocksnapshots-1); it adds no second quote poller or market-data package. The change takes effect when the updated monitor opens the database.
+
+## Optional Alpaca live stream — December 6, 2026
+
+When Alpaca is selected and connected in Settings → Market data, Folio can also consume its authenticated stock WebSocket for trades, quotes, and minute bars. The existing REST snapshot collector remains active as fallback and covers symbols outside the stream's plan limit. Basic IEX accounts stream up to 30 prioritized active symbols; broader SIP access depends on the Alpaca account. Folio rechecks the prioritized symbols once a minute, persists at most one combined update per symbol per second, and uses the existing price and alert pipeline. Overview reports whether the stream is receiving updates or snapshots are carrying coverage.
+
+This is an optional market-data connection, not brokerage order access. It has not been verified against an active Folio service or connected Alpaca account in this build pass. The implementation uses the official `alpaca-py` SDK (`0.45.0`, Apache-2.0); see `THIRD-PARTY-NOTICES.md` and `backend/alpaca_stream.py`.
+
+
+## News pipeline and system health — December 5, 2026
+
+Settings → Data & privacy now brings worker states, source-group counts, SearXNG/GDELT/Google News check schedules, public-page reader and AI queue states, queue age, recent completion/error totals, and storage reserves into one operations view. It refreshes every 30 seconds while the panel is open and the page is visible. The copied health object contains aggregate diagnostics only; source-provider messages shown on screen are not included. These readings describe saved status and queue activity, not full source coverage, article completeness, or analysis quality.
+
+## Same-session Market Pulse charts
+
+The Technicals → Market Pulse heatmap now displays an intraday close sparkline beside each tracked ticker when Folio has same-session minute bars. It refreshes while open and can be refreshed manually. The existing chart endpoint returns up to 80 sampled close points per ticker for this grid; symbols without compatible saved bars remain explicitly unavailable. This view uses the currently configured price feed and does not enable or fetch a new provider.

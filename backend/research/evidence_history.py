@@ -125,8 +125,8 @@ def records(store, limit=500, kinds=None, not_after=None):
     With ``not_after``, records dated after that moment are skipped before the
     limit is applied, so future-dated items cannot crowd out current ones.
     """
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 5000:
-        raise ValueError('Choose a record limit from 1 to 5000')
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 15000:
+        raise ValueError('Choose a record limit from 1 to 15000')
     if kinds is not None and (not isinstance(kinds, (list, tuple)) or
                               any(kind not in TOPIC_KINDS and kind not in ('x', 'prices', 'earnings', 'trends', 'options', 'analysts', '13f', 'expectations', 'history') for kind in kinds)):
         raise ValueError('Invalid evidence kinds')

@@ -12,9 +12,17 @@ export function canonicalNewsUrl(value){
    const normalized=key.toLowerCase();
    if(!normalized.startsWith('utm_')&&!TRACKING_KEYS.has(normalized))query.append(key,item);
   });
+  // Parameter order is not significant for ordinary query strings. URLSearchParams
+  // keeps repeated values in their original order when sorting equal keys.
+  query.sort();
   const queryText=query.toString();
   return `${parsed.protocol}//${hostname}${parsed.port?`:${parsed.port}`:''}${parsed.pathname||'/'}${queryText?`?${queryText}`:''}`;
  }catch{return null;}
+}
+
+/** Use the same source link for one card even if feeds alter its headline. */
+export function newsCardIdentity(value, fallback){
+ return canonicalNewsUrl(value)||fallback;
 }
 
 /** @param {{url:string}[]} selected @param {{url:string}} candidate @returns {boolean} */

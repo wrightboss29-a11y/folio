@@ -2,6 +2,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 from backend import extras, migrate
@@ -68,6 +69,15 @@ class MigrateCase(unittest.TestCase):
         again = migrate.apply_export(self.dst, export, dry_run=False)  # never duplicates
         self.assertEqual((again['applied']['rules'], again['applied']['feeds']), (0, 0))
         self.assertEqual(len(self.dst.rows('SELECT * FROM feeds WHERE url=?', ('https://example.com/feed.xml',))), 1)
+
+    def test_imported_holding_keeps_the_activity_ledger_in_step(self):
+        export = json.loads(json.dumps(extras.full_export(self.src)))
+        migrate.apply_export(self.dst, export, dry_run=False)
+        self.assertEqual(self.dst.reconcile_portfolio_activity()['issue_count'], 0)  # ledger matches the imported holding
+        self.dst.post_portfolio_trade({'symbol': 'AAPL', 'side': 'buy', 'quantity': 2, 'unit_price': 100, 'fees': 0,
+                                       'occurred_at': datetime.now(timezone.utc).isoformat(), 'request_id': 'import-then-trade-0001'})
+        self.assertEqual(self.dst.rows('SELECT quantity FROM positions WHERE symbol=?', ('AAPL',))[0]['quantity'], 5)
+        self.assertEqual(self.dst.reconcile_portfolio_activity()['issue_count'], 0)
 
     def test_dry_run_writes_nothing(self):
         export = extras.full_export(self.src)

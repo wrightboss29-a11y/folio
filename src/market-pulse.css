@@ -17,3 +17,14 @@
 .heatmap-missing { color: #58655e; }
 html[data-screen="true"][data-theme="dark"] .market-screen-map .market-heatmap-controls :is(input,select,button) { background: #223149; border-color: #526782; color: #f3f6fc; }
 html[data-screen="true"][data-theme="dark"] .market-screen-map .market-heatmap-controls option { background: #223149; color: #f3f6fc; }
+
+.market-heatmap-tiles.with-session-charts{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.market-heatmap-tiles .heatmap-tile.with-session-chart{align-content:start;min-height:78px;padding:7px}
+.heatmap-tile.with-session-chart .session-sparkline{display:block;width:100%;height:25px;grid-column:1/-1;box-sizing:border-box;padding:0;border:0;background:transparent}
+.heatmap-tile.with-session-chart .session-sparkline-empty{grid-column:1/-1;padding:2px 0;background:transparent;font-size:8px;line-height:1.25;white-space:normal}
+.heatmap-chart-status{flex-basis:100%;color:#65725f;font-size:10px}
+.market-heatmap-tiles .heatmap-tile.with-session-chart .session-sparkline-grid{fill:none;stroke:currentColor;stroke-width:.7;stroke-dasharray:2 4;opacity:.2}
+.market-heatmap-tiles .heatmap-tile.with-session-chart .session-sparkline-area{fill:currentColor;opacity:.12}
+.market-heatmap-tiles .heatmap-tile.with-session-chart .session-sparkline polyline{fill:none;stroke:currentColor;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
+.market-heatmap-tiles .heatmap-tile.with-session-chart .session-sparkline.up{color:#278057}
+.market-heatmap-tiles .heatmap-tile.with-session-chart .session-sparkline.down{color:#b34747}

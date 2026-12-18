@@ -231,6 +231,7 @@ return
 # Set the AI engine mode in the monitor process before it starts. Its workers
 # inherit this setting; setting it only in the launcher would leave analysis offline.
 $FolioCandidates = @(8766, 8765, 8767, 8768, 18766)
+$FolioStartCandidates = @(8766, 8767, 8768, 18766)
 $FolioPort = 0
 $FolioHealth = $null
 foreach ($CandidatePort in $FolioCandidates) {
@@ -242,10 +243,17 @@ foreach ($CandidatePort in $FolioCandidates) {
     }
 }
 if (-not $FolioPort) {
-    $FolioPort = 8766
-    if (-not (Test-FolioPortAvailable -Port $FolioPort)) {
-        throw 'Port 8766 is occupied by a service that did not pass Folio health checks. No second monitor was started. Keep the existing Folio window open and identify the listener before trying again.'
+    $FolioPort = 0
+    foreach ($CandidatePort in $FolioStartCandidates) {
+        if (Test-FolioPortAvailable -Port $CandidatePort) {
+            $FolioPort = $CandidatePort
+            break
+        }
     }
+    if (-not $FolioPort) {
+        throw "No Folio local port is available ($($FolioStartCandidates -join ', ')). No second monitor was started. Keep existing services running and free one of those ports before retrying."
+    }
+    if ($FolioPort -ne 8766) { Write-Warning "Default port 8766 is unavailable. Folio will use alternate local port $FolioPort." }
     $ServiceArgs = "-m backend.server --host 127.0.0.1 --port $FolioPort --data-dir `"$DataRoot`""
     $ServiceProcess = Start-Process -FilePath $PythonExe -ArgumentList $ServiceArgs -WorkingDirectory $ProjectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $DataRoot 'service-out.log') -RedirectStandardError (Join-Path $DataRoot 'service-error.log') -PassThru
     $Deadline = (Get-Date).AddSeconds(40)
@@ -326,4 +334,8 @@ if (-not $NoBrowser) {
     ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
     if ($Browser) { Start-Process -FilePath $Browser -ArgumentList "--app=$FolioUrl" }
     else { Start-Process $FolioUrl }
+}
+
+if ($NoBrowser) {
+    Write-Output "FOLIO_MONITOR_ADDRESS=http://127.0.0.1:$FolioPort"
 }

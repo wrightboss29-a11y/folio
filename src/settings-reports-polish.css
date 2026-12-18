@@ -1,0 +1,25 @@
+/* Settings, Reports and Analysis polish. Light-mode rules only; the dark twin is generated. */
+
+/* Settings: the search box spans the full width so the sub-tabs keep the 225px left column
+   and the panels get the wide column (before, panels were squeezed into 225px). */
+.settings-center > .settings-search { grid-column: 1 / -1; }
+@media (min-width: 901px) {
+  .settings-center > .settings-tab-content { grid-column: 2; }
+  .settings-center.settings-searching > .settings-tab-content { grid-column: 1 / -1; }
+}
+/* Each tab wraps its panels in a plain div, so the content grid gap never reached them. */
+.settings-tab-content > div { display: grid; gap: 16px; min-width: 0; }
+
+/* Reports and Analysis tabs: at phone width, wrap instead of hiding the last tabs off-screen. */
+@media (max-width: 580px) {
+  .research-tabs { flex-wrap: wrap; overflow-x: visible; }
+}
+
+/* "Edit schedule" showed both the browser's triangle and a chevron; keep the chevron and turn it when open. */
+.schedule-card summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; }
+.schedule-card summary::-webkit-details-marker { display: none; }
+.schedule-card summary svg { transition: transform .15s; }
+.schedule-card details[open] > summary svg { transform: rotate(180deg); }
+
+/* Settings panels built from insight panels used the large serif heading; match the other settings headings. */
+.settings-tab-content .insight-head h2 { font-family: inherit; font-size: 14px; font-weight: 600; color: #344b39; }

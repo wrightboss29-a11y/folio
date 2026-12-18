@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, cooldownRows, digestView, freshnessRows, kindLabel } from '../src/alertsHealthLogic.ts';
+import { ageText, cooldownRows, digestView, freshnessRows, kindLabel, thresholdText } from '../src/alertsHealthLogic.ts';
 
 test('digest: newest day first, kinds by count, null for bad answers', () => {
   const v = digestView({ days: [
@@ -32,4 +32,8 @@ test('freshness: ages from the service, unknown when missing', () => {
   assert.equal(r[0].detail, 'No saved live prices');
   assert.equal(freshnessRows(null), null);
   assert.equal(freshnessRows({ newest_intraday_bar: null, server_time: '2026-12-03T15:00:00Z' })[1].age, 'unknown');
+});
+test('rule thresholds read in their unit with a real minus sign', () => {
+  assert.deepEqual([thresholdText('drawdown', -10), thresholdText('price_above', 100), thresholdText('daily_move', 5), thresholdText('volume', 2), thresholdText('rsi_below', 30)],
+    ['−10%', '$100', '5%', '2×', '30']);
 });

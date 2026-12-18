@@ -15,6 +15,6 @@ export default function RulesFired({ timezone, days = 30 }: { timezone: string; 
         <thead><tr><th scope="col">Rule</th><th scope="col">Alerts</th><th scope="col">Latest</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.ruleId}><th scope="row">{r.text}</th><td>{r.count}</td><td>{r.latest ?? '—'}</td></tr>)}</tbody>
       </table></div>}
-    <p className="rf-note">Only alerts where one rule is known are counted; filings, news and reminders are not.</p>
+    <p className="rf-note">Counts only alerts saved with the one rule that raised them. Filings, news, reminders, alerts that matched several rules and older alerts are not linked, so a rule&apos;s own “Last … alert” line below can show a match this table does not count.</p>
   </section>;
 }
