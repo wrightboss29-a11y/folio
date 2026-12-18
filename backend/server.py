@@ -825,6 +825,7 @@ class Handler(BaseHTTPRequestHandler):
             self.app.collector.wake.set();return self.send(200,{'ok':True,'result':result})
         except (ValueError,KeyError,TypeError) as e:self.send(400,{'error':problem(e)})
         except TimeoutError:self.send(408,{'error':'The request took too long to arrive.'})
+        except socket.gaierror:self.send(400,{'error':'Could not look up this source address. Check the URL and your connection.'})
         except sqlite3.ProgrammingError as e:
             # A list or object where a text id belongs is a bad request, not a server fault.
             if 'binding parameter' in str(e):self.send(400,{'error':'A field in the request has the wrong type.'})

@@ -52,3 +52,4 @@
 @media (prefers-reduced-motion: reduce) {
   .quote-uptick, .quote-downtick { animation: none; }
 }
+@media (max-width: 600px) { .price-tape { flex-wrap: wrap; } .price-tape-empty { flex-basis: 100%; } }
