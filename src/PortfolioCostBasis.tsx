@@ -5,7 +5,7 @@ import type { Instrument } from './types';
 import { SortableTh } from './TableTools';
 import type { SortDirection, SortState } from './tableSort';
 import { signedMoney } from './portfolioTable';
-import { costBasisRows, costBasisTotals, sortCostBasis, type CostBasisKey } from './costBasisLogic';
+import { costBasisRows, costBasisTotals, priceDatesNote, sortCostBasis, type CostBasisKey } from './costBasisLogic';
 import './cost-basis.css';
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
@@ -37,6 +37,7 @@ function PortfolioCostBasis({ instruments }: { instruments: Instrument[] }) {
       </table>
     </div>
     {unpriced > 0 && totals && <p className="cost-basis-note">{unpriced} holding{unpriced === 1 ? ' has' : 's have'} no saved price, so {unpriced === 1 ? 'it is' : 'they are'} left out of the totals.</p>}
+    {priceDatesNote(rows) && <p className="cost-basis-note">{priceDatesNote(rows)}</p>}
     {!totals && <p className="cost-basis-note">No holding has a saved price yet, so value and gain or loss are not shown.</p>}
   </section>;
 }

@@ -16,3 +16,5 @@ html[data-theme="dark"] .options-chart-wrap text { fill: #a9b4ab; }
 html[data-theme="dark"] .options-chart-wrap polyline[stroke="#276149"] { stroke: #6fc398; }
 /* React serialises the inline legend colour #276149 as rgb(). */
 html[data-theme="dark"] .options-legend i[style*="39, 97, 73"] { background: #6fc398 !important; }
+html[data-theme="dark"] .b5-hour-bar{background:#6d9efe !important}
+html[data-theme="dark"] .b5a-bars i{background:#76a062 !important}

@@ -10,11 +10,21 @@ from zoneinfo import ZoneInfo
 
 from .event_dates import date_only_event_day, is_date_only_event
 from .rounds import LISTED_RE, _as_of, _latest_day, day_pct, list_backups
-from .rounds3 import base_close
+from .rounds3 import base_close, dated_events
 from .store import parse_time
 
 APP_VERSION = '0.3.0'  # same literal as /api/health
 BARS_BACK = {'5d': 5, '1m': 21}  # bar counts must have a MAX_SPAN entry in rounds3
+
+
+def _recent_closes(store, symbols, count):
+    """The newest `count` non-null closes per ticker in one read, instead of every saved bar of every ticker one query at a time."""
+    out = {s: [] for s in symbols}
+    if symbols:
+        for r in store.rows('SELECT symbol,date,close FROM (SELECT symbol,date,close,ROW_NUMBER() OVER(PARTITION BY symbol ORDER BY date DESC) AS k '
+                            'FROM bars WHERE close IS NOT NULL AND symbol IN (%s)) WHERE k<=? ORDER BY symbol,date' % ','.join('?' * len(symbols)), (*symbols, count)):
+            out[r['symbol']].append(r)
+    return out
 
 
 def movers(store, window='1d'):
@@ -22,13 +32,14 @@ def movers(store, window='1d'):
     items = [i for i in store.snapshot()['instruments'] if i['status'] == 'watching']
     rows, unpriced, as_of, ends = [], 0, '', {}
     day = _latest_day(items)
+    history = _recent_closes(store, [i['symbol'] for i in items], BARS_BACK[window] + 1) if window != '1d' else {}
     for i in items:
         pct = last = None
         if window == '1d':
             pct = day_pct(i, day)
             last = i['quote']['close'] if i.get('quote') else None
         else:
-            closes = [b for b in store.bars(i['symbol']) if b['close'] is not None]
+            closes = history[i['symbol']]
             base = base_close(closes, BARS_BACK[window])
             if base:
                 last = closes[-1]['close'];pct = (last / base - 1) * 100;ends[i['symbol']] = closes[-1]['date']
@@ -49,7 +60,7 @@ def calendar_week(store, today=None):
     zone = ZoneInfo(store.settings()['timezone'])
     start = today or dt.datetime.now(zone).date()
     days = {(start + dt.timedelta(n)).isoformat(): [] for n in range(7)}
-    for e in store.rows('SELECT * FROM events WHERE occurs_at IS NOT NULL ORDER BY occurs_at,id'):
+    for e in dated_events(store, start, start + dt.timedelta(days=6)):
         try:
             day = date_only_event_day(e, zone.key) if is_date_only_event(e) else parse_time(e['occurs_at']).astimezone(zone).date()
         except (ValueError, TypeError, KeyError):continue

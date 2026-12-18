@@ -12,7 +12,7 @@ export function holdingMarkdown(item: Instrument, copiedOn: string): string | nu
   const quote = item.market_quote ? { close: item.market_quote.close, label: `${item.market_quote.feed.replace(/_/g, ' ')} quote ${item.market_quote.timestamp.slice(0, 10)}` } : item.quote ? { close: item.quote.close, label: `daily close ${item.quote.date}` } : null;
   const m = item.metrics;
   const rows: [string, string][] = [
-    ['Shares', String(item.position.quantity)],
+    ['Shares', String(+item.position.quantity.toFixed(6))], // 0.1 + 0.2 shares saved as 0.30000000000000004 reads 0.3
     ['Average cost', usd(item.position.avg_cost)],
     ['Saved price', quote ? `${usd(quote.close)} (${quote.label})` : '—'],
     ['Market value', usd(m?.value)],

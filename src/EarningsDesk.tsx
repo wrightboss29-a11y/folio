@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { savedDateLabel } from './newsDates';
 import { withPanelBoundary } from './PanelBoundary';
 import { startVisibleInterval } from './visibleInterval';
 import { CalendarDays, ExternalLink, FileText, Sparkles } from 'lucide-react';
@@ -17,7 +18,7 @@ type Story=EventItem & {story_key?:string|null};
 type Job={id:string;label:string;status:string;story_evidence_id?:string|null;story_key?:string|null;reported_evidence?:Evidence[];comparison_evidence?:Evidence[];result:{facts:{quote:string;source_id:string}[];reasoning:{text:string;source_ids:string[]}[];uncertainties:string[];evidence:Evidence[];model:string;scope_note?:string}|null;error:string|null};
 type Config={enabled:boolean;auto_filings:boolean;auto_events:boolean};
 const urlOf=(value:string)=>{try{return new URL(value).protocol==='https:'?value:undefined;}catch{return undefined;}};
-const shortDate=(value:string)=>{const date=new Date(value);return Number.isNaN(date.valueOf())?'Date unavailable':date.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});};
+const shortDate=(value:string)=>savedDateLabel(value);
 function reportFiling(item:Story){const title=item.title||'';return /\bfiled (?:10-Q|10-K|20-F|6-K)(?:\/A)?\b/i.test(title)||(/\bfiled 8-K(?:\/A)?\b/i.test(title)&&/earnings|quarterly results|financial results|revenue|guidance/i.test(`${title} ${item.summary||''}`));}
 function AIReview({job,onRetry}:{job:Job;onRetry:(id:string)=>void}){
  if(!job.result)return <div className="research-muted">Local AI {job.status}{job.error?` · ${displayAIError(job.error)}`:''}{job.status==='error'&&<button className="text-button" onClick={()=>onRetry(job.id)}>Retry analysis</button>}</div>;

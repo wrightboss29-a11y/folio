@@ -1,3 +1,12 @@
+import { dateKeyInTimeZone } from './calendar.ts';
+
+/** Update day of a note in the reader's zone; an unreadable stamp shows "—" instead of breaking the whole list. */
+export function noteDay(value: string, timezone: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '—';
+  try { return dateKeyInTimeZone(date, timezone); } catch { return '—'; }
+}
+
 export interface SavedNote { symbol: string; note: string; tags: string[]; updated_at: string }
 
 /** Tag chips for the notes browser: case-insensitive counts, shown with the first spelling seen; most used first. */

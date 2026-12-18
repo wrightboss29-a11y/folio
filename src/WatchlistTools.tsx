@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react';
 import type { Instrument } from './types';
+import { calendarDateKey } from './calendar';
 import { hasPrice, screenMetrics, watchlistCsv, type CustomScreen, type ScreenMetric, type ScreenComparison, type WatchlistFilter, type WatchlistSort } from './watchlistUtils';
 import './watchlist-tools.css';
 import './custom-screen.css';
@@ -9,7 +10,7 @@ export default function WatchlistTools({ filter, sort, setFilter, setSort, scree
   function download() {
     const url = URL.createObjectURL(new Blob([watchlistCsv(items)], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.href = url; link.download = `folio-watchlist-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.href = url; link.download = `folio-watchlist-${calendarDateKey(new Date())}.csv`; // local date: toISOString() is already tomorrow on a US evening
     document.body.appendChild(link); link.click(); link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

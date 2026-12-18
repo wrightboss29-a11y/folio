@@ -1,12 +1,11 @@
 """Read-only: change in value of today's holdings and of SPY for each calendar month, on shared saved closes (GET /api/portfolio/monthly)."""
-import datetime as dt
 BENCHMARK = 'SPY'
 
 
 def get_monthly(store, query):
     """Each month runs from the last shared close of the previous month (or, when there is none, the first shared close in the month: partial)
     to the last shared close in the month. Shared = the portfolio has a value (every holding has a close) and SPY has a close > 0."""
-    from .insights import _args, _int, portfolio_history  # imported here: insights imports this module for its route table
+    from .insights import _args, _int, market_today, portfolio_history  # imported here: insights imports this module for its route table
     months = _int(_args(query, {'months'}).get('months'), 'a number of months', 12, 1, 24)
     note = ("Uses saved daily closes as your price source adjusts them (Alpaca adjusts for dividends and splits; Massive for splits only), with the quantities "
             "held now, so it is not a record of past performance. Dates missing a close for any holding or for SPY are skipped.")
@@ -17,7 +16,7 @@ def get_monthly(store, query):
     by_month = {}
     for d in dates:
         by_month.setdefault(d[:7], []).append(d)
-    rows, prev_end, today = [], None, dt.date.today().isoformat()[:7]
+    rows, prev_end, today = [], None, market_today().isoformat()[:7]
     for month in sorted(by_month):
         days = by_month[month]
         y, m = int(month[:4]), int(month[5:])

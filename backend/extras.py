@@ -3,6 +3,8 @@
 Nothing here writes user data except the opt-in backup rotation, which only writes new backup files.
 """
 import datetime as dt
+import functools
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -103,6 +105,29 @@ def etag_path(path):
     """Read-only list answers that support If-None-Match (the 304 saves re-sending an unchanged body)."""
     from . import insights
     return path in insights.ETAG_PATHS or path.startswith(insights.ETAG_PREFIXES)
+
+
+COMPRESSIBLE = ('text/', 'application/javascript', 'application/json', 'image/svg+xml', 'application/manifest+json')
+
+
+def accepts_gzip(header):
+    """True when Accept-Encoding allows gzip; 'gzip;q=0' is a refusal, not a request."""
+    for part in (header or '').lower().split(','):
+        name, _, params = part.strip().partition(';')
+        if name.strip() in ('gzip', '*'):
+            q = params.strip().removeprefix('q=') if params.strip().startswith('q=') else '1'
+            try:
+                return float(q) > 0
+            except ValueError:
+                return False
+    return False
+
+
+@functools.lru_cache(maxsize=32)
+def gzip_file(path, mtime_ns, size):
+    """Compressed bytes of a built frontend file; keyed by modification time and size so a rebuild is never served stale."""
+    with open(path, 'rb') as f:
+        return gzip.compress(f.read(), compresslevel=6, mtime=0)
 
 
 def etag_matches(header, etag):
