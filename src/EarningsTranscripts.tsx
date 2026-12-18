@@ -33,6 +33,8 @@ export default function EarningsTranscripts({instruments,documents,enabled,busy,
   const [searching,setSearching]=useState(false);
   const [leads,setLeads]=useState<{title:string;url:string;site:string}[]>([]);
   const [searchStatus,setSearchStatus]=useState('');
+  const [readingUrl,setReadingUrl]=useState('');
+  const [pendingImport,setPendingImport]=useState<{text:string;url:string;format:string;pages?:number;truncated?:boolean}|null>(null);
   const company=companies.find(item=>item.symbol===symbol);
   const calls=documents.filter(item=>item.symbol===symbol&&item.title.startsWith('Earnings call · '));
   const selected=calls.find(item=>item.id===selectedId)||calls[0];
@@ -47,6 +49,17 @@ export default function EarningsTranscripts({instruments,documents,enabled,busy,
       setSearchStatus(!result.available?result.message:matches.length?'Check the reporting period and the source before importing.':'No transcript leads found. Try entering the fiscal quarter.');
     } catch(reason) {setSearchStatus((reason as Error).message);}
     finally {setSearching(false);}
+  }
+
+  async function importPublicTranscript(url:string,leadTitle:string) {
+    setReadingUrl(url);setSearchStatus('');setPendingImport(null);
+    try {
+      const result=await request<{status:string;message?:string;text?:string;url?:string;pages?:number;format?:string;truncated?:boolean}>('/api/research/transcript/read',{url,title:leadTitle});
+      if(result.status!=='available'||!result.text)throw Error(result.message||'Folio could not read this public transcript.');
+      setPendingImport({text:result.text,url:result.url||url,format:result.format||'page',pages:result.pages,truncated:result.truncated});
+      setSearchStatus('Public transcript text is ready to review. Your current draft is unchanged.');
+    } catch(reason) {setSearchStatus((reason as Error).message);}
+    finally {setReadingUrl('');}
   }
 
   useEffect(()=>{
@@ -83,8 +96,8 @@ export default function EarningsTranscripts({instruments,documents,enabled,busy,
 
   return <section className="panel research-pad"><details>
     <summary><strong><FileText size={15}/> Earnings call transcripts</strong></summary>
-    <p>Find a transcript in the company’s investor materials. Save a text PDF or paste the transcript to review guidance, operating results, and risks with local AI.</p>
-    <label className="field-label">Company<select value={symbol} disabled={searching||saving} onChange={event=>{setSymbol(event.target.value);setTitle('');setSource('');setFile(null);setText('');setSelectedId('');setReviews([]);setLeads([]);setSearchStatus('');setError('');}}>
+    <p>Find a transcript in the company’s investor materials. Review public page or PDF text before putting it in your draft. Otherwise, open the source and use PDF upload or paste. Nothing is saved until you choose Save or Save and analyze.</p>
+    <label className="field-label">Company<select value={symbol} disabled={searching||saving||Boolean(readingUrl)} onChange={event=>{setSymbol(event.target.value);setTitle('');setSource('');setFile(null);setText('');setSelectedId('');setReviews([]);setLeads([]);setPendingImport(null);setSearchStatus('');setError('');}}>
       {companies.map(item=><option key={item.symbol} value={item.symbol}>{item.symbol} · {item.name}</option>)}
     </select></label>
     <div className="research-inline">
@@ -94,7 +107,8 @@ export default function EarningsTranscripts({instruments,documents,enabled,busy,
       <button type="button" className="button secondary" disabled={!company||searching} onClick={()=>void searchTranscripts()}><Search size={14}/>{searching?'Searching…':'Find transcripts'}</button>
     </div>
     {searchStatus&&<p role="status">{searchStatus}</p>}
-    {!!leads.length&&<ul>{leads.map(lead=><li key={lead.url}><a href={lead.url} target="_blank" rel="noreferrer">{lead.title} <ExternalLink size={13}/></a> <small>{lead.site}</small> <button type="button" className="text-button" onClick={()=>setSource(lead.url)}>Use source link</button></li>)}</ul>}
+    {!!leads.length&&<ul>{leads.map(lead=><li key={lead.url}><a href={lead.url} target="_blank" rel="noreferrer">{lead.title} <ExternalLink size={13}/></a> <small>{lead.site}</small> <button type="button" className="text-button" onClick={()=>setSource(lead.url)}>Use source link</button><button type="button" className="text-button" disabled={Boolean(readingUrl)} onClick={()=>void importPublicTranscript(lead.url,lead.title)}>{readingUrl===lead.url?'Reading public source…':/\.pdf(?:$|[?#])/i.test(lead.url)?'Review PDF text':'Review page text'}</button></li>)}</ul>}
+    {pendingImport&&<section className="research-pad"><h3>Review imported text</h3><p>{pendingImport.format==='pdf'?'PDF':'Public page'}{pendingImport.pages?` · ${pendingImport.pages} pages`:''} · {pendingImport.text.length.toLocaleString()} characters{pendingImport.truncated?' · Text was truncated by the reader.':''}</p><a href={pendingImport.url} target="_blank" rel="noreferrer">Open source <ExternalLink size={13}/></a><details><summary>Preview extracted text</summary><pre style={{whiteSpace:'pre-wrap',maxHeight:'20rem',overflow:'auto'}}>{pendingImport.text}</pre></details><div className="research-inline"><button type="button" className="button secondary" disabled={saving} onClick={()=>{setFile(null);setText(pendingImport.text);setSource(pendingImport.url);setPendingImport(null);setSearchStatus('Text added to the draft. Check the company and reporting period before saving.');}}>Replace draft with this text</button><button type="button" className="text-button" onClick={()=>setPendingImport(null)}>Discard imported text</button></div></section>}
     <form onSubmit={event=>{event.preventDefault();void save(false);}}>
       <div className="form-grid"><label className="field-label">Reporting period<input required value={title} onChange={event=>setTitle(event.target.value)} maxLength={240} placeholder="Q3 FY2027"/></label>
       <label className="field-label">Original source URL<input type="url" value={source} onChange={event=>setSource(event.target.value)} placeholder="https://…"/></label></div>

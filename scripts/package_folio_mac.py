@@ -33,7 +33,7 @@ def stage_monitor(files):
 
 
 def write_portable_zip(target, files):
-    docs = [ROOT / name for name in ('START-MAC.md', 'requirements.txt')]
+    docs = [ROOT / name for name in ('START-MAC.md', 'requirements.txt', 'THIRD-PARTY-NOTICES.md')]
     with ZipFile(target, 'x') as archive:
         for path in sorted([*files, *docs]):
             relative = path.relative_to(ROOT)

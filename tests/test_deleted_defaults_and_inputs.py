@@ -15,7 +15,7 @@ from backend.tracking import seed_official_feeds
 def request(port, method, path, token, payload=None):
     body = json.dumps(payload).encode() if payload is not None else b''
     auth = f'Authorization: Bearer {token}\r\n' if token else ''
-    raw = f'{method} {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n{auth}Content-Length: {len(body)}\r\n\r\n'.encode() + body
+    raw = f'{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\n{auth}Content-Length: {len(body)}\r\n\r\n'.encode() + body
     with socket.create_connection(('127.0.0.1', port), timeout=3) as s:
         s.sendall(raw)
         out = b''
