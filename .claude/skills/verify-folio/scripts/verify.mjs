@@ -17,6 +17,8 @@
 // --no-sample  audit the empty state: skip seeding the temp data dir with the labelled TEST holdings
 //            (ZZTEST1-3, "sample data" names, ~260 daily bars with source 'sample (test data)', plus a sold ZZTEST4, rules,
 //            saved headlines/filings, alerts, notes and documents, all labelled "(test data)")
+// --serve   build, seed the TEST sample data and keep the isolated service running for a look in a browser
+//            (no tests, no audit; Ctrl+C stops it). With --ui-port 4173 it is at http://127.0.0.1:4173/
 // --out DIR  screenshots, audit.json, summary.json and summary.md go there (upload it as a CI artifact);
 //            --summary FILE.md writes the markdown elsewhere (GITHUB_STEP_SUMMARY is appended to when set)
 // Exit code 0: everything passed. 1: a check failed. 2: the UI audit could not run (no Playwright,
@@ -41,7 +43,7 @@ const OUT = resolve(opt('--out', join(WORK, 'shots')));
 const API_PORT = Number(opt('--api-port', 18766)), UI_PORT = Number(opt('--ui-port', 14173));
 const summary = { work: WORK, screenshots: OUT, steps: [] };
 const isWin = process.platform === 'win32';
-let RUN_TESTS = !UI_ONLY, RUN_UI = !QUICK;
+let RUN_TESTS = !UI_ONLY && !flag('--serve'), RUN_UI = !QUICK;
 
 function changedFiles() {
   const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
@@ -183,7 +185,7 @@ async function uiAudit(playwright) {
       if (name === 'Alerts' && !(await page.getByRole('heading', { name: 'Rules that fired' }).count())) missing('Alerts: Rules that fired panel');
       if (name === 'Technicals' && !(await page.getByRole('heading', { name: 'Volume vs 20-session average' }).count())) missing('Technicals: Volume vs 20-session average panel');
       if (name === 'Technicals' && !(await page.getByRole('heading', { name: 'Deepest falls in the last year' }).count())) missing('Technicals: Deepest falls in the last year panel');
-      for (const h of ['Opening gaps', 'Biggest single-session moves', 'Unusually wide sessions', 'How jumpy each company is now', 'New highs and lows']) if (name === 'Technicals' && !(await page.getByRole('heading', { name: h }).count())) missing(`Technicals: ${h} panel`);
+      for (const h of ['Opening gaps', 'Biggest single-session moves', 'Unusually wide sessions', 'How jumpy each company is now', 'New highs and lows', 'Watchlist breadth']) if (name === 'Technicals' && !(await page.getByRole('heading', { name: h }).count())) missing(`Technicals: ${h} panel`);
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: 'Month by month' }).count())) missing('Portfolio: Month by month panel');
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: 'How your holdings move with SPY' }).count())) missing('Portfolio: How your holdings move with SPY panel');
       if (name === 'Portfolio' && !flag('--no-sample') && !(await page.getByRole('heading', { name: "Your holdings' biggest days" }).count())) missing("Portfolio: Your holdings' biggest days panel");
@@ -399,6 +401,10 @@ if (RUN_UI) {
       if (!flag('--no-sample')) {
         const seeded = await seedSample(join(WORK, 'data')).then(t => ({ ok: true, tail: t }), e => ({ ok: false, tail: String(e.message || e).slice(0, 300) }));
         summary.steps.push({ name: 'Seed TEST sample data', ...seeded }); ok = seeded.ok && ok; console.log(`\n== Seed TEST sample data\n${seeded.tail}`);
+      }
+      if (flag('--serve')) {
+        console.log(`\nServing Folio with TEST data at http://127.0.0.1:${UI_PORT}/ (service on ${API_PORT}, temp data ${join(WORK, 'data')}). Ctrl+C stops it.`);
+        await new Promise(() => {});
       }
       const results = await uiAudit(playwright);
       const problems = results.filter(r => r.errors || r.overflowX > 0 || r.bright?.length || r.clipped?.length);

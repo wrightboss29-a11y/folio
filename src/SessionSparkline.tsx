@@ -15,7 +15,7 @@ export default function SessionSparkline({symbol,bars,session,status='ready',com
     if(quoteSessionKey(bar.date)===day&&Number.isFinite(time)&&Number.isFinite(bar.close)&&bar.close>0)byTime.set(bar.date,bar);
   }
   const points=[...byTime.values()].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
-  const empty=(text:string,detail:string,why?:string)=><small className={'session-sparkline-empty'+size} title={detail} role={status==='error'?'status':undefined}>{text}{why&&<span className="session-sparkline-why">{why}</span>}</small>;
+  const empty=(text:string,detail:string,why?:string)=><small className={'session-sparkline-empty'+size} title={detail} role={status==='error'?'status':undefined}>{text}{why&&<span className="session-sparkline-why">{compact?': ':''}{why}</span>}</small>;
   if(points.length<2){
     if(!points.length&&(status==='loading'||status==='idle'))return empty('Loading intraday…','Waiting for saved minute bars');
     if(!points.length&&status==='error')return empty('Intraday could not load','The monitor did not return minute bars. The last saved line, if any, is not available.','monitor did not answer');

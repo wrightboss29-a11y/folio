@@ -1,3 +1,12 @@
+# December 10, 2026 — Batch 1: page contents, watchlist breadth, tidier panels
+
+- **On this page:** Portfolio and Technicals open with a jump list of their panels (collapsed on phones).
+- **Technicals:** new **Watchlist breadth** panel (`GET /api/breadth`): how many watched companies closed up or down on their latest back-to-back session, how many are above their 50-session average, and how many are at a 20-session high or low, each with the companies behind it. The readings table gains a "Show companies" filter (all, with 20+ sessions, still building history).
+- **Method notes:** ten analysis panels now show a one-line summary and keep their full method and caveats under "How this is worked out".
+- **Portfolio:** the "Share of change, pts" header no longer wraps to four lines, Month by month headers line up, holding names use the full column, and Month by month shows a loading line instead of popping in.
+- **Overview:** the chart opens on a held or watched company with a saved price when NVDA has none; intraday empty cells stay on one line; long unbroken headlines wrap inside their card.
+- **Tooling:** `verify.mjs --serve` keeps the isolated service with TEST data running for a look in a browser.
+
 # December 10, 2026 — New highs and lows, up and down sessions by holding
 
 - Technicals: **New highs and lows** lists watched companies whose latest saved close is above (or below) every other close in their last 20, 60 or 250 saved sessions, under the longest of those, with the previous high or low and its date (`GET /api/extremes`). Sessions with no saved close are not counted or filled in.

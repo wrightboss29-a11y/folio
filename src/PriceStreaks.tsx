@@ -1,4 +1,5 @@
 import { useFolioJson } from './useFolioJson';
+import MethodNote from './MethodNote';
 import { streaksView, type StreakRow } from './priceStreaksLogic';
 import './price-streaks.css';
 
@@ -16,7 +17,8 @@ export default function PriceStreaks({ onCompany }: { timezone?: string; onCompa
   </div>;
   return <section className="panel ps-panel" aria-label="Close streaks">
     <h2>Close streaks</h2>
-    <p className="ps-note">{view.asOf ? `Daily closes up to ${view.asOf}. ` : ''}A run of 2 or more sessions closing above, or below, the one before. An equal close ends it. Longest 10 shown on each side.</p>
+    <p className="ps-note">{view.asOf ? `Daily closes up to ${view.asOf}. ` : ''}Companies on a run of higher or lower closes. Longest 10 shown on each side.</p>
+    <MethodNote><p>A run of 2 or more sessions closing above, or below, the one before. An equal close ends it.</p></MethodNote>
     {view.up.length + view.down.length === 0 ? <p className="ps-note">No streaks of 2 or more sessions right now.</p> : <div className="ps-cols">{list('Higher closes', view.up)}{list('Lower closes', view.down)}</div>}
   </section>;
 }

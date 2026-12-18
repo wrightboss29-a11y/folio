@@ -7,6 +7,7 @@ import './ui-simplify.css';
 import './dark-mode.css';
 import './mobile-topbar.css';
 import './theme-polish.css';
+import './text-wrap.css';
 import './print.css';
 import { base, native } from './api';
 import { startPresetSync } from './presetSync';
