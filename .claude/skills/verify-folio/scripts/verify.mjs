@@ -428,6 +428,7 @@ else if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP
 console.log('\n' + JSON.stringify(summary, null, 1));
 console.log(`Artifacts (screenshots, audit.json, summary.md/json): ${OUT}`);
 cleanup();
-if (ok && !argv.includes('--keep')) rmSync(join(WORK, 'data'), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+// Best effort: a service still closing can leave files behind, and that must not fail a run whose checks passed.
+if (ok && !argv.includes('--keep')) try { rmSync(join(WORK, 'data'), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { console.log(`Could not remove ${join(WORK, 'data')}: ${e.code}`); }
 // 1 = something failed, 2 = only the UI audit could not run.
 process.exit(ok ? 0 : summary.steps.some(x => !x.ok && !x.blocked) ? 1 : 2);
