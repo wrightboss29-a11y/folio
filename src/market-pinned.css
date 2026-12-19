@@ -1,0 +1,11 @@
+/* Pinned tickers on the Market screen. Colours come from the screen's own --ms-* variables, which carry the hand-set dark values. */
+.ms-pinned > summary { cursor: pointer; font-weight: 650; color: var(--ms-text); min-height: 32px; display: flex; align-items: center; }
+.ms-pinned > summary:focus-visible, .ms-pin-chip:focus-visible { outline: 3px solid #4c91dd; outline-offset: 2px; }
+.ms-pinned-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0; }
+.ms-pinned-edit label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ms-muted); }
+.ms-pinned-edit select { max-width: 100%; min-height: 32px; }
+.ms-pin-chip { min-height: 32px; padding: 3px 10px; border: 1px solid var(--ms-line); border-radius: 999px; background: var(--ms-soft); color: var(--ms-text); font: inherit; font-size: 13px; cursor: pointer; }
+.ms-pinned small { display: block; margin-top: 4px; color: var(--ms-muted); }
+.ms-muted-publishers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.ms-muted-publishers label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ms-muted); }
+.ms-muted-publishers small { flex: 1 1 100%; color: var(--ms-muted); }

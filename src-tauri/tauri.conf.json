@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost https: http://127.0.0.1:8766 http://localhost:8766; object-src 'none'; base-uri 'self'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost https: http://127.0.0.1:8766 http://127.0.0.1:8767 http://127.0.0.1:8768 http://127.0.0.1:18766 http://localhost:8766 http://localhost:8767 http://localhost:8768 http://localhost:18766; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {

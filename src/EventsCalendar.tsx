@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, Search, Trash2 } from 'lucide-react';
+import { withPanelBoundary } from './PanelBoundary';
+import { startVisibleInterval } from './visibleInterval';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, List, Plus, Printer, Search, Trash2 } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
 import { request } from './api';
 import { buildCalendarIcs, calendarCategories, calendarCategory, calendarDateKey, calendarEventDateKey, dateKeyInTimeZone, isCalendarEventInWindow, formatEventTime, monthGridDays, type CalendarCategory } from './calendar';
 import { hasEarningsFactRestatement, isLimitedEarningsPeriodAnalysis } from './newsQuality';
 import { defaultCalendarPreferences, filterCalendarEvents, isUpcomingCalendarEvent, readCalendarPreferences, type CalendarPreferences } from './calendarFilters';
+import { moveCalendarDay } from './calendarNavigation';
 import './calendarViews.css';
+import './calendar-print.css';
+import './ux.css';
+import './events-news-polish.css';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const FILTER_KEY = 'folio-calendar-visible-categories';
@@ -19,7 +25,10 @@ function savedCalendarPreferences() {
 function readVisibleCategories(): CalendarCategory[] {
   try {
     const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || 'null');
-    if (Array.isArray(saved)) return calendarCategories.map(category => category.id).filter(id => saved.includes(id));
+    if (Array.isArray(saved)) {
+      const valid = calendarCategories.map(category => category.id).filter(id => saved.includes(id));
+      if (valid.length || !saved.length) return valid; // an empty list is the user's choice; only unknown ids fall back to all
+    }
   } catch { /* Keep the useful default if browser storage is unavailable. */ }
   return calendarCategories.map(category => category.id);
 }
@@ -47,7 +56,7 @@ function analysisId(event: EventItem) {
   return `${event.kind === 'earnings' ? 'earnings-event' : 'company-event'}:${event.id}`;
 }
 
-export default function EventsCalendar({ events, instruments, reminderHours, timezone, onAdd, onDelete }: {
+function EventsCalendar({ events, instruments, reminderHours, timezone, onAdd, onDelete }: {
   events: EventItem[];
   instruments: Instrument[];
   reminderHours: number[];
@@ -64,6 +73,8 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
   const [eventAnalyses, setEventAnalyses] = useState<Record<string, EventAnalysis>>({});
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null);
   const dayDetail = useRef<HTMLDivElement>(null);
+  const dayButtons = useRef(new Map<string, HTMLButtonElement>());
+  const focusDay = useRef<string | null>(null);
   const eventElements = useRef(new Map<string, HTMLElement>());
   const legacyResearchApi = useRef(false);
   const lastLegacyPoll = useRef(0);
@@ -87,8 +98,8 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
       }
     };
     void refreshAnalyses();
-    const timer = window.setInterval(() => void refreshAnalyses(), 15000);
-    return () => { mounted = false; window.clearInterval(timer); };
+    const stop = startVisibleInterval(() => void refreshAnalyses(), 15000);
+    return () => { mounted = false; stop(); };
   }, []);
 
   useEffect(() => {
@@ -101,7 +112,11 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
     catch { /* Keep filters usable when browser storage is unavailable. */ }
   }, [preferences]);
 
+  // Arrow-key moves re-render first; then focus follows the newly selected day.
+  useEffect(() => { if (focusDay.current) { dayButtons.current.get(focusDay.current)?.focus(); focusDay.current = null; } });
+
   const days = useMemo(() => monthGridDays(month), [month]);
+  const tabStop = days.some(date => calendarDateKey(date) === selectedDay) ? selectedDay : calendarDateKey(month);
   const visibleEvents = useMemo(() => filterCalendarEvents(events, instruments, preferences, visibleCategories, timezone), [events, instruments, preferences, visibleCategories, timezone]);
   const categoryCounts = useMemo(() => {
     const counts = new Map<CalendarCategory, number>();
@@ -182,12 +197,12 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
 
   return <section className="panel month-calendar" aria-label="Economic and company calendar">
     <div className="calendar-heading">
-      <div className="calendar-title"><span className="calendar-icon"><CalendarDays size={18}/></span><div><h2>Market calendar</h2><p>Timed events use {timezone} · date-only events keep the source date · reminders {reminderLeadLabel(reminderHours)} · date-only events use calendar-day notices</p></div></div>
+      <div className="calendar-title"><span className="calendar-icon"><CalendarDays size={18}/></span><div><h2>Market calendar</h2><p>Times shown in <span className="calendar-zone">{timezone.replace(/_/g, ' ')}</span> · reminders {reminderLeadLabel(reminderHours)} · date‑only events keep the source date and get calendar‑day notices</p></div></div>
       <button className="button secondary calendar-add" onClick={onAdd}><Plus size={15}/>Add event</button>
     </div>
     <div className="calendar-toolbar">
-      <div className="calendar-month-controls"><button className="icon-button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18}/></button><h3>{monthLabel}</h3><button className="icon-button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18}/></button><button className="calendar-today" onClick={showToday}>Today</button></div>
-      <div className="calendar-toolbar-actions"><span className="calendar-count">{monthCount} {monthCount === 1 ? 'event' : 'events'} this month</span><button className="button secondary calendar-export" onClick={exportCalendar} disabled={!exportCount} title="Export upcoming events matching your calendar filters for the next 12 months"><Download size={14}/>Export .ics{exportCount ? ` · ${exportCount}` : ''}</button></div>
+      <div className="calendar-month-controls"><button className="icon-button" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={18}/></button><h3 aria-live="polite">{monthLabel}</h3><button className="icon-button" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={18}/></button><button className="calendar-today" onClick={showToday}>Today</button></div>
+      <div className="calendar-toolbar-actions"><span className="calendar-count" role="status">{monthCount} {monthCount === 1 ? 'event' : 'events'} this month</span><button className="button secondary calendar-export" onClick={exportCalendar} disabled={!exportCount} title="Export upcoming events matching your calendar filters for the next 12 months"><Download size={14}/>Export .ics{exportCount ? ` · ${exportCount}` : ''}</button></div>
     </div>
     <details className="calendar-filter-panel"><summary>Filter events{preferences.query || preferences.scope !== 'all' || preferences.majorOnly || !preferences.includeMarket || visibleCategories.length !== calendarCategories.length ? ' · filters active' : ''}</summary>
     <div className="calendar-scope-controls">
@@ -209,23 +224,23 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
       </div>
     </div>
     </details>
-    <div className="calendar-view-toolbar"><div className="calendar-view-switch" role="group" aria-label="Calendar view"><button type="button" aria-pressed={preferences.view === 'month'} onClick={() => updatePreferences({ view: 'month' })}><CalendarDays size={14}/>Month</button><button type="button" aria-pressed={preferences.view === 'agenda'} onClick={() => updatePreferences({ view: 'agenda' })}><List size={14}/>Agenda</button></div>{preferences.view === 'agenda' && <label className="calendar-market-toggle"><input type="checkbox" checked={preferences.agendaIncludePast} onChange={event => updatePreferences({ agendaIncludePast: event.target.checked })}/>Show past events</label>}<button type="button" className="text-button" disabled={!nextEvent} onClick={() => nextEvent && selectEvent(nextEvent)}>Next matching event <ChevronRight size={14}/></button></div>
+    <div className="calendar-view-toolbar"><div className="calendar-view-switch" role="group" aria-label="Calendar view"><button type="button" aria-pressed={preferences.view === 'month'} onClick={() => updatePreferences({ view: 'month' })}><CalendarDays size={14}/>Month</button><button type="button" aria-pressed={preferences.view === 'agenda'} onClick={() => updatePreferences({ view: 'agenda' })}><List size={14}/>Agenda</button></div>{preferences.view === 'agenda' && <label className="calendar-market-toggle"><input type="checkbox" checked={preferences.agendaIncludePast} onChange={event => updatePreferences({ agendaIncludePast: event.target.checked })}/>Show past events</label>}<button type="button" className="text-button" disabled={!nextEvent} onClick={() => nextEvent && selectEvent(nextEvent)}>Next matching event <ChevronRight size={14}/></button>{preferences.view === 'agenda' && <button type="button" className="text-button" onClick={() => window.print()}><Printer size={14}/>Print agenda</button>}</div>
     <p className="calendar-filter-note">Type counts show saved dates in this month that match the other filters, including types you have hidden. Filters and view are saved on this device and apply to calendar export. Major dates is a transparent title-based shortcut; it does not establish regulatory materiality. Past dates record source schedules, not confirmation that events occurred. Group and company views include leveraged funds’ underlying issuers. Manage notification rules in Alerts.</p>
     {preferences.view === 'month' ? <div className="calendar-grid" role="grid" aria-label={monthLabel}>
-      {WEEKDAYS.map(day => <div className="calendar-weekday" role="columnheader" key={day}>{day}</div>)}
-      {days.map(date => {
+      <div role="row" className="calendar-week">{WEEKDAYS.map(day => <div className="calendar-weekday" role="columnheader" key={day}>{day}</div>)}</div>
+      {Array.from({ length: days.length / 7 }, (_, week) => <div role="row" className="calendar-week" key={week}>{days.slice(week * 7, week * 7 + 7).map(date => {
         const key = calendarDateKey(date);
         const inMonth = date.getMonth() === month.getMonth();
         const dayEvents = byDay.get(key) || [];
-        return <div role="gridcell" aria-selected={selectedDay === key} key={key} className={`calendar-day ${inMonth ? '' : 'outside-month'} ${selectedDay === key ? 'selected' : ''} ${key === todayKey ? 'today' : ''}`}>
-          <button className="calendar-day-number" aria-label={`Show events for ${date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`} onClick={() => { setSelectedDay(key); if (!inMonth) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}>{date.getDate()}</button>
+        return <div role="gridcell" aria-selected={selectedDay === key} key={key} onClick={event => { if ((event.target as HTMLElement).closest('button')) return; setSelectedDay(key); if (!inMonth) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }} className={`calendar-day ${inMonth ? '' : 'outside-month'} ${selectedDay === key ? 'selected' : ''} ${key === todayKey ? 'today' : ''}`}>
+          <button className="calendar-day-number" ref={element => { if (element) dayButtons.current.set(key, element); else dayButtons.current.delete(key); }} tabIndex={key === tabStop ? 0 : -1} aria-current={key === todayKey ? 'date' : undefined} aria-label={`Show events for ${date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`} onKeyDown={event => { const next = moveCalendarDay(key, event.key); if (!next) return; event.preventDefault(); focusDay.current = next; setSelectedDay(next); setMonth(new Date(`${next.slice(0, 7)}-01T12:00:00`)); }} onClick={() => { setSelectedDay(key); if (!inMonth) setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); }}>{date.getDate()}</button>
           <div className="calendar-day-events">{dayEvents.slice(0, 2).map(event => {
             const category = calendarCategory(event);
             const label = event.symbol === 'MACRO' ? 'U.S. data' : event.source === 'Federal Reserve FOMC Calendar' ? 'Fed' : event.symbol;
             return <button type="button" key={event.id} className={`calendar-event-chip chip-${category}`} title={`Show details: ${label}: ${event.title}`} onClick={() => selectEvent(event)}>{label} · {event.title}</button>;
-          })}{dayEvents.length > 2 && <button className="calendar-more" onClick={() => setSelectedDay(key)}>+{dayEvents.length - 2} more</button>}</div>
+          })}{dayEvents.length > 2 && <button className="calendar-more" aria-label={`Show all ${dayEvents.length} events for ${date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`} onClick={() => setSelectedDay(key)}>+{dayEvents.length - 2} more</button>}</div>
         </div>;
-      })}
+      })}</div>)}
     </div> : <div className="calendar-agenda" aria-label={`Agenda for ${monthLabel}`}>
       {agendaByDay.size ? [...agendaByDay].map(([key, items]) => <section className="calendar-agenda-day" key={key}><h4>{new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</h4><div>{items.map(event => <button type="button" className={`calendar-agenda-event chip-${calendarCategory(event)}`} key={event.id} onClick={() => selectEvent(event)} aria-label={`Show event details: ${event.title}`}><span>{formatEventTime(event, new Date(event.occurs_at!), timezone)}</span><span><strong>{event.symbol === 'MACRO' ? 'U.S. data' : event.symbol}</strong>{event.title}<small>{event.source}{eventAnalyses[analysisId(event)] ? ` · AI brief ${eventAnalyses[analysisId(event)].status}` : ''}</small></span><ChevronRight size={14}/></button>)}</div></section>) : <p className="calendar-empty-day">{monthCount && !preferences.agendaIncludePast ? 'The matching dates in this month have passed. Enable “Show past events” to review them.' : `No saved dates match these filters in ${monthLabel}. Try resetting the filters or moving to another month.`}</p>}
     </div>}
@@ -267,3 +282,4 @@ export default function EventsCalendar({ events, instruments, reminderHours, tim
   </section>;
 }
 
+export default withPanelBoundary(EventsCalendar, 'Market calendar');

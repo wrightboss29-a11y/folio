@@ -1,0 +1,6 @@
+.rule-edit-open{margin-left:auto;padding:4px 10px;border:1px solid #d8d3c6;border-radius:8px;background:transparent;color:#284632;font-size:12px;cursor:pointer}
+.rule-edit-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.rule-edit-form input{width:96px;min-height:34px;padding:4px 8px;border:1px solid #d8d3c6;border-radius:8px}
+.rule-edit-error{flex-basis:100%;color:#8a1f11}
+.rule-row:has(.rule-edit-form){flex-wrap:wrap}
+.rule-edit-form{flex:1 1 100%;margin-left:0}

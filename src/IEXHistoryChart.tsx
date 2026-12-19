@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
+import { startVisibleInterval } from './visibleInterval';
 import { Clock3, LoaderCircle, RefreshCw, Settings2 } from 'lucide-react';
 import { request } from './api';
 import { sampledTradeChange, uniqueIexTradeSeries, type IEXTradeHistory, type IEXTradePoint } from './iexPriceHistory';
@@ -12,7 +14,7 @@ const dateTime=(value?:string|null)=>{
 };
 const money=(value:number)=>'$'+value.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 
-export default function IEXHistoryChart({symbol,configured,eligible=true,onOpenSettings,onOpenAISettings}:{symbol:string;configured:boolean;eligible?:boolean;onOpenSettings:()=>void;onOpenAISettings:()=>void}){
+function IEXHistoryChart({symbol,configured,eligible=true,onOpenSettings,onOpenAISettings}:{symbol:string;configured:boolean;eligible?:boolean;onOpenSettings:()=>void;onOpenAISettings:()=>void}){
   const [history,setHistory]=useState<IEXTradeHistory|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -24,7 +26,7 @@ export default function IEXHistoryChart({symbol,configured,eligible=true,onOpenS
     catch{setError('Saved IEX history could not be loaded.');}
     finally{setLoading(false);}
   },[symbol,eligible]);
-  useEffect(()=>{if(!eligible)return;void refresh();const timer=window.setInterval(()=>void refresh(),10*60*1000);return()=>window.clearInterval(timer);},[refresh,eligible]);
+  useEffect(()=>{if(!eligible)return;void refresh();return startVisibleInterval(()=>void refresh(),10*60*1000);},[refresh,eligible]);
   const samples=history?.samples||[];
   const points=useMemo(()=>uniqueIexTradeSeries(samples,days),[samples,days]);
   const change=sampledTradeChange(points);
@@ -62,3 +64,4 @@ export default function IEXHistoryChart({symbol,configured,eligible=true,onOpenS
       </>}
   </section><IEXMoveReview symbol={symbol} samples={samples} onOpenAISettings={onOpenAISettings} enabled={eligible}/></>;
 }
+export default withPanelBoundary(IEXHistoryChart, 'Sampled trade history');

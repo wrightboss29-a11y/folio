@@ -1,0 +1,16 @@
+import {useState,type ChangeEvent} from 'react';
+import {request} from './api';
+
+type Row={row:number;kind:string;amount:number|null;symbol:string|null;note:string;occurred_at:string;errors:string[];duplicate:boolean};
+type Preview={preview_id:string|null;can_import:boolean;rows:Row[];accepted_count:number;duplicate_count:number;message:string};
+export default function PortfolioCashImport({onComplete}:{onComplete:()=>void}){
+ const [preview,setPreview]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ async function choose(e:ChangeEvent<HTMLInputElement>){const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(!file)return;setPreview(null);setError('');setMessage('');if(file.size>1_000_000){setError('Choose a CSV up to 1 MB.');return;}setBusy(true);try{const result=await request<{result:Preview}>('/api/portfolio/cash/import/preview',{csv_text:await file.text()});setPreview(result.result);}catch(err){setError((err as Error).message);}finally{setBusy(false);}}
+ async function commit(){if(!preview?.preview_id)return;setBusy(true);setError('');try{const result=await request<{result:{count:number;duplicate_count:number}}>('/api/portfolio/cash/import/commit',{preview_id:preview.preview_id});setPreview(null);setMessage(`Recorded ${result.result.count} entries; skipped ${result.result.duplicate_count} duplicates.`);onComplete();}catch(err){setError((err as Error).message);}finally{setBusy(false);}}
+ function template(){const url=URL.createObjectURL(new Blob(['date,kind,amount,symbol,note,external_id\r\n'],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='folio-cash-template.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ return <details className="panel portfolio-activity-summary"><summary>Import cash activity from CSV</summary><p>Preview first; Folio changes nothing until you confirm. Use <code>date,kind,amount,symbol,note,external_id</code>. Dates need a timezone and must be after the cash ledger began. Entries can be deposits, withdrawals, dividends, interest, fees or signed adjustments.</p><p>External IDs help detect repeated imports. Without them, identical rows are treated as duplicates. This does not match previously entered manual transactions; review carefully.</p>
+  <label className="button secondary">Choose CSV<input type="file" accept=".csv,text/csv" disabled={busy} onChange={e=>void choose(e)}/></label> <button className="button secondary" type="button" onClick={template}>Download template</button>
+  {busy&&<p role="status">Processing…</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
+  {preview&&<section><p>{preview.message} Review the entries below. No cash has been changed yet.</p>{preview.rows.map(r=><article key={r.row}><strong>Row {r.row} · {r.kind} · {r.amount??'invalid'}{r.symbol?` · ${r.symbol}`:''}{r.duplicate?' · duplicate, skipped':''}</strong><small>{r.occurred_at} {r.note}</small>{r.errors.map((e,i)=><p role="alert" key={i}>{e}</p>)}</article>)}<button type="button" className="button primary" disabled={busy||!preview.can_import} onClick={()=>void commit()}>Import {preview.accepted_count} entries</button></section>}
+ </details>;
+}

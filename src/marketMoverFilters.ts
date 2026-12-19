@@ -1,5 +1,5 @@
-import { isFreshMarketSnapshot } from './marketBreadth';
-import type { MarketPriceFeed } from './marketPriceFeed';
+import { isFreshQuote } from './marketBreadth.ts';
+import type { MarketPriceFeed } from './marketPriceFeed.ts';
 import type { Instrument } from './types';
 
 const STORAGE_KEY = 'folio-market-mover-filters-v1';
@@ -53,16 +53,16 @@ export function filterMarketMovers(
     if (filters.group && !item.groups.includes(filters.group)) return false;
     if (query && !`${item.symbol} ${item.name}`.toLocaleLowerCase().includes(query)) return false;
     const move = item.indicators.daily_pct;
-    if (move == null || Math.abs(move) < filters.minMove) return false;
+    if (typeof move !== 'number' || !Number.isFinite(move) || Math.abs(move) < filters.minMove) return false;
     const quote = item.market_quote;
     if (filters.quoteMode === 'close' && quote) return false;
-    if (filters.quoteMode === 'fresh' && (!quote || (selectedFeed != null && quote.feed !== selectedFeed) || !isFreshMarketSnapshot(quote.timestamp, timeZone, now, quote.feed))) return false;
+    if (filters.quoteMode === 'fresh' && (!quote || (selectedFeed != null && quote.feed !== selectedFeed) || !isFreshQuote(quote, timeZone, now))) return false;
     return true;
   });
   rows.sort((left, right) => {
     if (filters.sort === 'ticker') return left.symbol.localeCompare(right.symbol);
     const difference = Math.abs(right.indicators.daily_pct ?? 0) - Math.abs(left.indicators.daily_pct ?? 0);
-    return filters.sort === 'smallest' ? -difference : difference;
+    return (filters.sort === 'smallest' ? -difference : difference) || left.symbol.localeCompare(right.symbol);
   });
   return rows.slice(0, filters.limit);
 }

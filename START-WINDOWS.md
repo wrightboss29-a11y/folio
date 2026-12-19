@@ -1,5 +1,39 @@
 # Folio on this Windows PC
 
+## Install the Windows desktop app (installer)
+
+The installer comes from the **Build desktop installers** run on GitHub (Actions, then the
+`folio-windows-latest` artifact, a `.exe`). It is **not code-signed**.
+
+1. Run the `.exe`. Windows SmartScreen says "Windows protected your PC": press **More info**, then **Run anyway**.
+   It installs for your user only and needs no administrator rights. It installs Microsoft WebView2 if missing.
+2. The installed app carries the Folio service and starts it with the guarded Windows launcher, using **Python 3.11 or newer**
+   (install it from python.org and tick "Add python.exe to PATH"). Its data lives in
+   `%LOCALAPPDATA%\com.wright.folio` and starts empty: use **Settings > Data & privacy > Move your data**
+   to bring in tickers, holdings, rules and presets from your old Folio, then enter your Alpaca keys under
+   **Settings > Market data**. If your own launcher's monitor is already running and healthy, the app reuses it and your
+   saved data as before (see Local port selection below).
+3. Notifications: in Folio open **Settings > Desktop notifications**, press **Turn on desktop notifications**,
+   then **Send test notification**. Notifications show as "Folio" only for the installed app (a copy run from a
+   build folder shows as Windows PowerShell). If nothing appears, open **Settings > System > Notifications**, turn
+   on **Folio**, and check **Focus** (Do Not Disturb, called Focus assist on older Windows). The test says only
+   that the notification was handed to Windows, because Windows does not let an app confirm it was seen.
+4. The tray icon shows the unread alert count in its tooltip. App crashes are logged in
+   `%LOCALAPPDATA%\com.wright.folio\logs`.
+
+Not tested on a real Windows PC in this repository's checks: the installer, SmartScreen steps and toast delivery.
+
+
+## Local port selection
+
+The guarded Windows launcher first reuses a healthy Folio service if it finds one. When it needs to start Folio, it checks ports 8766, 8767, 8768, and 18766 in that order and uses the first available one. This handles Windows-reserved ports without stopping an unknown service. The backend serves the production dashboard and API from the selected local address; use the reported address when opening Folio or configuring private device access. If none of those ports is available, the launcher stops without starting another monitor.
+
+## Native Windows desktop app
+
+The Tauri Windows bundle now includes Folio's Python backend, production frontend, and guarded Windows launcher as resources. Opening the desktop app starts or reuses the local monitor without opening a separate browser, checks the monitor's actual local port, and uses that address in every app window. The monitor's per-user data is kept under Tauri's Windows local-app-data folder rather than beside the installed resources. If a healthy source-install monitor is already running, Folio reuses it and leaves its database in place; Folio does not copy or migrate the source `data` folder.
+
+The app still opens if the external model drive is unavailable; the dashboard and source monitor run while local AI reports its own unavailable/paused state. Python 3.11 or newer is required. Building a native installer also requires Rust's stable MSVC toolchain, Microsoft's C++ Build Tools with **Desktop development with C++**, and WebView2. See the official [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/) and [resource bundling guide](https://v2.tauri.app/develop/resources/). Use `pnpm desktop:build --bundles nsis` from the source checkout to create the Windows installer.
+
 # Latest reader update — November 22, 2026
 
 The article reader can now refresh a saved public-page capture even when it did not hit Folio's length limit. It keeps the current copy if a publisher blocks a refresh. The API now reports its loaded article-reader version, and the guarded launcher compares that with the installed version. An older service gets a local update-needed notice; the launcher does not restart an unidentified process. The reader, cache, and health checks passed 51 focused tests; the production TypeScript/Vite build passed. The existing service was not restarted: this session cannot identify its owner safely. See [STATUS.md](STATUS.md) for the verified activation state.

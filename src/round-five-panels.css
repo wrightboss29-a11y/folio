@@ -1,0 +1,36 @@
+.r5-ranges{display:flex;flex-wrap:wrap;gap:4px}
+.r5-range{font:inherit;font-size:12px;padding:4px 10px;border:1px solid #dfe5da;border-radius:5px;background:#fff;color:#40563a;cursor:pointer}
+.r5-range.active{background:#40563a;border-color:#40563a;color:#fff}
+.r5-range:focus-visible,.r5-bulk summary:focus-visible,.r5-pick input:focus-visible{outline:2px solid #6f8f66;outline-offset:2px}
+.r5-chart{display:block;width:100%;height:160px;margin-top:12px;background:#f8f9f6;border-radius:6px}
+.r5-chart path{fill:none;stroke:#5c675a;stroke-width:2}
+.r5-chart circle{fill:#5c675a}
+.r5-chart.r5-up path{stroke:#2f6b45}
+.r5-chart.r5-up circle{fill:#2f6b45}
+.r5-chart.r5-down path{stroke:#9a4f3f}
+.r5-chart.r5-down circle{fill:#9a4f3f}
+.r5-summary{font-size:12px;color:#40563a;margin:10px 0 0;overflow-wrap:anywhere}
+.r5-file{position:relative;cursor:pointer}
+.r5-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.r5-file:focus-within{outline:2px solid #6f8f66;outline-offset:2px}
+.r5-preview h3{font-size:12px;font-weight:600;color:#40563a;margin:12px 0 0}
+.r5-list{list-style:none;margin:8px 0 0;padding:0;max-height:260px;overflow-y:auto}
+.r5-list li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:6px 0;border-top:1px solid #edf0e9;font-size:12px;min-width:0}
+.r5-list li:first-child{border-top:0}
+.r5-list strong{color:#26342c}
+.r5-list span{color:#5c675a;flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.r5-errors strong{color:#9a4f3f}
+.r5-row-action{margin-left:auto}
+.r5-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.r5-result{margin-top:10px}
+.r5-result .button{margin-top:8px}
+.r5-bulk{margin-top:14px;border-top:1px solid #edf0e9;padding-top:10px}
+.r5-bulk summary{font-size:13px;color:#40563a;cursor:pointer}
+.r5-pick{border:0;margin:8px 0 0;padding:0;max-height:240px;overflow-y:auto;min-width:0}
+.r5-pick label{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;min-width:0}
+.r5-pick strong{color:#26342c}
+.r5-pick span{color:#5c675a;min-width:0;overflow-wrap:anywhere}
+.r5-confirm{margin-top:10px;padding:10px 12px;border:1px solid #e6d9bf;border-radius:6px;background:#faf7ef}
+.r5-confirm p{font-size:12px;color:#5c4a2e;margin:0;overflow-wrap:anywhere}
+.r5-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:480px){.r5-chart{height:130px}.r5-actions .button{flex:1 1 auto}.r5-row-action{margin-left:0}}

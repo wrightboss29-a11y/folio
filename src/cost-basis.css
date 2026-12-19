@@ -1,0 +1,12 @@
+.cost-basis{margin-bottom:18px}
+.cost-basis-scroll{overflow-x:auto;max-width:100%}
+.cost-basis-scroll table{border-collapse:collapse;width:100%;min-width:560px;font-variant-numeric:tabular-nums}
+.cost-basis-scroll th,.cost-basis-scroll td{padding:8px 10px;border-bottom:1px solid #edf0e9;text-align:right;white-space:nowrap;font-size:13px;font-weight:400}
+.cost-basis-scroll thead th{font-size:12px;font-weight:600;color:#4b5f4e}
+.cost-basis-scroll th:first-child,.cost-basis-scroll td:first-child{text-align:left}
+.cost-basis-scroll tbody th,.cost-basis-scroll tfoot th{font-weight:600}
+.cost-basis-scroll tbody th small{display:block;font-weight:400;font-size:11px;color:#5a6657}
+.cost-basis-scroll tfoot th,.cost-basis-scroll tfoot td{border-top:2px solid #cfdac9;border-bottom:0;font-weight:600}
+.cost-basis-scroll .ux-sort{justify-content:flex-end}
+.cost-basis-scroll th:first-child .ux-sort{justify-content:flex-start}
+.cost-basis-note{margin:10px 0 0;font-size:12px;color:#5a6657}

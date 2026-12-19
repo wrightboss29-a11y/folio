@@ -43,7 +43,7 @@ class LocalRuntime:
 
     def start(self):
         if self.managed:
-            threading.Thread(target=self.run, name='folio-local-runtime', daemon=True).start()
+            self.thread=threading.Thread(target=self.run, name='folio-local-runtime', daemon=True);self.thread.start()
 
     def run(self):
         while not self.stop.is_set():

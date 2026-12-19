@@ -3,4 +3,4 @@
 .custom-watchlist-screen > div { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 12px; }
 .custom-watchlist-screen label { flex: 1 1 150px; }
 .custom-watchlist-screen input { width: 100%; min-height: 38px; padding: 8px; border: 1px solid #dfe5d9; border-radius: 6px; }
-.custom-watchlist-screen small { display: block; margin-top: 8px; color: #647367; line-height: 1.5; }
+.custom-watchlist-screen small { display: block; margin-top: 8px; color: #647267; line-height: 1.5; }

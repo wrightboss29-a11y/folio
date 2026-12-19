@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { Layers3, PieChart, ShieldAlert } from 'lucide-react';
 import type { Instrument } from './types';
 import { calculatePortfolioExposure, type ExposurePosition } from './portfolioExposureData';
+import { concentrationWarnings, MAX_LIMIT, MIN_LIMIT, parseLimit, readLimit, writeLimit, type WeightRow } from './concentrationLogic';
+import './concentration-limit.css';
+import { deviceStorage } from './deviceStorage';
+import { CopyTableButton, SortableTh } from './TableTools';
+import { sortRows, type SortState } from './tableSort';
 import './portfolio-exposure.css';
 
 const money = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
@@ -37,17 +43,45 @@ function Scenario({ value, positions, priced, total }: { value: number; position
   </details>;
 }
 
+type ContextSort = 'symbol' | 'average' | 'range' | 'return21' | 'rsi' | 'drawdown';
+// "Completed daily bars": the service's `indicators` add a provisional bar from the live quote, `daily_indicators` do not.
+const completed = (item: Instrument) => item.daily_indicators ?? item.indicators;
+const CONTEXT_VALUE: Record<ContextSort, (item: Instrument) => number | string | null> = {
+  symbol: item => item.symbol, average: item => completed(item).vs_sma252_pct, range: item => completed(item).range52_pct,
+  return21: item => completed(item).return21_pct, rsi: item => completed(item).rsi14, drawdown: item => completed(item).drawdown20,
+};
+
 function PositionContext({ instruments }: { instruments: Instrument[] }) {
-  const held = instruments.filter(item => item.position && item.position.quantity > 0);
+  const [sort, setSort] = useState<SortState<ContextSort>>(null);
+  const scope = useRef<HTMLDivElement>(null);
+  const held = sortRows(instruments.filter(item => item.position && item.position.quantity > 0), sort, (item, key) => CONTEXT_VALUE[key](item));
   if (!held.length) return null;
-  return <div className="exposure-position-context"><div className="exposure-groups-title"><h3><PieChart size={15}/> Your positions in context</h3><span>Completed daily bars</span></div><div className="exposure-context-scroll"><table><thead><tr><th>Company</th><th>Vs. 252-session average</th><th>52-week range</th><th>21-session return</th><th>RSI (14)</th><th>20-session drawdown</th></tr></thead><tbody>{held.map(item => {
-    const average = item.indicators.vs_sma252_pct;
+  const th = (label: string, key: ContextSort, first: 'asc' | 'desc' = 'desc') => <SortableTh label={label} sortKey={key} sort={sort} onSort={setSort} first={first}/>;
+  return <div className="exposure-position-context" ref={scope}><div className="exposure-groups-title"><h3><PieChart size={15}/> Your positions in context</h3><span>Completed daily bars</span><CopyTableButton scope={scope} label="Copy table"/></div><div className="exposure-context-scroll ux-scroll" role="region" aria-label="Your positions in context, scrollable table" tabIndex={0}><table><caption className="ux-sr-only">Your positions in context. Use the column buttons to sort; missing readings stay last.</caption><thead><tr>{th('Company', 'symbol', 'asc')}{th('Vs. 252-session average', 'average')}{th('52-week range', 'range')}{th('21-session return', 'return21')}{th('RSI (14)', 'rsi')}{th('20-session drawdown', 'drawdown')}</tr></thead><tbody>{held.map(item => {
+    const ind = completed(item), average = ind.vs_sma252_pct;
     const averageLabel = average == null ? 'Need 252 sessions' : `${average > 0 ? 'Above' : average < 0 ? 'Below' : 'At'} · ${percent(Math.abs(average))}`;
-    return <tr key={item.symbol}><th scope="row"><strong>{item.symbol}</strong><small>{item.name}</small></th><td className={average == null ? '' : average >= 0 ? 'positive' : 'negative'}>{averageLabel}</td><td>{item.indicators.range52_pct == null ? '—' : `${item.indicators.range52_pct.toFixed(0)}% of range`}</td><td className={item.indicators.return21_pct == null ? '' : item.indicators.return21_pct >= 0 ? 'positive' : 'negative'}>{percent(item.indicators.return21_pct)}</td><td>{item.indicators.rsi14?.toFixed(0) ?? '—'}</td><td className={item.indicators.drawdown20 == null ? '' : item.indicators.drawdown20 >= 0 ? 'positive' : 'negative'}>{percent(item.indicators.drawdown20)}</td></tr>;
+    return <tr key={item.symbol}><th scope="row"><strong>{item.symbol}</strong><small>{item.name}</small></th><td className={average == null ? '' : average >= 0 ? 'positive' : 'negative'}>{averageLabel}</td><td>{ind.range52_pct == null ? '—' : `${ind.range52_pct.toFixed(0)}% of range`}</td><td className={ind.return21_pct == null ? '' : ind.return21_pct >= 0 ? 'positive' : 'negative'}>{percent(ind.return21_pct)}</td><td>{ind.rsi14?.toFixed(0) ?? '—'}</td><td className={ind.drawdown20 == null ? '' : ind.drawdown20 >= 0 ? 'positive' : 'negative'}>{percent(ind.drawdown20)}</td></tr>;
   })}</tbody></table></div><small className="exposure-note">Average, range, RSI, return and drawdown readings are descriptive; they do not establish why a price moved or imply a trade.</small></div>;
 }
 
-export default function PortfolioExposure({ instruments }: { instruments: Instrument[] }) {
+// The limit is the user's own number, kept on this device. Folio compares saved weights with it and gives no advice.
+function ConcentrationLimit({ positions, groups }: { positions: WeightRow[]; groups: WeightRow[] }) {
+  const [text, setText] = useState(() => { const saved = readLimit(deviceStorage()); return saved == null ? '' : String(saved); });
+  const limit = parseLimit(text);
+  const warnings = concentrationWarnings(limit, positions, groups);
+  const invalid = text.trim() !== '' && limit == null;
+  const lines = [...warnings.positions, ...warnings.groups];
+  return <div className="exposure-limit">
+    <label>Your concentration limit (%)
+      <input type="number" inputMode="decimal" min={MIN_LIMIT} max={MAX_LIMIT} step="any" placeholder="Off" value={text} aria-invalid={invalid || undefined} onChange={event => { setText(event.target.value); writeLimit(deviceStorage(), parseLimit(event.target.value)); }}/>
+    </label>
+    <div role="status">{invalid ? <small>Enter a number from {MIN_LIMIT} to {MAX_LIMIT}, or leave it empty to turn this off.</small>
+      : limit == null ? <small>Optional. Set a percentage and Folio will point out any position or group above it. Saved on this device only.</small>
+        : lines.length ? <ul>{lines.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ul> : <small>No priced position or group is above {limit}%.</small>}</div>
+  </div>;
+}
+
+function PortfolioExposure({ instruments }: { instruments: Instrument[] }) {
   const exposure = calculatePortfolioExposure(instruments);
   if (!exposure.totalPositions) return <section className="portfolio-exposure panel"><div className="exposure-empty"><PieChart size={18}/><div><strong>Portfolio concentration starts with confirmed holdings.</strong><p>Add your current shares in Portfolio to see position concentration and exposure by saved group.</p></div></div></section>;
   if (!exposure.pricedPositions) return <section className="portfolio-exposure panel"><div className="exposure-empty"><ShieldAlert size={18}/><div><strong>Price coverage needed for concentration.</strong><p>{exposure.totalPositions} holding{exposure.totalPositions === 1 ? '' : 's'} entered; none currently has a usable price. Connect daily prices to calculate value-based weights.</p></div></div><PositionContext instruments={instruments}/></section>;
@@ -60,9 +94,11 @@ export default function PortfolioExposure({ instruments }: { instruments: Instru
       <article><span>Top three combined</span><strong>{percent(exposure.topThreeWeight)}</strong><small>Of currently priced positions</small></article>
       <article><span>Effective position count</span><strong>{exposure.effectivePositions?.toFixed(1) ?? '—'}</strong><small>Inverse concentration index; not a risk score</small></article>
     </div>
+    <ConcentrationLimit positions={exposure.positions.map(item => ({ name: item.symbol, weight: item.weight }))} groups={exposure.groups.map(item => ({ name: item.group, weight: item.weight }))}/>
     <Scenario value={exposure.pricedValue} positions={exposure.positions} priced={exposure.pricedPositions} total={exposure.totalPositions}/>
     {!!exposure.groups.length && <div className="exposure-groups"><div className="exposure-groups-title"><h3><Layers3 size={15}/> Exposure by saved group</h3><span>Groups overlap</span></div>{exposure.groups.map(group => <div className="exposure-group" key={group.group}><div className="exposure-group-label"><strong>{group.group}</strong><span>{percent(group.weight)} · {group.positions} position{group.positions === 1 ? '' : 's'}</span></div><div className="exposure-track"><i style={{ width: `${Math.min(100, group.weight)}%` }}/></div></div>)}</div>}
     <PositionContext instruments={instruments}/>
     <p className="exposure-note">A company in multiple saved groups appears in each group. Group percentages therefore overlap and should not be added. Concentration does not account for correlations, options, cash, taxes, or holdings without prices.</p>
   </section>;
 }
+export default withPanelBoundary(PortfolioExposure, 'Portfolio exposure');

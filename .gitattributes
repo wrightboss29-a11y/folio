@@ -1,0 +1,15 @@
+# Only pin files whose line endings matter to the shell that runs them.
+# Source files are deliberately NOT normalized: many are CRLF or mixed and a blanket
+# rule would rewrite them all (see AGENTS.md: keep each file's existing line endings).
+*.sh        text eol=lf
+*.command   text eol=lf
+*.cmd       text eol=crlf
+*.ps1       text eol=crlf
+
+# Never touch binaries.
+*.png  binary
+*.ico  binary
+*.icns binary
+*.zip  binary
+*.gguf binary
+*.sqlite3 binary

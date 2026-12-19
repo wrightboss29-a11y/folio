@@ -232,6 +232,7 @@ class StoreCase(unittest.TestCase):
         self.s.put_live_snapshot('NVDA',{'timestamp':(stamp+dt.timedelta(minutes=2)).isoformat(),'close':103,'previous_close':99})
         alerts=self.s.rows("SELECT * FROM alerts WHERE kind='price_above'")
         self.assertEqual(len(alerts),1);self.assertIn('crossed above $101.00',alerts[0]['title']);self.assertIn('IEX',alerts[0]['body']);self.assertIn('one exchange',alerts[0]['body'])
+        self.assertEqual(self.s.alerts_page()['alerts'][0]['rule_text'],'price above 101 · NVDA')  # the alert says which rule raised it
     def test_live_daily_move_rule_alerts_once_and_labels_intraday_scope(self):
         self.s.save_rule({'id':'nvda-daily-move','kind':'daily_move','target_type':'symbol','target':'NVDA','threshold':5,'enabled':True})
         stamp=dt.datetime.now(UTC).replace(second=0,microsecond=0)
@@ -240,6 +241,7 @@ class StoreCase(unittest.TestCase):
         self.s.put_live_snapshot('NVDA',{**quote,'timestamp':(stamp+dt.timedelta(minutes=1)).isoformat()})
         alerts=self.s.rows("SELECT * FROM alerts WHERE kind='daily_move'")
         self.assertEqual(len(alerts),1);self.assertIn('intraday reading',alerts[0]['body']);self.assertIn('IEX',alerts[0]['body'])
+        self.assertEqual([r['rule_id'] for r in self.s.rows('SELECT rule_id FROM alert_sources WHERE alert_id=?',(alerts[0]['id'],))],['nvda-daily-move'])  # one rule matched: the alert is linked to it
     def test_duplicate_ingestion_and_restart(self):
         self.assertTrue(self.s.ingest_event(self.event()));self.assertFalse(self.s.ingest_event(self.event()));s2=Store(self.path)
         self.assertFalse(s2.ingest_event(self.event()));self.assertEqual(len(s2.snapshot()['alerts']),1)
@@ -311,8 +313,14 @@ class StoreCase(unittest.TestCase):
         atom=b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Quarterly update</title><link href="https://example.com/update"/><updated>2026-10-17T10:00:00Z</updated><content type="html">&lt;p&gt;The company announced a new manufacturing agreement and expects delivery to begin next quarter.&lt;/p&gt;</content></entry></feed>'''
         event=feed_events(atom,'NVDA','IR')[0]
         self.assertIn('manufacturing agreement',event['summary'])
+    def test_atom_prefers_public_html_alternate_over_self_and_enclosure(self):
+        atom=b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Release</title><link rel="self" type="application/atom+xml" href="https://example.com/feed/item"/><link rel="enclosure" href="https://example.com/audio.mp3"/><link rel="alternate" type="application/pdf" href="https://example.com/release.pdf"/><link rel="alternate" type="text/html" href="https://example.com/news"/><updated>2026-10-17T10:00:00Z</updated></entry></feed>'''
+        self.assertEqual(feed_events(atom,'NVDA','IR')[0]['url'],'https://example.com/news')
+    def test_atom_does_not_use_an_unsafe_alternate_or_fall_back_to_self(self):
+        atom=b'''<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Release</title><link rel="self" href="https://example.com/feed"/><link rel="alternate" href="https://127.0.0.1/private"/><updated>2026-10-17T10:00:00Z</updated></entry></feed>'''
+        self.assertEqual(feed_events(atom,'NVDA','IR'),[])
     def test_private_source_rejected(self):
-        for u in ['http://example.com','https://localhost/x','https://127.0.0.1/x','https://192.168.1.1','https://[::1]','https://user:pass@example.com','https://pc.ts.net']:
+        for u in ['http://example.com','https://localhost/x','https://127.0.0.1/x','https://192.168.1.1','https://[::1]','https://user:pass@example.com','https://pc.ts.net','https://127.1/','https://2130706433/','https://0x7f.0.0.1/','https://localhost./']:
             with self.assertRaises(ValueError,msg=u):public_url(u)
     def test_dns_private_rejected(self):
         with patch('socket.getaddrinfo',return_value=[(2,1,6,'',('127.0.0.1',443))]):
@@ -640,6 +648,7 @@ class ApiCase(unittest.TestCase):
         health=response['payload']
         self.assertTrue(health['ok'])
         self.assertEqual(health['version'],'0.3.0')
+        self.assertEqual(health['api_revision'],2)
         self.assertEqual(health['article_reader_version'],ARTICLE_TEXT_VERSION)
     def test_local_session_and_state(self):
         code,d=self.call('/api/local-session',{});self.assertEqual(code,200);code,s=self.call('/api/state',token=d['token']);self.assertEqual(code,200);self.assertIn('instruments',s)
