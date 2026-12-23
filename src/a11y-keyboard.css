@@ -1,0 +1,19 @@
+/* Keyboard access: skip link, focus rings that were cancelled elsewhere, live-region wrapper. */
+.skip-link{position:fixed;top:-120px;left:8px;z-index:1000;padding:10px 16px;border-radius:8px;background:#284632;color:#fff;font-size:13px;font-weight:600;text-decoration:none;transform:translateY(-200%)}
+.skip-link:focus,.skip-link:focus-visible{top:8px;transform:none;outline:3px solid var(--focus-ring);outline-offset:2px;box-shadow:0 0 0 5px #fff}
+html[data-theme="dark"] .skip-link{background:#1f3a2a;color:#e0eacb;border:1px solid #4b6b57}
+html[data-theme="dark"] .skip-link:focus,html[data-theme="dark"] .skip-link:focus-visible{box-shadow:0 0 0 5px #0f1a14}
+main:focus{outline:0}
+/* Wrapper that keeps the toast live regions mounted without taking part in layout. */
+.live-region{position:absolute;width:0;height:0}
+/* The news search input sits inside a bordered field; give it back a visible ring. */
+.pulse-search input:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+/* company-news-preview.css used an undefined --accent, which cancelled the global ring. */
+:root .company-detail-story-open:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+/* Open dialog: page behind stays put (scrollbar-gutter keeps the layout from jumping), modal does not chain scroll. */
+html[data-modals]{overflow:hidden;scrollbar-gutter:stable}
+.modal,.modal-backdrop{overscroll-behavior:contain}
+/* Phone: the dialog scrolls, so its title and Close button stay pinned to the top of it. */
+@media (max-width:760px){.modal-head{position:sticky;top:-22px;z-index:3;background:#fff;margin:-22px -22px 14px;padding:22px 22px 10px}}
+/* Phone tables: keep the sticky company column to under half the width and scroll focused cells clear of it. */
+@media (max-width:620px){.table-scroll{scroll-padding-left:45%}.table-scroll table th:first-child,.table-scroll table td:first-child{max-width:45vw}}

@@ -4,6 +4,7 @@
   },
   "bundle": {
     "macOS": {
+      "signingIdentity": "-",
       "files": {
         "Resources/folio-monitor": "folio-monitor"
       }

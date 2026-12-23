@@ -1,3 +1,866 @@
+# December 14, 2026 — Batch 5: 61 features, 74 improvements (PR 5)
+
+- **Technicals:** new trend and range table (relative strength vs SPY, 20/50/200-day averages, 52-week position, ATR, correlation/beta, up days, day shape) with sort, search and CSV; gap fills, average crossings, monthly returns, sector funds and session VWAP from saved bars; keyboard zoom on the chart (+/-).
+- **Portfolio:** "Holdings in detail" (realized vs unrealized from recorded trades, fees, held since, 30-day weight drift, month leaders, close-as-of dates, cash share, changes since last visit, CSV). Money totals are summed in cents; no more "-$0.00".
+- **Alerts:** "Alert patterns" (by hour and weekday, most repeated, unread backlog, typical time to read, quiet rules, snooze a ticker's unread alerts).
+- **News / Events:** saved news per company with sparklines, headline search with highlights, news by hour, filings by form, untracked tickers with quick-add (saved as unverified), report-to-report diff, notes export, watchlist groups, display-settings file; earnings countdown, past earnings, 7/14/30-day agenda with copy and CSV. Filing dates no longer show a day early with an invented 8:00 PM.
+- **App-wide:** offline/unreachable banner, slow-request bar, "Folio was updated, reload" notice, page-error log with copyable support details (Alt+Shift+D), clock check, Back/Forward between sections, blocked-storage notice. API calls time out with plain messages, share duplicate GETs, retry GETs on network errors, and reuse ETag answers. Main bundle 600 kB → 349 kB.
+- **Service:** indexes for the price-bar and sample prunes and the unread count; bulk alert marking in one transaction; bounded calendar and upcoming-event reads; New York dates for value history and monthly returns; gzip + ETag for the screen files; HEAD for static files; `/api/diagnostics/integrity` (quick_check); cash `?limit=`; more ETag routes.
+- **Portable copy:** `pnpm package:portable:mac` / `pnpm package:portable:windows` (see docs/MAKE-A-COPY.md); CI builds both.
+- **Review fixes:** portfolio CSV keeps losses as numbers; quick-add can no longer overwrite a tracked company (uses the CSV import, which skips existing tickers); a failed HEAD request no longer sends a body on a kept-alive connection; "This month so far" only covers the current New York month; cost-basis price dates use the New York session; the display-settings file no longer carries the concentration limit or compare list; alert patterns refresh after a snooze; panel padding, pressed chips, sort arrows, readable hour labels and dark bar contrast fixed; banners no longer cover the mobile top bar.
+- **Checked:** Python 820 passed, Node 552 passed, type check, build, UI audit 120 screens clean; each new panel looked at with TEST data at 380 dark and 1280 light. Not checked: portable copies on a real Mac/PC, the update/clock/storage notices in a real browser, Brave on the real Folio.
+
+# December 11, 2026 — Batch 4: four small fixes
+
+- **Settings:** the section tabs now move with the arrow, Home and End keys; the connections panel is titled "Connected sources" so it no longer shares its name with the "Source health" panel in the same tab.
+- **Updates:** the "Tracked companies" card opens Watchlists (it opened News).
+- **News:** the disabled "Analyze shown" button says why (AI off, nothing with enough saved text, or an analysis already running).
+
+# December 13, 2026 — Batch 3 check: one overflow fixed, DNS failure no longer a 500
+
+- **Full run on batch 3:** pytest 794 passed / 2 skipped, node tests pass, type check and build pass, 1280/380 audit in both themes.
+- **Fixed:** at 380px the price tape's empty state ("Connect prices") pushed every screen 9px sideways; the tape now wraps on narrow screens.
+- **Fixed:** adding a source whose host cannot be looked up returned a 500 "could not save"; the POST handler now answers 400 (test added). The shared lookup helper is unchanged so the feed poller still retries it as a network failure.
+- **Not verified:** the audit's seed step needs `example.com` to resolve; this sandbox has no DNS, so it was mapped in the hosts file for the run. No real prices or holdings.
+
+# December 11, 2026 — Batch 2 polish and the Windows copy merged in
+
+- **Windows copy brought in:** the Folio from the Windows PC (Market-screen time-of-day volume and market-cap map, hourly moves, live Alpaca updates, portfolio imports, trades, cash and risk limits, diagnostics, publisher coverage, VWAP on the intraday chart, the guarded Windows launcher) is merged with this branch's work. Where both changed the same code, both are kept.
+- **Batch 2 (29 polish changes, PR 2):** alerts link to the rule that fired them, watchlist "has a price reading" screen, News/Events times in the settings timezone, arrow-key tabs, tabs that wrap at 380px, Settings layout no longer squeezed into one narrow column, readable small text.
+- **Market screen:** the time-of-day volume and market-cap map also appear in the Movers view and the wall display.
+- **Dark theme:** the imported Diagnostics and After-hours styles had rules written for the removed invert filter (bright boxes in dark mode); those are gone and the generated dark twin applies. Small grey text in Diagnostics and publisher coverage is darker.
+- **Alerts:** the 15-minute volume pace rule has a name and a × unit like the other volume rule.
+- **Tests:** raw-socket server tests send `Connection: close` (the service now keeps connections open). `/api/diagnostics` returns the support-summary fields next to the worker and storage details.
+- **Market screen, from your screenshot:** the time-of-day volume chart is shorter (170 instead of 230 units tall) and hides its legend while it has nothing to draw; the market-cap map collapses to its explanation (no filters or legend) when there are no estimates (292 to 192px at 1280, 559 to 371px at 380); winners, losers, pinned and most-active tile rows fade at the right edge while more tiles are out of view.
+- **Fixes from the data-integrity review of the Windows code:** importing holdings from a Folio export or old database now records them in the portfolio activity ledger (before, a later trade or split on an imported holding was refused as "differs from its activity history"); the first live write of a new session no longer uses an older print as the previous close (the saved daily close is used instead); a live quote without volume keeps the saved bar's volume instead of showing 0, and without a previous close the old day change is cleared instead of sitting beside the new price.
+- **Not verified:** the installers and Windows launcher were not run on a Windows PC here; the three `hooks.test.mjs` protect-data tests fail only when the repo sits under /tmp.
+
+# December 10, 2026 — Batch 1: page contents, watchlist breadth, tidier panels
+
+- **On this page:** Portfolio and Technicals open with a jump list of their panels (collapsed on phones).
+- **Technicals:** new **Watchlist breadth** panel (`GET /api/breadth`): how many watched companies closed up or down on their latest back-to-back session, how many are above their 50-session average, and how many are at a 20-session high or low, each with the companies behind it. The readings table gains a "Show companies" filter (all, with 20+ sessions, still building history).
+- **Method notes:** ten analysis panels now show a one-line summary and keep their full method and caveats under "How this is worked out".
+- **Portfolio:** the "Share of change, pts" header no longer wraps to four lines, Month by month headers line up, holding names use the full column, and Month by month shows a loading line instead of popping in.
+- **Overview:** the chart opens on a held or watched company with a saved price when NVDA has none; intraday empty cells stay on one line; long unbroken headlines wrap inside their card.
+- **Tooling:** `verify.mjs --serve` keeps the isolated service with TEST data running for a look in a browser.
+
+# December 10, 2026 — New highs and lows, up and down sessions by holding
+
+- Technicals: **New highs and lows** lists watched companies whose latest saved close is above (or below) every other close in their last 20, 60 or 250 saved sessions, under the longest of those, with the previous high or low and its date (`GET /api/extremes`). Sessions with no saved close are not counted or filled in.
+- Portfolio: **Up and down sessions by holding** counts each holding's up, down and unchanged sessions over the past year, with the average move each way and the best and worst session (`GET /api/portfolio/up-down`). Only changes between back-to-back saved sessions count.
+- Read-only, no schema change, no new dependency. Not checked against real holdings or real prices.
+
+# December 7, 2026 — Opening gaps and biggest moves skip missing sessions
+
+- **Opening gaps**, **Biggest single-session moves** and **How your holdings move with SPY** no longer count a change across a missing weekday as one session: when any symbol has a saved session date between the two bars (or they are more than 4 calendar days apart), the change is skipped. Same rule as the two new panels below. A weekday with no saved bar for any symbol still can't be told from a holiday.
+
+# December 7, 2026 — Your holdings' biggest days, how jumpy each company is now
+
+- Portfolio: **Your holdings' biggest days** lists the five largest rises and falls in the value of today's quantities over the past year, with SPY over the same two dates (— when either SPY close is missing). A change counts only between back-to-back sessions where every holding has a close; a session date saved for any symbol in between, or more than 4 calendar days, breaks it.
+- Technicals: **How jumpy each company is now** compares each watched company's typical daily move (standard deviation of its last 20 unbroken daily changes) with the same reading over its past year: now, usual (median), past-year low to high, and the share of readings below now. Companies with fewer than 120 readings or closes more than 4 days behind are left out.
+- Both read saved closes only and fill nothing in. Checked: pytest, node tests, type check, build, 1280/380 audit in both themes. Not checked against real holdings or real prices.
+
+# December 7, 2026 — Unusually wide sessions, how holdings move with SPY, gap sources
+
+- **Technicals:** "Unusually wide sessions" ranks watched companies by their latest saved session's high-to-low range against their own average over up to 20 earlier sessions (`GET /api/ranges`). Bars with no recorded high and low are skipped; at least 15 earlier sessions are needed.
+- **Portfolio:** "How your holdings move with SPY" shows each holding's beta to SPY and correlation with it over the last year of saved closes (`GET /api/portfolio/sensitivity`), from returns between consecutive shared sessions at most 4 days apart. Fewer than 60 such sessions shows "—". Describes the past only; not a forecast.
+- **Opening gaps:** each row now names the price feed its bars came from, and dates no longer wrap at their hyphens.
+- Read-only; no schema change, new data source or dependency. Full suites and UI audit below. Not seen with real price history.
+
+# December 5, 2026 — Opening gaps, biggest single-session moves, month by month
+
+- **Technicals:** "Opening gaps" lists watched companies whose latest saved session opened furthest from the previous saved close (`GET /api/gaps`), with how the session went after the open. Bars with no recorded open (open, high, low and close all equal) and sessions more than 5 days apart are skipped.
+- **Technicals:** "Biggest single-session moves" lists the largest rises and falls from one saved close to the next over the last year (`GET /api/big-moves`). Closes are as the price source adjusted them, so a split it has not adjusted would show as a large move; sessions more than 5 days apart are skipped.
+- **Portfolio:** "Month by month" shows each calendar month's change for today's holdings and for SPY on the same saved closes (`GET /api/portfolio/monthly`). A month with no close in the month before starts at its first shared close and is marked. Today's share counts, so not a record of past performance.
+- Read-only; no schema change, new data source or dependency. Built by three agents in parallel; full suites and UI audit below. Not seen with real price history.
+
+# December 5, 2026 — What each holding added to the change
+
+- **Portfolio:** the per-holding table in "Your holdings vs SPY" gains an "Adds to total, points" column: each holding's value change over the shared dates as a share of the portfolio's first value, so the column adds up to the portfolio's change. Rows are now ordered by that contribution. Same saved closes and today's share counts as before; "—" when an older service sends no figure. No new data, schema or dependency.
+- Checked: 5 backend tests (the rows add up to the total) and 5 node tests; full suites and UI audit below. Not seen with real holdings.
+
+# December 5, 2026 — Each holding vs SPY
+
+- **Portfolio:** the "Your holdings vs SPY" panel now lists each holding's change over the same first and last dates as the totals, with its gap to SPY in percentage points (shown when you hold two or more). Rows come only from saved closes on those two dates, which every holding has by construction; nothing is filled in.
+- **Largest fall:** the same panel shows the largest peak-to-trough fall for your holdings and for SPY between the shared closes in the range. Only those closes count, so a fall inside a gap is not seen.
+- **Audit:** the verify script now also seeds labelled test SPY closes in its temporary data folder, so the panel and table are seen populated.
+- Checked: 5 backend and 5 node tests; full suites and UI audit below. Not seen with real holdings or real SPY history.
+
+# December 5, 2026 — Your holdings vs SPY
+
+- **Portfolio:** a new panel compares the price change of your current holdings with SPY over 1 month, 3 months or 1 year (`GET /api/portfolio/vs-benchmark`). Both numbers cover the same dates: the first and last dates in the range where every holding and SPY have a saved close. Closes are as your price source adjusts them (Alpaca: dividends and splits; Massive: splits only) and at today's share counts, as the panel says; it is not a record of past performance. Missing data shows a reason, never a number.
+- **Daily prices:** SPY now rides the existing paced daily-history queue after your own tickers and the sector funds, from the provider you already use. No new data source, schema change or dependency.
+- Checked: 3 backend tests (same-date window, reasons, validation and route) and 3 node tests; full suites and UI audit below. Not seen with real holdings or real SPY history.
+
+# December 5, 2026 — Deepest falls in the last year
+
+- **Technicals:** a new panel lists the watched companies with the largest peak-to-trough fall in their saved daily closes over the last year (`GET /api/drawdowns`), with the peak and trough dates and closes, and where the latest close stands against the year's high. Needs at least 60 saved closes; a company whose newest bar is older than the newest of all is left out; missing sessions are not filled in (the panel says a fall inside a gap can be missed). Nothing on an old service. Read-only; no schema change or dependency; no advice wording.
+- Checked: 5 backend tests (fall and peak, rise-only, short/stale/unwatched, bad closes, limit and route) and 3 node tests; full suites and UI audit below. Not seen with real price history.
+
+# December 5, 2026 — What moved your portfolio today
+
+- **Portfolio:** a new panel ranks held positions by how many dollars they moved the portfolio today, with each move as "pts" of the portfolio's value before today and a priced-holdings total. Holdings with no price change yet are counted and left out (pts are then not shown), never guessed. Sold and archived names are ignored. Uses only the quotes and positions already in the snapshot; no new data, schema or dependency.
+- Came from a short research pass on what popular trackers offer (Stock Events, Sharesight, Yahoo Finance, Delta, Simply Wall St). A dividend income screen ranked first but needs a dividend feed that is not confirmed free, so it is not built.
+- Checked: node tests for the ranking, points and missing-price handling; full suites and UI audit below. Not seen with real holdings.
+
+# December 5, 2026 — Volume vs average, close streaks, coverage gaps
+
+- **Technicals:** "Volume vs 20-session average" ranks watched companies by the latest session's volume over its 20-session average (highest or lowest first; "—" when the ratio is missing). "Close streaks" lists companies with 2 or more higher or lower closes in a row (`GET /api/streaks`); only companies whose newest bar is the newest of all are listed, so a stale series is never shown as current.
+- **Events:** "Coverage gaps" lists watched companies with no saved news or filings in 7, 14, 30 or 90 days, or none at all (`GET /api/coverage/quiet`). Scheduled calendar items and earnings dates do not count as news. It is a coverage view, not a signal.
+- Read-only, no schema change, no new dependency. Streaks and Coverage gaps show nothing on an old service.
+- Checked: new backend tests (7 + 3) and node tests (5 + 4 + 2); full suites and UI audit below. Not seen with real price history.
+
+# December 5, 2026 — Settings, search and backup fixes
+
+- **Settings:** saving General preferences no longer reverts a price feed you just saved on the Market data tab (the form posted a stale copy of every setting). Quiet hours reject non-ASCII digits; the SEC contact identity must be printable latin-1 text (a CJK name or a NUL saved fine but made every SEC request fail).
+- **Import:** an import that changes the price feed now clears cached quotes and resets the live collector, the same as saving the feed by hand.
+- **Search:** ticker, event and alert search matches non-ASCII letters in any case (`NESTLÉ` finds "Nestlé"); `%` and `_` are plain characters.
+- **Backups:** a future-dated `folio-YYYYMMDD` file no longer pushes real backups out of the 7 kept.
+- Checked: new `tests/test_settings_audit.py` (fails without the fixes). The Settings form change is type-checked and in the UI audit, but not clicked through with a real feed change.
+
+# December 5, 2026 — Mute a company for a few days
+
+- Alerts by company now has a "Mute for" choice (until I unmute / 1 day / 7 days / 30 days). A timed mute ends by itself and the Muted list shows "AAPL until Dec 12". Muting again with another choice changes the end.
+- **Service:** `POST /api/alert-mutes` takes an optional whole number `days` (1-365). New nullable column `alert_mutes.until` (additive; added only when missing). Timed mutes are not exported, because they are short-lived; permanent mutes still are.
+- Checked: pytest 646+ and node tests, tsc; a test covers bad `days`, ending, export and re-muting. Not checked: the control with a real timed mute on screen beyond the audit's presence check.
+
+# December 5, 2026 — CSV and holdings input fixes
+
+- **Technicals CSV:** the column titles "+DI 14" and "-DI 14" no longer get a stray apostrophe (the formula guard now covers data cells only; a company name starting with + or - is still guarded).
+- **Watchlist CSV import:** a file starting with a byte-order mark (Folio's own CSV export does) is read correctly through the service instead of failing on the first header.
+- **Tickers:** non-ASCII letters are refused instead of case-folding into another ticker (`ß` became `SS`, `ſ` became `S`) in CSV import, adding a ticker and saving a holding.
+- **Holdings:** a share count below 0.000001, or a text like `1e-400` that rounds to 0, is refused. Before, `1e-400` silently removed the holding and 1e-9 saved a holding that showed as 0 shares. An explicit 0 still removes it.
+- Checked: pytest 646 passed, node 417 pass, tsc clean; a test for each. Left alone: the delimiter guess counting characters inside quotes on a headerless file (rare), and download filenames using the UTC date. No screen change, so no UI audit.
+
+# December 5, 2026 — "Rules that fired" panel, alerts-by-rule endpoint and alerts guide
+
+- **Rules that fired (Alerts):** a panel under "Alerts by company" listing, for the last 30 days, each rule that raised alerts, how many, and when last. It only counts alerts where one rule is known (see the entry below), so filings, news and reminders are not in it; the panel says so. It hides itself on an older service.
+- **Service:** `GET /api/alerts/by-rule?days=30` (read-only, 1-365 days) returns `{days, rules:[{rule_id, rule_text, count, latest_at}]}`.
+- **Docs:** new `docs/ALERTS.md` explains where alerts come from, rules, the mute/cooldown/duplicate order, `alert_sources`, read/snooze, push, what export/import carries, and known limits. Written from the code by one agent; I spot-checked it.
+- Built with /team: three agents (backend, panel, docs) on separate branches, merged without conflicts.
+- Checked: pytest 644 passed, node 416 pass, tsc clean. Not checked: the panel with real rule-raised alerts (audit data has none, so it shows its empty line).
+
+# December 5, 2026 — Alerts say which rule raised them
+
+- An alert now shows "Rule: price above 101 · NVDA" in its header when exactly one of your rules raised it. This was the "rule that fired" view listed as not built.
+- **When it shows:** live price crossings, and daily-close crossings where one rule matched. Alerts from filings, news, calendar reminders and older saved alerts show nothing, because Folio does not know which rule it was and will not guess. Several rules crossing at once also show nothing.
+- **How:** new table `alert_sources` (additive); the text is saved when the alert is made, so it stays right if the rule is later edited or deleted. The alert tables themselves are unchanged.
+- Checked: pytest and node tests (live-crossing test and a direct test), tsc. Not checked: on screen with real alerts (audit data has no rule-raised alerts).
+
+# December 5, 2026 — Muted companies travel with the export
+
+- Export files now include the muted companies (`alert_mutes`). Importing adds mutes for tickers on this monitor, reports the rest as skipped, and never un-mutes a company that is already muted here. A preview writes nothing and says how many would be muted.
+- Checked: pytest and node tests (a round-trip test for export, preview, import and a bad value), tsc. Not included: reading mutes from an old database file; no screen change, so no UI audit.
+
+# December 5, 2026 — Mute a company's alerts
+
+- **New:** on Alerts, "Alerts by company" has a Mute / Unmute button per company, and a "Muted" list below it. While a company is muted Folio creates no new alerts for it (rule crossings, filings, news, company events). Alerts already saved stay, and unmuting lets new ones through again. This was the "per-company mute" listed as not built earlier.
+- **How:** new table `alert_mutes` (additive, `IF NOT EXISTS`), `GET/POST /api/alert-mutes`. Only tracked tickers can be muted. Against an older service the buttons stay hidden.
+- Checked: pytest 636 passed (new test for mute, unmute and unknown ticker), tsc clean. Not included: mutes are not part of the data export/import yet; a muted company's missed alerts are not queued for later.
+
+# December 5, 2026 — Report times and alert thresholds accept plain digits only
+
+- **Scheduled reports:** a time typed with non-ASCII digits (e.g. `1١:00`) used to pass validation and made a second slot key for the same clock time, so the same report could run twice. Times now take 0-9 only.
+- **Alert rules:** a threshold sent to the API as `'٥'`, `'1_0'` is refused instead of being read as 5 or 10 (the screen already sends numbers). A macro reminder rule can only apply to all companies; one saved on a single ticker never fired.
+- Checked: pytest 635 passed, node 411 pass, tsc clean; a test for each. No screen change, so no UI audit.
+- Looked at and left: a price crossing can raise both a live alert and an end-of-day alert, and a same-day up-down-up crossing makes one alert. Both are alert-design choices, not clear bugs.
+
+# December 5, 2026 — Move-your-data errors, Unicode saved search, macro alerts, numeric private URLs
+
+- **Move your data:** a refused import now lists the first few problems ("positions AAPL: …") instead of only "The import has problems". "That file was not found on this computer" no longer says the service is too old; only the router's own "Not found" does.
+- **Saved web search:** names with non-ASCII letters (Ørsted, Éxample) now match; SQLite's `lower()` only folds ASCII, so both sides use the same Unicode case-fold (new SQL function `folio_casefold`, no schema change).
+- **Alerts by company:** macro reminders (symbol `MACRO`) are counted as "no company" instead of a company row with a dead button.
+- **Source URLs:** `https://127.1/`, `https://2130706433/`, `https://0x7f.0.0.1/` and trailing-dot hosts (`localhost.`) are now refused as private.
+- Checked: pytest 633 passed, node 411 pass, tsc clean; new tests for each. Not checked: the import-problems text on screen with a real refused import; not yet published or built as an installer.
+
+# December 4, 2026 — Financials chart says what the cash-flow trend plots
+
+- For operating cash flow and capital expenditures the quarterly trend only has first-quarter points (later 10-Q figures are year-to-date). The chart caption now says that, instead of "Latest N reported quarters".
+- Checked: tsc clean. Not checked: on screen (audit data has no SEC facts); not yet published to the desktop artifact or built as an installer.
+
+# December 4, 2026 — Earnings reactions use New York market hours; insider counts say what they cover
+
+- **Earnings reaction:** whether a report came before or after the 4:00 pm close, and which calendar day it belongs to, are now judged in New York time. They used your display timezone, so with Los Angeles or Tokyo selected a 4:30 pm ET report could be treated as pre-close and the reaction would leave out the after-hours move.
+- **Insider activity:** a note under the cards says how many Form 4 filings have no structured rows saved and how many rows beyond a filing's first 8 are not counted, so "Code P / S rows" is no longer read as a full count.
+- **Your positions in context** now reads the completed-daily-bar readings it is labelled with (it included the live quote's provisional bar).
+- **Concentration warning** no longer says "30.0% … above your 30% limit": a weight that rounds to the limit is not reported.
+- Checked: pytest 633 passed, node 409 pass, tsc clean, UI audit 120 screens with no problems.
+- Not checked: the earnings and insider notes on screen (audit data has no earnings events or Form 4 rows); no test for the New York-time change because that code lives in a component file. Left alone: the Financials quarterly cash-flow chart spaces points evenly although only first quarters are kept; positions-panel price dates.
+
+# December 4, 2026 — Holdings CSV download is dated
+
+- The "Export holdings CSV" button saves `folio-holdings-YYYY-MM-DD.csv` (it always saved `folio-holdings.csv`, ignoring the service's dated name). The date is the browser's UTC date.
+- Checked: tsc clean. Not checked: the download in a browser; not yet published to the desktop artifact or built as an installer.
+
+# December 4, 2026 — Export every Technicals reading as CSV
+
+- **Technicals:** "Export readings CSV" saves the companies currently shown (your search, group and sort applied) with every reading: RSI, MACD and signal, SMA 20/50, 52-week average and distance, range, 21/63-session returns, volatility, ATR, Bollinger %B and width, ADX with +DI/-DI, drawdown. A reading the service could not compute stays an empty cell; names that start with `=`, `+`, `-` or `@` are neutralised.
+- Checked: pytest 633 passed, node 408 pass, tsc clean, UI audit 120 screens with no problems (it asserts the button is there).
+- Not checked: opening the file in Excel or Sheets; the layout at 380px was looked at in the audit screenshot (the two buttons sit side by side under the heading without overflow).
+
+# December 4, 2026 — Technicals table columns sort
+
+- **Technicals:** click a column heading (Company, RSI, 52-week range, 21d return, volatility, ATR, Bollinger %B, ADX, drawdown) to sort. First click is largest first, then smallest first, then back to the default order. Companies with no reading for the column always stay at the bottom, never ranked as zero. The sort is per visit and is not saved.
+- The UI audit now includes the Technicals screen (it was never audited before) and asserts the headings are sort buttons: 120 screens, no problems.
+- Checked: pytest 633 passed, node 407 pass, tsc clean; I looked at the 1280px light heading row.
+- Not checked: clicking the headings in a browser; the sorted order with real indicator values (the audit data has too little history to compute them, so every row shows "Building history").
+
+# December 4, 2026 — Tickers in Week ahead, Groups today and Upcoming open the company
+
+- **Week ahead** chips, **Groups today** best/worst tickers and **Upcoming for your holdings** now open the company window, like other ticker lists. Symbols you do not track (and events without a symbol) stay plain text, so nothing is a dead button.
+- Checked: pytest 633 passed, tsc clean, UI audit 116 screens with no problems; the audit now asserts the Groups today tickers render as buttons (they do).
+- Not checked: clicking each list in a real browser; Week ahead and Upcoming links on screen (audit data may have no saved events there).
+
+# December 4, 2026 — Value-over-time names the holdings behind gaps and exports CSV; T / U / F go-to keys
+
+- **Value over time:** under the chart, a line names which holdings have no saved close on the gap dates (top 3, most dates first), taken from what the service already reports. A new "Export this range as CSV" button writes date, value and the holdings without a close; gap dates keep an empty value, nothing is filled in.
+- **Keyboard:** T opens Technicals, U Updates and F Financials (when no field is focused). The key list and the shortcut help now share one list (`src/shortcutKeys.ts`), so they cannot drift apart.
+- Checked: pytest 633 passed, node 406 pass, tsc clean, UI audit 116 screens with no problems.
+- Not checked: the gap line and CSV button on screen (the audit data has no gap dates, so the line does not render there); pressing the new keys in a real browser.
+
+# December 4, 2026 — Heatmap CSV, access-key, quiet-hours and holdings-export hardening
+
+- **Heatmap CSV export** now neutralises company names and groups that start with `=`, `+`, `-` or `@` (it was the one export without the guard); it shares `cell()` with the market-screen export.
+- **Access key:** a key with a non-ASCII character (a smart quote or non-breaking space from pasting) now gets "The access key is incorrect." and counts toward the lockout, instead of a Python error text.
+- **Quiet hours** sent through the API must be `HH:MM` with two digits; `8:0` used to be saved and inverted the window for push.
+- **Holdings CSV** no longer shows float noise in cost basis (`0.30000000000000004`).
+- **Startup:** `FOLIO_AUTO_BACKUP_KEEP` or `FOLIO_SLOW_REQUEST_MS` set to a Unicode digit such as `²` no longer stops the service from starting.
+- Checked: pytest 633 passed, node 404 pass, tsc clean, UI audit 116 screens with no problems; the new tests fail without the fixes.
+- Not checked: opening the exported CSVs in Excel or Sheets; a real pasted key. Left alone: desktop-notification cursor uses the browser clock (lower confidence, not proven); the holdings button still saves as `folio-holdings.csv`, not the dated name.
+
+# December 4, 2026 — Web Push no longer stalls behind old alerts; notes and Technicals say what they show
+
+- **Web Push:** delivery took the 100 oldest unread alerts and only then skipped ones already sent. A new device marks every existing alert as sent but leaves them unread, so with 100+ unread alerts new ones were never pushed. The "already sent" filter is now in the query.
+- **Folio note badge** says "Saved" only for what the service holds, not for text you have typed.
+- **Technicals table headers** now say "20d volatility (annualized)", "ATR (14) / price" and "20-session drawdown", matching the company window.
+- **Dates on notes and search rows** use your timezone instead of the UTC date (a note saved at 8:30 PM showed tomorrow's date).
+- **Notes export** quotes each note, so note text cannot create fake `## TICKER` sections, and shows a readable UTC time.
+- Checked: pytest 632 passed, node 403 pass, tsc clean, UI audit 116 screens with no problems; the new push test fails without the fix.
+- **Also:** the private-notes export from this browser quotes note text like the service export, and Options Lab says when an over-budget position makes the "pulls ahead" counts compare different dollar amounts.
+- Not checked: real Web Push to a real device; the new badge, date and over-budget states on screen (audit data does not trigger them).
+
+# December 4, 2026 — Countdown chips for FOMC/BLS dates, "5% or more" and movers say what they cut
+
+- Event countdown chips for date-only events (FOMC, BLS, featured dates) now count to the event's own calendar date. For a Los Angeles time zone the chip said "Today" the day before the event.
+- Technicals "Moves of 5% or more": the three names shown are now the biggest moves (they were the first three alphabetically), with "+N more".
+- Market Screen movers: the 5 gainers / 5 losers are labelled "showing the biggest 5 of 8 gainers" when more exist. The service returns `gainers_total` and `losers_total` (additive).
+- Checked: tsc, build, 630 Python and 402 node tests, 116-screen UI audit with no problems. Not seen on screen: the countdown fix and the new notes (test data has fewer than 6 movers and no LA-zone date-only events).
+
+# December 4, 2026 — Portfolio and market pulse: mixed-session prices flagged, date and sign fixes
+
+- Portfolio coverage line: when the oldest holding price is two or more days older than the newest, it now adds "oldest price is from YYYY-MM-DD, so totals mix sessions". Before, "Today's change" could net a week-old move against yesterday's and show "2 of 2 priced" with no warning. The service also returns `newest_price_at` (additive).
+- Market pulse "Latest close" no longer shows the next day when the browser and the Settings time zone differ (a calendar date is now formatted as a date, not as a moment).
+- A change under half a cent of a percent no longer prints "+0.00%" or "-0.00%"; it prints "0.00%", matching the dollar cell beside it.
+- Not changed: a holding priced from an old daily bar is still not counted in "N priced from a quote that is no longer current" (that count is for live quotes only).
+- Checked: tsc, build, 630 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the mixed-session note (test data prices are all recent).
+
+# December 4, 2026 — Company readings: stray "?" fixed, ADX wording, chart readout, honest technicals copy
+
+- The MACD readings showed "$0.40 ? above signal" (company detail) and "Above signal ? hist $0.25" (Technicals table): the lost "·" separator is back.
+- "ADX needs 27+ sessions" is now 28+ (the indicator returns nothing below 28).
+- Chart screen-reader readout in daily ranges now compares each bar with the previous bar, like the visible header, instead of the newest bar's previous close.
+- The Technicals page said readings use "completed daily bars"; it now says a newer saved snapshot counts as today's bar, so readings can move during the session (that is what the service does).
+- Not changed: "52-week range" panel (365 calendar days, 20+ bars) vs the readings row (252 sessions); possible extended-hours bars in the 1D chart limit were not proven.
+- Checked: tsc, build, 630 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the chart readout (needs keyboard focus on a bar).
+
+# December 4, 2026 — Watchlist: archived names leave the counts and groups, tidier group names
+
+- Archived tickers no longer count in "Your watchlist N" / "Your companies N", no longer appear in the company lists, and a group whose only members are archived no longer shows in the sidebar or group dropdowns (they still appear under Settings → Archived tickers, and come back when restored).
+- Group names are trimmed and "AI" / "ai" are one group (first spelling kept) when a company is saved; older saved groups are not rewritten.
+- Saving a company now says what is wrong ("Use at most 25 groups", "Each group name needs 1 to 90 characters", company name) instead of one vague message.
+- If the group you were filtering by disappears (you removed it from its last company), the filter resets to All groups instead of showing an empty table.
+- Not changed: clearing a CIK still can't be done from the form (the background sync passes a blank CIK and would erase real ones); a stale "unverified" status can still come back on Restore in a rare archive → edit → archive sequence.
+- Checked: tsc, build, 630 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the group-reset and the archived-count change (test data archives nothing).
+
+# December 4, 2026 — Reports: honest counts, a document edit that stuck, a warning for thin reports
+
+- Saved reports, the investment diary and Saved documents are capped (80/100/100). They now show the true total ("80 of 96", "Showing the newest 100 of 105 entries") instead of looking complete.
+- Saving the same document text again with a different ticker used to keep the old ticker and still say "Document saved"; the new ticker now wins (a blank ticker never erases one).
+- Run now: when the report that was just saved is marked blocked or partial (no evidence), the card says so instead of only "Report saved".
+- The schedule API refuses a day of the month for reports that don't use one, and refuses removing it from reports that do.
+- Not changed: there is still no way to page back to reports older than the newest 80; old ones are kept in the database.
+- Checked: tsc, build, 627 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the new totals and the thin-report warning (test data has few runs).
+
+# December 4, 2026 — Alert inbox: unread alerts hidden by the default filter are now pointed out
+
+- The inbox opens on "Key developments", which hides price, RSI and volume alerts, so the header could say "1 unread" while the list showed "No alerts match this view". The heading now adds "N unread outside Key developments — show all alerts" (one click switches to All alerts).
+- Checked: tsc, build, 624 Python and 401 node tests, 116-screen UI audit with no problems; the audit now asserts the hint renders (test data has unread price alerts).
+- Not changed: which alert kinds count as "key" (a design choice).
+
+# December 4, 2026 — Alert rules: no zero thresholds, no duplicates, no silent no-op alert actions
+
+- New alert rules for price above/below, volume and daily move must have a threshold above zero. A daily-move rule at 0 alerted on every ticker every day.
+- The service now refuses a rule that duplicates an existing one (same signal, target and threshold), including from the company-page alert form that skipped the check. A caller-supplied id can no longer turn an existing rule (e.g. the built-in macro rule) into another alert type.
+- Older rules already saved are never re-judged: switching one off, or deleting it, still works even if it has a zero threshold or a twin.
+- Mark read / snooze on an alert that no longer exists now says "Alert not found" instead of reporting success.
+- Not changed (design calls): rules on unconfirmed/sold/archived tickers are still allowed (they can never fire until confirmed); the header unread badge still counts alerts that the default "key" inbox filter hides.
+- Checked: tsc, build, 624 Python and 401 node tests, 116-screen UI audit with no problems (its test-data seeding hit the new duplicate refusal and now skips duplicates of built-in rules). Not seen on screen: the new rule error messages.
+
+# December 4, 2026 — Watchlist CSV import: more file shapes, honest counts
+
+- Semicolon- and tab-separated files (common spreadsheet exports) now import; before, every row was "Invalid ticker".
+- More ticker header names are recognised ("Tickers", "Symbols", "Ticker Symbol", "Stock Symbol", "Code"); a "Tickers" header was previously imported as a company called TICKERS.
+- The problem count shows the real total with "first 50 shown" instead of stopping at 50.
+- A ticker that is archived or sold is skipped with that reason (and a pointer to Archived tickers), not "already on this monitor".
+- Removing a holding (quantity 0) now says "Holding removed" instead of "Holding saved".
+- Not changed: an average cost of 0 is still accepted (could be gifted shares); say if it should be refused.
+- Checked: tsc, build, 619 Python and 401 node tests, 116-screen UI audit with no problems (see commit). Not seen on screen: the new toast and the "first 50 shown" text.
+
+# December 4, 2026 — Calendar filter: saved categories that no longer exist no longer blank the calendar
+
+- If this browser's saved calendar category filter held only ids Folio no longer has, every event was hidden. It now falls back to all categories. A deliberately empty filter (everything unchecked) is still respected.
+- Checked: tsc, build, 617 Python and 401 node tests, 116-screen UI audit with no problems. Not seen on screen: the stale-id case (no audit data stores one).
+
+# December 4, 2026 — Saved views, reading list and sidebar pins: no more silent limits
+
+- Sidebar "Pinned companies" no longer counts or blocks on pins for companies that were removed or renamed (a "12/12" badge with no rows).
+- News search is limited to 240 characters; longer text could be saved in a view and then dropped when Folio reloaded.
+- Reading list: when it holds 100 stories, saving another now says it is full instead of quietly dropping the oldest.
+- Saved searches: need 2+ characters and an exact duplicate (name, text, scope) is refused with a message.
+- Source health and Alert cooldowns now take part in Settings search like the other sections.
+- Checked: tsc, build, 617 Python and 401 node tests, 116-screen UI audit at 1280/380 dark and light with no problems. Not seen on screen: the full-list message and the duplicate-search message (no audit data fills them).
+
+# December 4, 2026 — UI review follow-ups: links, phone header, visible breadth date
+
+- "Open original source" in Saved documents is now underlined and green like other links, with a larger tap area on phones.
+- Market Screen Winners/Losers header: on phones the longer "older price, not ranked" sentence gets its own line instead of a 60px column.
+- The Up/Down/Flat chip now shows its "as of" date as text (not only a hover tooltip).
+- Empty-state wording no longer says "form on the left" (on a phone it is above).
+- Checked: tsc, build, suites and the 116-screen UI audit pass. The UI audit now also asserts that the "Open original source" link and the "older price … not ranked" note actually render (test data has both); their look at 380px was not inspected by eye.
+
+# December 4, 2026 — Review follow-ups: Treasury keeps good rows, FOMC rollover is stricter, a date-proof test
+
+- Treasury yield poll: if this year's CSV has data but last year's fetch fails (early January), the good rows are kept instead of falling back to the page that shows no rows.
+- FOMC: only a two-month cell ("Jan/Feb", "Dec/Jan") can end in the next month; a malformed single-month cell like "Jan 31-1" is skipped. New tests for the December→January rollover.
+- The bad-minute test no longer depends on a fixed 2027 date (it would have passed without checking anything after January 2027).
+- Checked: data-integrity review of the last 16 commits found no invented data, schema change, user-data write or buy/sell wording; full suites and the UI audit pass.
+
+# December 4, 2026 — Financials explains blank quarterly cash-flow cells
+
+- Quarterly view now says why later quarters of cash-flow rows can be blank: 10-Q cash-flow facts are year-to-date, only three-month periods are shown, and Folio does not work out missing quarters.
+- Checked: tsc, build, suites and UI audit pass. Wording only; no numbers changed.
+
+# December 4, 2026 — Honest labels on Market Screen, Options Lab, Financials and Geopolitics
+
+- **Market Screen**: a move that rounds to zero shows as "0.00%" instead of "+0.00%" / "-0.00%" (same as the sector breakdown). Winners/Losers now say how many tracked names have an older price and are not ranked.
+- **Options Lab**: when the reference price comes from a live snapshot it reads "Latest saved price · Dec 4, 10:59 AM" instead of "Daily close · 2026-12-04T15:59:48…".
+- **Financials**: if the last SEC refresh failed the pill says so, instead of "Awaiting first SEC refresh" (which suggested nothing had ever loaded).
+- **Geopolitics & policy**: when more than 40 stories match, it says "Showing the newest 40 of N"; the empty message differs between "nothing saved yet" and "nothing matches the filters".
+- Checked: tsc, build, full suites and the UI audit pass. Not checked on screen: the new notes themselves (the audit data has no older-priced names, failed SEC refresh, or more than 40 stories).
+- Reported but not changed: quarterly cash-flow rows are blank after Q1 because SEC 10-Q cash-flow facts are year-to-date and Folio will not invent quarters; a one-line explanation there would help.
+
+# December 4, 2026 — Timezone box suggests real zone names
+
+- Settings › Timezone is still a free-text box, but now offers the browser's list of real zone names (for example America/New_York) as you type, so a typo is less likely. The box still accepts anything the service accepts.
+- Checked: new node test (never throws, empty when the browser has no list); tsc, build, suites and the UI audit pass. Not checked: how the suggestion dropdown looks in each browser (it is the browser's own control).
+
+# December 4, 2026 — Reminder setting keeps a custom value; breadth chip shows its date
+
+- Settings › "Remind me before confirmed events": a value set outside the four presets (for example through the API) showed a blank box. It now shows "Custom: 48 hours before" and keeps the value.
+- The Up/Down/Flat chip's tooltip now includes the date of the prices it is based on.
+- Checked: new node test for the chip date; tsc, build, suites and the UI audit pass (the audit data uses a preset reminder, so the Custom option itself was not seen on screen).
+
+# December 4, 2026 — Removed feeds can be undone; each feed shows when it was last checked
+
+- Settings › News & sources: removing a feed now shows "Feed removed. Undo" (same toast as rules and events). Undo re-adds the feed with its saved label; a feed that was paused comes back enabled. The old stories already saved from the feed were never deleted.
+- Every working feed shows "Last checked …" (or "Not checked yet"), not only paused ones.
+- Checked: tsc, build, full suites and the 116-screen UI audit pass. Remove → Undo → feed back is now part of the UI audit (a labelled test feed in the throwaway data dir) and passes in dark/light at 1280 and 380.
+
+# December 4, 2026 — Small clarity fixes: holdings without a price, 52-week basis, backup times, document list
+
+- **Allocation** now names the holdings that have no price ("2 holdings have no price and are not counted (ABC, XYZ)") and shows the oldest price date.
+- **52-week range** says what it is based on ("Based on 25 saved daily bars · as of Dec 3, 2026"), so a short history is not mistaken for a full year.
+- **Local backups** list times in the Settings timezone like the rest of the app.
+- **Saved documents** (Research › Documents & diary) show an empty message, "General" when no ticker was given, and an "Open original source" link when a secure link was saved.
+- **Events › Calendar coverage** uses plain words ("Connected", "Partly available") instead of raw status codes.
+- Checked: new node tests; full suites (615 pytest, 399 node, tsc, build) and the 116-screen UI audit pass. Not checked: appearance with a real long history of backups or documents.
+
+# December 4, 2026 — Feed items dated only with dc:date are kept
+
+- RSS items that carry their date only as `<dc:date>` (common on older publishers) were skipped without any message. They are now read. Items with no readable date at all are still skipped, never given a made-up date.
+- Checked: new test in `tests/test_ical_zone_and_times.py`; full suites and UI audit pass. Not checked: whether any of your configured feeds actually use `dc:date`.
+
+# December 4, 2026 — Amazon and Reddit event pages say when they can't be read
+
+- Both investor pages now fill their event list with JavaScript, so the page Folio downloads never contains events. Amazon quietly showed a healthy "no events" source; Reddit showed a vague parse error. Both now say "loaded by JavaScript, so Folio cannot read them from the page". No events are invented. Checked on copies of today's live pages (both give the new message) and with a test; pages that do list events still parse.
+- Found, left as is: companies that file in other currencies (Cameco in CAD, ASML in EUR) show no financial facts, because Folio only reads USD figures and will not relabel other currencies as dollars. Broadcom's and GDELT's pages could not be fetched here, so were not checked. SEC filings, Form 4s, 45 issuers' filing lists and ~20 RSS feeds parsed correctly on live data.
+
+# December 4, 2026 — Notes search finds accented tags and ignores punctuation noise
+
+- Searching notes for a tag like "café" found nothing (tags were matched as stored JSON text), while searching `[` or `"` matched every note. Notes and tags are now compared as real text, case-insensitively. Nothing stored was changed.
+- Checked: new `tests/test_notes_search.py` fails on the old code, passes now; full suites and the UI audit pass.
+
+# December 4, 2026 — FOMC meetings that cross two months are no longer skipped
+
+- The Fed page labels a meeting like January 31–February 1 as "Jan/Feb" with dates "31-1"; those were silently dropped. They now show as "January 31–February 1, 2027". Same-month meetings and their ids are unchanged.
+- Checked: new test in `tests/test_ical_zone_and_times.py`; a copy of today's live Fed page still gives the same titles. Not checked: a real cross-month meeting on the live page (none is published yet).
+
+# December 4, 2026 — Treasury yield curve reads Treasury's official CSV again
+
+- Treasury's TextView page now builds its table with JavaScript, so the parser saw no rows and the Treasury source could never save evidence. The poll now reads Treasury's own CSV export (same par-yield columns) first, with the old page as fallback. Rows without a value are still skipped, never filled.
+- Checked: ran the poll against the live Treasury CSV into a throwaway database — saved `treasury:yield-curve:2026-12-03` (10-year 5.08%). New tests in `tests/test_ical_zone_and_times.py`. Not checked: behaviour on the first trading days of January (falls back to last year's file); never tried against your real service.
+
+# December 4, 2026 — BLS calendar was empty; bad times and null news fields no longer abort a poll
+
+- **BLS release calendar**: the live feed labels its times `TZID=US-Eastern`, which is not a standard zone name, so every release (CPI, jobs, …) was silently dropped and the source showed "unavailable". `US-Eastern/Central/Mountain/Pacific` now map to the real zones (issuer iCal feeds too); other unknown zones are still refused. Checked on a copy of the live BLS file: 0 → 135 upcoming events.
+- **Announced times** like "8:75 a.m." no longer crash the feed poll (and block every item after it); the event is kept date-only.
+- **Massive news** with null `results`, `tickers` or a text `publisher` no longer loses the whole hourly batch.
+- Checked: new `tests/test_ical_zone_and_times.py` fails on the old code and passes now. Full suites: 609 pytest, 396 node, tsc, build and the 116-screen UI audit all pass.
+- Found but NOT changed: Treasury yield-curve page now renders its table with JavaScript (parser sees no rows; needs the site's `/api/rates` feed, unverified); "EST/PST" text in summer is read as local Eastern/Pacific time (issuers often mean that, so left); calendar poll rewrites `published_at` each cycle; notes search on non-ASCII tags; FOMC "Jan/Feb"-style month cells skipped.
+
+# December 4, 2026 — Updates "Up next" dates, shared feed addresses, unread count beyond 500, CSV row numbers
+
+- **Updates → Up next / Confirmed dates** formatted every event as a clock time in the device's zone and dropped a date-only event once midnight New York passed. A date-only event (FOMC, "(date only)" issuer dates) could show the previous day with an invented time. It now uses the same date logic as the Calendar: date-only events show "· date only" on the right day, and stay listed all day. Timed events use your Settings time zone.
+- **Connect a feed** with an address already saved for another company used to change that feed's label and report success. It now says "This address is already saved for <ticker>" and changes nothing.
+- **Unread alerts** badge, page title and the Updates tile counted only the newest 500 alerts, so older unread ones were missed. The service now sends an `unread_alerts` total (additive field) and the UI uses it. The alert list itself still shows the newest 500, as it says.
+- **Watchlist CSV import** error rows now carry the file's real line number even when the file has blank lines.
+- Files: `src/UpdatesDesk.tsx`, `src/App.tsx`, `src/types.ts`, `backend/server.py`, `backend/store.py`, `backend/insights.py`; tests `tests/test_round_shared_urls_unread.py`. No schema change.
+- Checked: 605 Python and 396 JS tests, tsc, UI audit 116 screens no problems; viewed the 1280px Updates "Up next". Not checked: a date-only event in a far-west device zone by eye (the shared calendar helper is already tested for it).
+
+# December 4, 2026 — deleted defaults stay deleted; stricter inputs; Bollinger in the technical filter
+
+- **Deleted defaults came back at every restart.** The two default Bollinger alert rules, the Macro and Nuclear-sector rules, and an official company feed you removed were all re-created at the next start. A default rule is now added only the first time (a `schema_migrations` marker); a removed feed's id and URL are remembered in a new small table `official_feed_suppressions` (additive) and not re-seeded. One-time effect on an existing install: a default rule you had already deleted before this update is added back once, then your next deletion sticks. Disabling a rule always persisted.
+- **Import** did not check that a name was text: `name: null` was saved as a company called "None". The validator now rejects it, like saving does.
+- **Alerts filter** "Price and technical alerts" now includes Bollinger-band alerts.
+- **Alert actions** (`/api/alerts/action`) now return an error for an unknown action or a missing/non-text id instead of "success"; `/api/alerts/stats?days=abc` gives a plain message.
+- **Export records** note now says it holds only the newest 500 alerts and no settings (holdings are in the instruments list).
+- Files: `backend/store.py`, `backend/server.py`, `backend/tracking.py`, `backend/extras.py`, `src/alertFilters.ts`, `src/App.tsx`; tests `tests/test_deleted_defaults_and_inputs.py` and one case in `tests/alert_filters.test.mjs`.
+- Checked: 602 Python and 396 JS tests, tsc, UI audit 116 screens no problems. Not changed: an unknown alert id still reports success (so bulk actions on alerts removed in the meantime keep working).
+
+# December 4, 2026 — four correctness fixes (stale 5D/1M movers, imported Bollinger choices, "-0.00", held-but-unverified)
+
+- **Movers 5D / 1M:** a company whose saved daily history stopped before the newest session (failed refresh, delisted) was listed as a current mover with its old change. It is now counted as "unpriced", like the 1D view already did.
+- **Import:** a saved export could not switch off the two default Bollinger alerts on a fresh install (they use a different rule id), so your choice was skipped. They now take your saved choice.
+- **"-0.00" / "-0.0%":** the Movers percent, the 52-week range ("-0.0% from high"), the holding Markdown copy and the value-history summary showed a minus sign on amounts that round to zero. They now use one shared rounding helper (`signedFixed`).
+- **Held company left unverified:** Edit company let you un-verify a company you hold shares in. That quietly stopped its price refresh and alerts while the portfolio kept counting the old price. The service now refuses and says to confirm the identity.
+- Files: `backend/rounds2.py`, `backend/migrate.py`, `backend/store.py`, `src/panelFormat.ts` and four `src/*Logic.ts` files; tests `tests/test_movers_stale.py`, `tests/signed_zero.test.mjs`, one case in `tests/test_migrate.py`. No schema change, no data touched.
+- Checked: 598 Python and 395 JS tests, tsc, UI audit 116 screens no problems. Not checked: the un-verify refusal message in the Edit company window by eye; real data.
+
+# December 4, 2026 — save and restore the things only this browser holds
+
+- Settings → Data & privacy → **This browser's saved items**: **Save to file** writes your private company notes, the saved-stories reading list, saved news views and pinned companies to one JSON file. **Restore from file** puts them back after a confirmation (it replaces what is in this browser) and reloads. Only those four known items are ever read or written; theme, sign-in and everything else are left alone, and unknown entries in a file are ignored.
+- Files: `src/browserDataLogic.ts`, `src/BrowserDataBackup.tsx`, `tests/browser_data.test.mjs`; one mount line in `src/App.tsx`; the privacy text now points to it. No service, schema or data-folder change.
+- Checked: 595 Python and 393 JS tests, UI audit 112 screens no problems (the audit confirms the button is present). Later the same day the audit gained a real round trip in headless Chromium (save a throwaway pin to a file, wipe it, restore from the downloaded file, reload, pin is back); it passes at 1280/380, dark and light.
+
+# December 4, 2026 — Data & privacy page now says what clearing browser data deletes
+
+- The "Where your data lives" panel said that clearing site data only resets view choices. Your private company notes, the News saved-stories reading list and saved news views are also stored only in the browser, so clearing site data deletes them. The text now says so and points to **Export notes** on the same page.
+- Not changed: the reading list and saved views still have no export of their own (only notes do). Say if you want one.
+- Checked: full audit (595 + 390 tests, 112 screens, no problems). Copy-only change in `src/DataPrivacySummary.tsx`.
+
+# December 4, 2026 — Overview watchlist follows your groups; pinned in search; News keys in the help
+
+- **Overview "Your watchlist":** the tabs were fixed seed names (Compute / Power / Nuclear) and the order favoured fixed seed tickers, so anyone whose groups differ saw dead tabs. The tabs now come from your own groups (first four, plus the active one) and the six rows are held positions first, then pinned companies, then your list order. The Watchlists page already used your groups.
+- **Ctrl-K search:** with nothing typed, your pinned companies are now offered first (marked "Pinned").
+- **Keyboard help (`?`):** lists the News list keys (J/K, O, S, M) that already worked.
+- Files: `src/overviewWatchlist.ts` (+ `tests/overview_watchlist.test.mjs`), `src/QuickSearch.tsx`, `src/ShortcutHelp.tsx`, mounts in `src/App.tsx`. No backend or schema change.
+- Checked: 595 Python and 390 JS tests, tsc, UI audit 112 screens no problems; the Overview screenshot shows the test data's own group tabs. Later the audit also pins a test company, opens Ctrl-K (the pinned company leads, marked "Pinned") and opens the `?` help (News keys listed), at 1280/380 dark and light; both pass and I viewed the 380px dark screens. Not checked: a real device.
+
+# December 4, 2026 — "Back up now" in Settings
+
+- Settings → Data & privacy → Local backups has a **Back up now** button. It saves one more snapshot beside the daily ones, named `folio-YYYYMMDD-HHMMSS-manual.sqlite3`, so you can take one before a bulk action or import. The newest 5 manual snapshots are kept; the daily ones (newest 7) are never touched by it.
+- It refuses, with a message, if the copy would leave under 1 GiB free, and if a backup was already made in the same second. It writes a temporary file first and only renames it into place when complete.
+- New route `POST /api/backups/now`; the listing and integrity check accept the manual names. No schema change, no change to your data.
+- Checked: new tests (`tests/test_manual_backup.py`) for naming, listing, integrity check, rotation, the free-space refusal and double-click; full audit clicks the button on a throwaway data folder.
+
+# December 4, 2026 — Watchlists and Portfolio remember your sort and filter
+
+- The Portfolio sort and filter and the Watchlists sort and filter now survive a reload (saved in this browser/app only, like the alert inbox filter). A saved value that is no longer valid falls back to the default.
+- Files: `src/persistedChoice.ts`, small constants in `src/portfolioTable.ts` and `src/watchlistUtils.ts`, four lines in `src/App.tsx`; `tests/persisted_choice.test.mjs`. No backend or schema change.
+- Checked: 591 Python and 388 JS tests, tsc, UI audit 112 screens no problems. Not checked: reloading in a real browser with a saved choice (the read/validate logic is unit-tested; the hook itself is not).
+
+# December 4, 2026 — edit an alert rule's threshold, block exact duplicate rules
+
+- Alert rules with a number (price, RSI, daily move, volume, drawdown) now have an **Edit** button: change the threshold in place instead of deleting and re-creating the rule. The number is checked against the same ranges the service enforces; the service still validates it.
+- Creating a rule that exactly matches an existing one (same signal, target and number) now shows "You already have this alert rule." and saves nothing.
+- Files: `src/RuleThresholdEdit.tsx`, `src/ruleEditLogic.ts`, `src/rule-edit.css`, mount lines in `src/App.tsx`; `tests/rule_edit.test.mjs`. No backend or schema change (`/api/rules` already upserts by id).
+- Checked: 591 Python and 386 JS tests, tsc, build, UI audit 112 screens at 1280/380 dark and light with no problems (the audit now opens the editor). Not checked: with real rules on a real device. Not yet in the published bundle or installers.
+
+# December 4, 2026 — populated-screen layout fixes (long titles, filters, contrast)
+
+The UI audit now seeds more labelled test data in its throwaway folder only (saved alerts, headlines with very long and unbroken titles, a sold sample company, extra alert rules, notes and documents), so populated screens are audited too (108 screens). It found real phone-width problems, now fixed:
+- **Company window:** a source link in "Saved source context" stuck out 6px past the dialog.
+- **Alerts and Updates:** very long or unbroken titles ran past the card edge; they now wrap. The Updates "Source type" select and "Full News archive" button no longer squash, News filters stack full width, and "Mark shown read" no longer breaks into three lines.
+- **Headings:** "Alerts by company" and Events "Company event inbox" match the other panel headings.
+- **Contrast:** the Reports "Offline" badge text is darker (about 6.6:1).
+
+Checked: 591 pytest, 384 node tests, tsc, build, 108-screen UI audit with no problems; Alerts (all) seen at 380px. Not checked: report runs (not seeded), the 1280px populated screens by eye, a real phone, real data.
+
+# December 4, 2026 — more phone-width fixes (Market Screen, Updates, text sizes)
+
+- **Market Screen:** opening Pinned tickers no longer makes the page scroll sideways; the More menu now stays inside the screen and closes with Escape or a tap outside (focus returns to the button).
+- **Updates:** the Source type select fits its panel with its arrow visible.
+- **Tap targets and text:** footer and "Source" links are at least 32px tall on a phone; about 60 more labels that were 7-10px are now 11px.
+- **Audit:** the UI audit now includes the Updates screen and Market Screen's Pinned and More states (92 screens) and fails if the More menu does not close on Escape.
+
+Checked: 591 pytest, 384 node tests, tsc, build, 92-screen UI audit with no problems; Pinned/More/Updates measured at 380px in a real browser. Not checked: screens that need data the sample set lacks (Reports sources, Earnings, web discovery, options table with real data), a real phone. Known cosmetic: the Updates "Full News archive" link wraps to three lines at 380px.
+
+# December 4, 2026 — phone-width (380px) fixes
+
+A phone-width audit found eight real problems; the fixes:
+- **Company window and Add company:** the title bar and Close button now stay at the top while you scroll, and the page behind no longer scrolls with the dialog.
+- **Mobile menu drawer:** closed, its links are no longer reachable by Tab; open, focus moves into it, Tab stays inside, and Escape closes it and returns focus to the menu button.
+- **Tables:** the sticky Company column is capped at 45% of the width and focused cells scroll clear of it.
+- **Events calendar:** tap anywhere in a day to select it (not only the small number); event chips become colour bars on a phone (the 8px text did not fit); weekday labels are 11px.
+- **Touch targets:** the alert on/off switch, section headers (summary rows), sort headers, chart range buttons and checkbox rows have at least a 32px tap area.
+- **Text:** about 150 labels that were 7-10px are now 11px on a phone. Inputs are 16px so iOS Safari does not zoom in on focus.
+
+Checked: 591 pytest, 384 node tests, tsc, build, 80-screen UI audit with no problems; drawer and dialog behaviour confirmed with Playwright at 380px in light and dark; Events seen at 380px. Not checked: a real iPhone or Android device, resizing across 760px with the drawer open, Market Screen, Reports, Updates, Technicals, Financials. Still small by design: inline text links, chart axis text, ticker-logo initials.
+
+# December 4, 2026 — Settings errors now show the warning icon too
+
+Errors raised on the Settings screens (push, background checks, feeds) went through the plain toast and showed the green check. They now use the same alert path as other errors: warning icon, alert role. Checked: tsc, 591 pytest, 381 node tests, 80-screen audit (no problems). Not checked: triggering a real Settings error on screen.
+
+# December 4, 2026 — keyboard and screen-reader fixes
+
+A keyboard-only audit in a real browser found five problems; all are fixed:
+- **Quick search** no longer lets Tab leave the dialog (hidden tabs were counted as focusable).
+- **News search box** and the **"no saved date" chips** on Events now show a focus ring (one used an undefined colour that cancelled the ring).
+- **Messages** ("Holding saved", errors) now sit in a permanent live region so screen readers announce them; failures use a warning icon and an alert role instead of the green check.
+- A **"Skip to main content"** link is the first stop when you press Tab.
+
+Checked: 591 pytest, 381 node tests, tsc, build, 80-screen UI audit with no problems; keyboard behaviour confirmed with Playwright in light and dark at 1280px (60 Tabs stay inside quick search; skip link moves focus to the main area). Not checked: a real screen reader, the new focus rings on real news/event data (tested on injected elements), 380px keyboard use. Not fixed: errors raised inside Settings still show the check icon.
+
+# December 4, 2026 — company window audited; footer buttons no longer run off the screen
+
+- The UI audit now opens a company window (at 1280px and 380px, light and dark), checks it for overflow, bright dark-theme surfaces, low contrast and clipped controls, and seeds one clearly labelled sample event ("Sample event (test data)") so the saved-dates panel shows content. The audit is now 80 screens.
+- That check found a real bug: at 380px the "Pin company" and "Copy summary" buttons in the company window's footer sat off the left edge. The footer buttons now wrap onto two rows.
+
+Checked: 591 pytest, 379 node tests, tsc, build, 80-screen UI audit with no problems; the footer seen at 380px in light mode. Not checked: the window with real news, notes or alerts; dark-mode footer by eye (the audit passes it).
+
+# December 4, 2026 — company at a glance, date gaps, alerts by company
+
+- **Company window > At a glance:** that company's upcoming saved dates (with countdown), its latest 5 alerts and unread count, and how many alert rules apply (symbol, group and all-company rules). Alert counts say they come from the latest 500 saved alerts.
+- **Events > "Companies with no saved upcoming date":** which watched companies have no future date saved, as chips that open the company. It says a missing date only means no connected source has confirmed one.
+- **Alerts > Alerts by company:** which companies your saved alerts cluster on (top 8: total, unread, latest), with the same 500-alert note. Companies open from the table.
+- A move that rounds to 0.00% now shows no sign.
+
+Checked: 591 pytest, 379 node tests, tsc, build, 76-screen UI audit with no problems; Events and Alerts seen at 380px in light and dark (Alerts by company shows its empty state because the audit's test data has no alerts). Not checked: the company window's new panel on screen, clicking the chips and buttons, real data.
+
+# December 4, 2026 — late-evening quotes counted in movers; bad input returns 400
+
+- **Movers, breadth and group performance** compared a live quote's UTC date with daily bars' New York dates, so a ticker whose last price printed after 7pm ET (winter) was counted as "unpriced" and dropped from averages. They now use the New York session day, as the screens already did.
+- **Bad input:** an event with a missing or non-text date, or an instrument with a non-text symbol or name, now gets a clear 400 instead of a 500 or a junk "NONE" ticker.
+
+Checked: full pytest (new tests cover both). Not checked: the UI (no frontend change), real data. Not fixed: other optional text fields (feed labels, rule ids) still accept non-text values; low impact since the app never sends them.
+
+# December 4, 2026 — alert rules show their last alert, and why a rule can't fire
+
+Each alert rule now has a line under it: "Last <type> alert for <target>: <date>", or "No alert of this type in your latest 500 saved alerts". If the rule's company is sold, archived or unverified (the service skips those), an amber "Skipped: ..." line says so. It says "last alert of this type", not "last time this rule fired", because alerts don't record the rule's threshold. The "price from <date>" label adds the year when the price is over 300 days older than the newest session.
+
+Checked: 583 pytest, 366 node tests, tsc, build, 76-screen UI audit with no problems; the row layout is intact at 380px in light and dark. Not checked: the "Last ... alert" and "Skipped" lines on screen (the audit's test data has no alerts or inactive companies; unit tests only), real data.
+
+# December 4, 2026 — cost basis, saved-notes browser, accessibility and honesty fixes
+
+- **Portfolio > Cost basis:** what you paid (shares × average cost) next to value and profit/loss %, sortable. Unpriced holdings show "— no price" and are left out of the totals.
+- **Settings > Data & privacy > Saved notes:** lists every note saved in Folio, with tag filters and a button to open the company. Notes kept only on this device are not listed (the panel says so).
+- **Fixes:** a source marked "ok" with no recorded success is now "unknown" (was "healthy, last success never"); the 52-week range uses the New York date; a tiny negative amount shows "$0.00", not "−$0.00"; the holdings and group-trend tables can be reached by keyboard; alert-rule buttons now name the company and threshold for screen readers; the holdings note stays visible while the table scrolls.
+
+Checked: 583 pytest, 362 node tests, tsc, build, 76-screen UI audit with no problems (new panels seen at 380px). Not checked: real data, keyboard/screen-reader use, a holding with no price on screen (unit test only).
+
+# December 4, 2026 — holdings: prices from earlier sessions are labelled
+
+A holding whose saved price is from an earlier session than the newest one now shows "price from <date>", with a note under the table. Totals are unchanged (they still use the saved price). The UI audit's sample data ends one test ticker 4 sessions early so the label is exercised (test data only).
+
+Checked: 581 pytest, node tests, tsc, build, 76-screen UI audit with no problems. Not checked: real data, a real PC.
+
+# December 4, 2026 — wide tables fade out while more columns are hidden
+
+Holdings, watchlist and other scrolling tables now fade on the right edge while columns are still off-screen, so it is clear they scroll sideways (pure CSS, no colours, so dark mode is unaffected; browsers without scroll-driven animations scroll as before).
+
+Checked: 581 Python tests, node tests, tsc, build, UI audit of 76 screens with test holdings, 380 px screenshot. Not checked: macOS desktop webview (older WebKit scrolls as before without the fade).
+
+# December 4, 2026 — sign-in lockout can't block this computer; UI check with test holdings
+
+Ten wrong access keys from a phone on the tailnet (which reaches the service through 127.0.0.1) or from a DNS-rebinding web page used to lock this computer's own desktop app and browser out of signing in for five minutes; the local sign-in is now exempt from that lockout (other devices still are locked out after ten wrong keys). The /verify-folio screen check now seeds three clearly labelled test companies (ZZTEST1-3, "sample data") with holdings and daily bars into its throwaway data folder, so portfolio panels are checked with data, not only empty (--no-sample turns it off).
+
+Checked: 581 Python tests, node tests, tsc, build, UI audit of 76 screens with test holdings, no problems. Not checked: live Tailscale. Left as is: the Vite dev/preview origins stay allowed (the dev proxy sends them).
+
+# December 4, 2026 — private data stays on the device, imports keep your alert choices, dark-mode markers
+
+Preference sync no longer uploads things the app says stay on this device (private ticker notes, market pins, muted publishers, concentration limit, recent searches); copies an older build uploaded are no longer served or exported (left in the database, not deleted). Preferences are restored from the service once per device, so a setting you clear stays cleared. Importing an old Folio now keeps a default alert type you had switched off. In dark mode, status dots, bars and markers across News, Analysis, Updates, Portfolio exposure and the sidebar are visible again; quick search, saved news views, pinned companies and the quote preview use the same dark palette as the rest of the app; the Options lab line is readable. The watchlist "Today" empty text wraps inside its cell, and the market breakdown shows "No intraday data" again.
+
+Checked: 581 Python tests, node tests, tsc, build, UI audit of 76 screens with no problems, generated dark CSS for the changed rules. Not checked: exposure bars with real holdings; a preference changed on one device no longer reaches a device that has already synced once.
+
+# December 4, 2026 — UI check covers Settings tabs and quick search
+
+The /verify-folio screen check now also opens every Settings tab and both quick-search tabs (76 screens instead of 44, each at 1280 and 380 px in dark and light), and fails if one of them is missing. It found one problem: the grey detail line under quick-search results was just below readable contrast in light mode; it is now darker.
+
+Checked: 579 Python tests, node tests, tsc, build, UI audit of 76 screens with no problems.
+
+# December 4, 2026 — dark-mode chart colours, phone top bar, tidier panels
+
+In dark mode the allocation and alert bars, the 52-week marker and the Compare legend swatches are now bright and match their chart lines (they were nearly invisible). On phones the top bar no longer squeezes the page name to one letter (the page title below still names it), header buttons such as the digest range toggle stay compact, the Compare ticker list scrolls instead of growing to 1,500px, and the cooldown hour fields match other inputs. The alert strip is hidden when there were no alerts. Shared number, money and percent formatters replace five copies.
+
+Checked: 579 Python tests, node tests, tsc, build, UI audit of 44 screens with no problems, dark CSS output for the new colours. Not checked: Quick search Everything tab and Settings sub-tabs at 380px by eye.
+
+# December 3, 2026 — honest day moves, safer restore, backups shown correctly, screen-reader fixes
+
+A data review of rounds 1–8 found and fixed: Movers 1D, breadth and Groups today no longer count a ticker whose last price is older than the newest session as moving today, and portfolio allocation's "as of" is now its oldest price; year-to-date needs a late-December close from last year; restoring a removed holding keeps older archived rows; Settings now says backups are taken at each start (it said Off), and the Local backups panel lists and checks the dated daily copies too; history dates show your local day. Status messages such as Saved, Copied and Backup check passed are now announced by screen readers.
+
+Checked: 579 Python tests, node tests, tsc, build, UI audit of 44 screens with no problems. Not checked: a real screen reader; stale-move handling against a live feed.
+
+# December 3, 2026 — faster first load, return and backup fixes
+
+Panels that are not on the Overview now load when their view opens: the main script is 528 KB instead of 586 KB (160 KB gzip instead of 177 KB). Service features moved to Settings > Data & privacy. Fixes: a crashed backup no longer blocks the next day's backup; year-to-date returns only use a close from last year; 1-week to 1-year returns and movers show no value when saved history has a long gap, instead of measuring across it.
+
+Checked: 575 Python tests, node tests, tsc, build, UI audit of 44 screens with no problems. Not checked: lazy panels appearing a moment late on a slow machine; a market closure longer than about 3 trading days now blanks the 1-week value.
+
+# December 3, 2026 — market session chip, service capabilities, search tab, one alert-label list
+
+The top bar shows the **market session** (open, pre-market, after hours, closed, with ET times) from `/api/market/session`, or "Session hours unavailable" when no exchange calendar is installed. Settings lists **which optional service features are available** (push, article reader, PDF text, market calendar, local AI, auto backup) and why one is missing. Quick search has a real **Everything** tab. Alert-rule labels now come from one map, tested against the backend kinds; "Daily move" reads "(%)" everywhere.
+
+Checked: pytest, node tests, tsc, build, UI audit of 44 screens with no problems. Not checked: the chip with a real exchange calendar; the capabilities panel shows under every Settings tab.
+
+# December 3, 2026 — search everything, Folio notes and tags, removed holdings, event history
+
+More service features get a screen (no backend changes): **Search everything** with saved searches under the quick search; a **Saved in Folio** note and tags on the company page (stored by the service, so backed up and in the notes export, unlike the device-only private note); **Removed holdings** with Restore on Portfolio; and **Saved event history** (headlines and filings, newest first, Load older) on Events.
+
+Checked: the Python suite, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems and no low-contrast hits. Not verified: saving notes and searches, the 50-search limit and restoring a holding against a running service with real data.
+
+# December 3, 2026 — screens for history, CSV import, archive, alert digest, cooldowns, source health
+
+Service features that had no screen now have one (no backend changes): **Portfolio** value over time (gaps in saved history stay breaks in the line); **Settings > Data & privacy** watchlist CSV import (dry run first, Import now applies), archived tickers with Restore and bulk archive with confirm and Undo; **Alerts** digest by day; **Settings > General & alerts** cooldown hours per alert kind; **Settings > News & sources** source health and data age. The notes export now still downloads this device's private notes when the service cannot be reached. Grey helper text on the newer panels was darkened, and the UI audit now reports no low-contrast text on any screen.
+
+Checked: 572 Python tests, the frontend suite, type check, build, and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems and no low-contrast hits. Not verified: the CSV import, bulk archive and undo, and cooldown saves against a running service with real data.
+
+# December 3, 2026 — groups today, notes export
+
+**Service (additive):** `/api/groups/performance` (average day change per group over priced watching tickers, best and worst; null when none priced) and `/api/notes/export.md`.
+
+**UI:** a Groups today card on Overview, and Export notes (Markdown) in Settings > Data & privacy. The export also includes the private per-company notes kept in this browser; they are added in the browser and never sent to the service. Two new 52-week alert kinds were built and then removed, since the existing 52-week high and low rules already cover them.
+
+Checked: the Python suite, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems. Not verified: the Groups card with real prices, and the notes download in the desktop apps.
+
+# December 3, 2026 — returns, compare and upcoming for holdings
+
+**Service (additive):** `/api/instruments/<SYMBOL>/returns` (1W, 1M, 3M, YTD and 1Y from saved daily closes; null when there are not enough bars), `/api/compare` (2 to 5 tickers indexed to 100 at each one's first saved close in the window; only dates with a saved bar, gaps stay gaps) and `/api/portfolio/upcoming` (saved events in the next N days for tickers with a holding).
+
+**UI:** a Returns row under the 52-week range on the company page, a Compare chart on Portfolio (pick 2 to 5 tickers, 30 to 365 days; a gap over 5 days breaks the line), and an Upcoming for your holdings list.
+
+Checked: 569 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems. Not verified: the compare chart and returns with real saved bars, and the chart lines in dark mode.
+
+# December 3, 2026 — movers, week ahead, diagnostics, backup check
+
+**Service (additive):** `/api/watchlist/movers?window=1d|5d|1m` (watching tickers only; 5d and 1m compare saved daily closes, too few bars counts as unpriced), `/api/calendar/week` (next seven days, every day listed), `/api/diagnostics` (counts and versions only; a planted key never appears in it) and `/api/backups/<name>/check` (opens a snapshot read-only and runs a quick integrity check; only exact `folio-YYYYMMDD.sqlite3` names).
+
+**UI:** a Movers card on the Market screen with 1D, 5D and 1M, a Week ahead card on Overview, Copy diagnostics in Settings > Data & privacy, and a Check button on each local backup.
+
+Checked: 565 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems; light mode still shows one low-contrast paragraph hint per main screen (not traced to this round). Not verified: the new cards with real prices and events, and Arrange-panels does not cover the Movers card.
+
+# December 3, 2026 — allocation, 52-week range, alert strip, breadth, backups
+
+**Service (additive):** `GET /api/portfolio/allocation` (weight by group over priced holdings only; unpriced ones are listed, never valued), `/api/instruments/<SYMBOL>/range` (52-week high and low from saved daily bars, empty under 20 bars), `/api/alerts/stats`, `/api/market/breadth` (watching tickers only), `/api/export/holdings.csv` (blank, never zero, when a price is missing; formula-safe cells) and `/api/backups`. The service now takes one SQLite snapshot per day at start into `<data dir>/backups/` and keeps the newest 7. A failed snapshot never stops startup. Cost basis in the CSV is the total, not per share.
+
+**UI:** Portfolio allocation bars and Export holdings CSV, a 52-week range bar on the company page, a 30-day alert strip with kind chips, an Up/Down/Flat chip on the Market screen, and a Local backups list in Settings > Data & privacy. Any failed request shows an empty state. A failed Claude-window notification is now retried once on the next refresh.
+
+Checked: 555 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems; one low-contrast hint on the new empty-state text was fixed afterwards. Not verified: the new panels with real holdings and prices, and the backup on a real Windows or Mac install.
+
+# December 3, 2026 — Windows installer now carries the service
+
+The Windows installer bundles the Folio service (same staged `folio-monitor` folder as the Mac app, plus the `tzdata` package Windows lacks) and starts it on launch with the PC's own Python 3.11 or newer, data in `%APPDATA%\com.wright.folio\data`. If a monitor of the same version already answers on port 8766 (your own launcher), the app uses that and its data and starts nothing. Without Python the app shows a plain message asking for it. The Tauri command is renamed `start_local_monitor`; the launcher script gained Windows flags (no console window, detached). The workflow lists the built installer with 7z and fails if the service files are missing; the latest run passed with `folio-monitor/backend/...` present (the first two runs caught a flattened folder layout, now fixed). Not verified: a real Windows install and first launch (the Rust code type-checks for the Windows target only).
+
+# December 3, 2026 — notes, search, history, Market screen and chart tools, setup checklist
+
+**Service (additive):** per-ticker notes and tags, saved searches, `/api/search` over tickers, notes, events and alerts, an alert digest by day and kind, a portfolio value history built only from saved closes (any date with a holding missing a close is a gap, never filled), watchlist CSV import (dry run first, new tickers added unconfirmed, existing ones untouched), a source-health summary with plain-language reasons, a data-freshness report, bulk archive and restore with undo, per-kind alert cooldowns, `since` cursors on alerts and event history, and ETag on more list endpoints. `portfolio.oldest_price_at` reports the oldest price behind the totals. Fixes: concurrent restore and import apply are now atomic under the store lock, imported push and SEC-contact settings are listed as warnings in the preview, a colliding feed id is skipped instead of counted as applied, and old-database import is bounded per table.
+
+**Market screen and charts:** market-hours countdown (regular hours only, holidays unchecked), comfortable or compact spacing, pinned tickers strip, copy-as-CSV for movers, a local publisher mute list, a reduced-data mode that refreshes three times less often, a strongest and weakest line on the sector breakdown, and a 7-day stories-per-publisher column on News. The chart remembers its range, style and overlays, and gains a log scale, copy image, copy point, and a compare line drawn from saved daily bars only (gaps stay gaps).
+
+**App shell:** a setup checklist on Overview that ticks only what Folio can see (price keys saved, a confirmed company, a holding, a notification test shown or sent), a since-you-were-last-here summary, a private note per company stored on this device only, copy a holding summary as Markdown, a user-set concentration limit on Portfolio exposure, event countdown chips, a quick-search Actions tab, a snooze-until-date picker, collapsible alert days, undo for deleted rules and manually added events, an unread count in the tab title, and a print view for the calendar agenda.
+
+Checked: 545 Python tests, the frontend suite, type check, production build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems; the new code was written without running tests and then verified once together, with one fix needed (the server's ETag code assumed a request on the handler). Not verified: the new controls with real data in a browser, keyboard shortcuts, the compare line and log scale on real bars, and real Mac or Windows PCs.
+
+# December 2, 2026 — move your data from another Folio; prices on a fresh install
+
+**Move your data:** Settings > Data & privacy has **Move your data from another Folio**. **Export** downloads `folio-export-<date>.json` with every ticker of every status (including sold and archived), groups, holdings, alert rules, feeds, settings and saved UI presets. **Import from a file** and **Import from an old database file** (desktop installs; the service opens the old `.sqlite3` read-only and never writes to it) both show a preview first (counts, skipped items with reasons, warnings) and apply only when you press **Import now**, all or nothing in one transaction. Import never deletes anything; a verified local company or an existing holding is kept unless you tick the overwrite option; the replaced holding is archived. Provider keys, the access key, sessions and push subscriptions are never exported or imported, so Alpaca keys must be re-entered in Settings > Market data.
+
+**UI presets travel with the data:** layout choices, view presets and similar `folio-*` browser settings are now also saved in the database (`ui_presets`, additive) and restored on a new install for any key not already set there, with a reload banner. Presets that look like secrets or decide where the app sends requests (`folio-server`, session, url, origin, host, auth) are never stored or synced. Imported feeds must be public HTTPS addresses for a ticker on this monitor, like the normal feed route.
+
+**Prices on a fresh install:** with Alpaca keys saved, the service now requests the market references (SPY, QQQ, SMH and the sector funds) even before any company identity is confirmed, and Settings > Market data > Alpaca has **Test connection**. Portfolio today's change uses the last daily close when a quote is from a newer session, and the summary says how many holdings are priced from a quote that is no longer current.
+
+Checked: 513 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light); the import and export were also exercised over HTTP between temporary services, including a read-only import from an old database file that was byte-identical afterwards. Not verified: with a real old Folio database and real Alpaca keys, and on a real Mac or Windows PC.
+
+# December 2, 2026 — notifications setup, desktop build fixes, service extras
+
+**Notifications:** Settings has a **Notifications** section (`NotificationSetup`) that detects where Folio is running (desktop app, browser or the Claude window), shows the real permission state, turns notifications on, sends a test and says exactly what happened. It reports "shown" only when the browser confirmed it; the desktop app and the Claude window can only report "handed to the system" (the Tauri plugin always reports permission as granted, so the real macOS or Windows switch cannot be read) and the section says so, with macOS and Windows troubleshooting steps. In the Claude window, alerts go through `osascript` on macOS or a PowerShell toast on Windows. The desktop app also gained a tray unread count, a single-instance lock (new Rust crate `tauri-plugin-single-instance`), a crash log, a `send_test_notification` command and ad-hoc signing on macOS.
+
+**Desktop build:** `.github/workflows/desktop.yml` now runs on demand from any branch (and on `v*` tags) with Node 22 and pnpm 10 to match the lockfile, runs a preflight (`scripts/desktop-preflight.mjs`) before the Tauri build, and uploads the macOS dmg and app archive and the Windows installer. START-MAC.md and START-WINDOWS.md have first-run steps (unidentified developer, SmartScreen, notification permission, Python 3.11+). The Windows installer still has no bundled monitor on purpose: starting one at sign-in could create a second, empty database beside your own. Nothing here has been built or run on a real Mac or Windows PC.
+
+**Service:** `GET /api/capabilities`, `GET /api/market/session`, `GET /api/export/full` (no credentials, keys or sessions) with `POST /api/import/validate` (dry run, writes nothing), removed holdings can be restored (`position_archive`, additive), opt-in daily backup rotation (`FOLIO_AUTO_BACKUP_KEEP`), ETag and gzip on `/api/state`, a slow-request log without tickers or bodies, `synchronous=NORMAL`, a `code` field on every error, a startup self-check, and a broken push key no longer stops the service starting. Market session state reads "unavailable" until `exchange_calendars` is installed: it is imported but not listed in `requirements.txt`.
+
+Checked: Python, frontend, type check, build and UI audit (see the verification run below this session's entries). Not verified: any notification appearing on a real Mac or Windows PC, the installers, the new workflow on GitHub, and the new screens with real prices and holdings.
+
+# December 2, 2026 — simpler shell, calmer Overview, sortable portfolio
+
+**Shell:** pages are titled by their name (the tagline headings and repeated eyebrow are gone) and the browser tab shows the section. The sidebar privacy card became a Keyboard shortcuts button; press **?** anywhere for the list. Sidebar groups now come from your saved groups (they were a fixed list) and the More tools / groups / pinned open-or-closed choice is remembered. The duplicate Market screen button and Private pill left the top bar.
+
+**Overview:** the decorative welcome banner is replaced by four facts: portfolio value (with how many holdings are priced), today's change, alerts to review and the next confirmed event. Sector breakdown and heatmap moved below the dashboard.
+
+**Portfolio:** summary row (market value, today's change, total profit/loss, holdings priced); table gained a Day change column and sortable Company/Value/Day change/Total P/L/Weight headers, plus a filter for holdings with or without a saved price. Everything is computed from saved prices only; partial coverage is labelled and unpriced holdings show "No saved price". Zero shares still removes the holding (the company stays on the watchlist). On 380px the company column stays in view.
+
+**Settings:** a search box shows every matching panel across tabs; Data & privacy starts with where your data lives. Lazy pages show a skeleton while loading.
+
+Not done: the Notifications section in Settings (waits for `NotificationSetup`); quick search already had recents and section jump.
+# December 2, 2026 — Market screen: status bar, views, wall display
+
+**Market screen (`?view=screen`):** a data-status bar states freshness once (prices current, no recent prices or no saved prices, feed, newest price time and age, current quote count, regular-hours clock with holidays not checked, when the monitor last answered, and a connection-lost state); per-tile and per-row source/time lines now appear only when a reading is older or a daily close. Overview, Movers, News and All panels views (keys 1-4, remembered in validated local storage; Overview lists the breakdown first, then movers, news, alerts, upcoming); mover and panel filters sit in collapsed rows that open with `/` and Ctrl/Cmd+K; a Today / 5 sessions switch on the sector breakdown (5 sessions uses only each tracked fund's saved daily-bar return, otherwise an explicit gap row); a Wall display (`W` or `&wall=1`) with large type, panels that rotate every 20 s (pause, step, wake lock when the browser allows it, Esc to leave) and a Full screen button (`F`); a loading skeleton and a clear could-not-connect state; compact header with a More menu; tabular numbers. Nothing is estimated; missing data stays missing.
+
+# December 2, 2026 — News read and saved marks, alert bulk actions and snooze
+
+**News (Market feed):** each story can be marked read or unread and saved. The marks are kept by the service (new additive `story_flags` table and signed-in `GET /api/stories/flags`, `POST /api/stories/flag` and `POST /api/stories/flags/read-many`; existing databases gain the table without touching any row), and the Save button also keeps the existing local list. There are Unread and Saved chips, **Mark visible as read**, keyboard keys (j/k move, o open, s save, m read) with a visible hint, a **Since you last looked** divider based on a time stored only in this browser, CSV export of the visible stories (shown fields only, spreadsheet-formula guard), a per-publisher count of the listed stories, and a filtered-empty state that names the filters hiding everything and clears each in one click. If the service lacks the flags endpoints the read and saved controls hide with a note.
+
+**Alerts:** snooze presets (1 hour, until the next market open, 1 week) and **Clear snooze**; bulk **Mark shown read** and **Snooze shown…** with an Undo bar and a confirmation above 25 alerts; CSV export of the shown alerts; day headers with unread counts; per-type unread counts; keyboard keys j/k, e and s. **Send test** notification now reports what will and will not be delivered (push dependency, push off, no registered device, quiet hours) and never claims delivery. "Until the next market open" ignores market holidays.
+
+Not built, and why: a per-company alert mute (the rules model is enable-only and cannot express a mute without a schema change) and a "rule that fired" view (alerts do not record which rule fired, and Folio will not guess).
+
+Checked: 472 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems; the flags endpoints were also called against a real service on a temporary data folder. Not verified: the new News and Alerts controls with real stories and alerts in a browser (the test service has none; News was exercised with a labelled mock), keyboard shortcuts and the confirmation dialog, and real push delivery.
+
+# December 2, 2026 — sector prices, older alerts and stories, service details
+
+**Sector ETFs are now priced by the service**, separately from the SPY/QQQ/SMH Backdrop set: the 11 sector funds are collected through the existing quote and daily-bar collectors into the existing tables (no schema change) and appear in `/api/state` as `sector_benchmarks`; Market Breakdown uses them for funds that are not on the tracked list. A missing price stays missing. This has not been seen with real Alpaca or Massive data yet.
+
+**Alerts and news:** Alerts can **Load older alerts** past the 500 in the snapshot (`/api/alerts`, filterable by kind), and News has an **Older saved stories** panel for stories past the newest 1,000, using the archive's snapshot and a cursor of the oldest loaded story minus one second, with Whole market / My stocks, ticker, publisher and search filters and a count for repeated links. `GET /api/events/history` pages older headlines and filings. Ticker tags there are Folio's own text matches: the data carries no relevance score, so the 0.3 relevance rule is not applied.
+
+**Service and freshness:** Settings has a **Service details** panel (`/api/health/details`; unrecorded values read "not recorded"). The UI now uses the service's `fresh` flag instead of recomputing from the browser clock in the strip, Market screen and movers. `python -m backend.server --check` reports integrity, migrations and row counts without creating a database, SIGTERM now shuts down cleanly, startup logs the schema version, and rate-limit and server errors from sources say which side is at fault.
+
+**Interface:** mover rows have sparklines, the Alerts switches and Events checkboxes reach 24px, the watchlist table has a caption, "No intraday data" says why in visible text, the chart live region no longer announces every pointer move, and the Events toolbar and breakdown rows fit at 380px.
+
+Checked: 466 Python tests, the frontend suite, type check, build and the UI audit over 44 screens (1280px and 380px, dark and light) with no problems. Not verified: real market data, screen-reader behaviour, and the new Older stories and Load older alerts against real archives.
+
+# December 2, 2026 — Market Breakdown, charts, accessibility, API hardening
+
+**Market Breakdown** now shows the 11 sector ETFs (XLK, XLC, XLY, XLF, XLV, XLI, XLE, XLP, XLU, XLB, XLRE) as bars of change from the previous close on the Market screen, Overview and Analysis; clicking one opens its chart. A fund with no saved price reads "No price data", and a fund that is not tracked says so. Nothing is zero-filled. Only XLU is in the seed universe, so the others show as not tracked until they are added. A new **Most active** panel ranks saved share volume without mixing one-exchange snapshot volume and consolidated daily volume. Intraday sparklines now appear in the holdings and watchlist tables and in Market Backdrop, with explicit loading, error, "No intraday data" and stale-refresh states. The opened chart shows key stats, a previous-close line, keyboard readout and CSV/PNG export of the data shown.
+
+**Interface:** sortable and copyable tables, freshness chips and timestamps, a per-panel error boundary, calendar keyboard navigation, polling that pauses in hidden tabs, focus rings that stay visible in dark, forced-colors and print layouts, and a fix to the dark-theme generator so one dark variant of a class no longer removes the dark styling of the ordinary class.
+
+**Service:** new signed-in `/api/health/details` and `/api/alerts` (paged), bounded `limit` on history and intraday, `fresh` and `age_seconds` fields on readings (a future-dated reading is never fresh), `--verify-backup`, safer backups, additive indexes, JSON errors, unsigned requests refused before their body is read, and a fix for `/api/research/move/iex-contexts`, which raised ImportError on every valid request. The market-evidence list no longer drops current stories when many future-dated items are saved.
+
+Checked: 453 Python tests, 198 frontend tests, type check, production build, and the UI audit over 44 screens (1280px and 380px, dark and light) with no overflow, bright surface or low-contrast text. Not verified: real market data (the test service has no prices, so the new market UI was exercised with test-only mock responses), Windows high-contrast and printing in a real dialog, and the GitHub Actions UI-audit job.
+
+# December 2, 2026 — readable muted text in light mode
+
+Light-mode secondary text (labels, table headers, footers, timestamps, group chips, calendar days, `--muted`) is darker so it meets WCAG AA: 4.5:1 for normal text, on panels down to the tinted `#f3f5ee`. Each failing text color was darkened only as far as the threshold, with the same hue, so muted text is still clearly lighter than primary ink. Colors that already passed, placeholders, disabled states and text on the dark welcome banner were not changed. A few chips on tinted backgrounds (avatar, ticker logos, quiet-hours card, calendar view switch) were tuned against their own background. Dark mode follows automatically through `scripts/dark-theme.mjs`; `src/dark-mode.css` gains overrides for calendar day numbers and the welcome banner's date and back card, which the generator either left without a dark color or dimmed.
+
+The verify-folio audit now treats an opaque gradient background as its average color, so text on the welcome banner is measured against the banner instead of the page.
+
+Checked with `/verify-folio`: low-contrast text went from 47/37/30/23/18/18/18/14/4 (overview, analysis, watchlists, events, alerts, settings, portfolio, news, market screen) to 0 on every screen, at 1280px and 380px, in light and dark. No overflow or bright-surface problems. 423 Python tests passed (8 skipped), 100/100 frontend tests passed, type check and build passed. Not verified: screens that need live prices or AI results, since the audit runs with no market data.
+# December 2, 2026 — tooling, tests, docs and CI
+
+No change to the app itself; this session hardened the checks around it.
+
+The Claude desktop bundle now has a checker, `claude-desktop/check-bundle.mjs`, run at the end of `build.mjs` and `build.sh` and by `/desktop-release`. It fails the build when `index.html` lacks the artifact manifest or shell script, when `folio-src/manifest.json` omits `backend/server.py` or `requirements.txt` or has a version that does not match the bundled files or the working tree, when `bridge.py.txt` is missing, when the CSS has no `html[data-theme=dark]` rules or contains `invert(`, when a lazy script chunk is missing, or when any data, database, key or `.env` file is inside `pub/`. It also prints a size report against the publish limits (the current bundle is 88 files, 2.10 MB).
+
+Tests added: `tests/hooks.test.mjs` for the Claude Code hooks, `tests/check_bundle.test.mjs`, `tests/verify_script.test.mjs` and `tests/git_hooks.test.mjs`. They exposed holes in `protect-data.mjs`, now closed: `provider-credentials.json` and `vapid-private.pem` (outside a `data/` folder on macOS) were not protected, and `rm -rf data`, PowerShell `Remove-Item`/`Set-Content` and node/python write one-liners were not caught. `edit-check.mjs` no longer writes `__pycache__` beside edited files.
+
+`verify.mjs` gained `--changed [BASE]` (checks chosen from the changed files), `summary.md`/`summary.json` in `--out` (also appended to the GitHub job summary) and exit code 2 for "the UI audit could not run". `pnpm run test:frontend` now sets `TZ=America/New_York` itself (it failed in other time zones); new scripts include `test:all`, `verify`, `verify:quick`, `verify:changed`, `check:bundle`, `build:desktop` and `hooks:install`. `scripts/install-git-hooks.mjs` installs a pre-commit line-ending check and a pre-push `verify --changed --quick`. `scripts/check-line-endings.mjs` found `scripts/Open-Folio-Windows.cmd` stored with mixed endings; it is now LF in the repository and CRLF on a Windows checkout through `.gitattributes`.
+
+CI (`checks.yml`) now has three jobs: the existing tests/build plus a line-ending check, a UI audit that uploads screenshots when it fails, and a Claude bundle build and check that uploads `pub/`. New docs: `docs/ARCHITECTURE.md` and `docs/DEVELOPMENT.md`. README corrections: Node 22 and pnpm 10 are enough (it said Node 24 and pnpm 11), the view list was incomplete, and "no automatic earnings calendar" ignored the issuer calendar collectors.
+
+Verified here: 423 Python tests passed (8 skipped), 134 frontend tests passed under `TZ=America/New_York` (and under `TZ=Asia/Tokyo` through `pnpm run test:frontend`), TypeScript build and Vite build passed, `node claude-desktop/build.mjs` exited 0 with the bundle check passing, and `verify.mjs --ui-only` passed with no UI problems. Not verified: the GitHub Actions workflows were not run (the YAML parses and each command was run locally; the Playwright install step in the UI job was not), and the hooks installer was only exercised in temporary repositories, not in this clone.
+
+# December 6, 2026 — authenticated live price push
+
+- Connected accepted Alpaca WebSocket quote batches to the browser with an authenticated, bounded server-sent-events route. The UI merges per-symbol quote updates locally and keeps state snapshots for portfolio totals and recovery. The stream ends on session revocation/expiry and closes cleanly on disconnect or app shutdown.
+- TypeScript/Vite production build passed (1,766 modules); Vite reported a 513.86 kB main JavaScript chunk advisory. Python syntax compilation passed for the changed stream/server modules. No tests were run.
+- The active Windows service, saved Alpaca connection, and browser stream have not been runtime-verified; no service was restarted. C: has about 1.08 GiB free. D: is not mounted. No new package or third-party source code was added; the transport uses the standard Fetch API, Python standard library, and published SSE protocol.
+
+# December 6, 2026 — persist article screenshot sets locally
+
+Article screenshots can now be explicitly saved in browser IndexedDB and restored when the screenshot section is reopened. Captures are keyed by article origin and ID, stay in the current browser profile, and are limited to 25 MB per article and 100 MB total. Saving is opt-in; old captures are never evicted automatically, and the user can remove a saved copy from the same article. The reader loads saved sets only when that section is opened, avoiding storage reads for every News card. A changed title or refreshed article timestamp marks a restored image set for review. Dark mode now applies a compensating image filter to counteract Folio's page-wide theme filter.
+
+No package or external endpoint was added. `npm run build` passed (TypeScript and Vite, 1,760 modules). No tests or browser/runtime checks were run; IndexedDB behavior and screenshot color fidelity still need a desktop runtime check. The main JS bundle is 507.13 kB and retains Vite's >500 kB advisory. C: had about 2.67 GiB free after the build; D: was not mounted. No service was started or restarted.
+
+# December 6, 2026 — indexed News archive search (v12)
+
+- Added a built-in SQLite FTS5 candidate index over event symbols, titles, excerpts, sources, and saved article text. Existing escaped `LIKE` checks remain authoritative, so FTS only narrows candidates and does not change substring/punctuation matching. New event, feed-text, and publisher-page writes update the index with database triggers; the first startup builds it from saved rows once.
+- FTS5 is optional at runtime. A Python/SQLite build without FTS5 falls back to the original search. The local system SQLite capability probe reports FTS5 available (3.45.1), but the Folio service did not run, so the existing database migration and search latency are not verified.
+- This reuses SQLite's built-in FTS5; no extra package or public endpoint was added. News article access remains subject to publisher rules. The active service was not restarted and no private data was changed.
+- `python -m py_compile backend/research/engine.py` passed. No automated tests or browser checks were run in this increment. C: showed 2.76 GiB free; D: was not mounted. The previous port check found no listener on 8765/8766.
+
+# December 6, 2026 — after-hours move context and export addendum
+
+- Added an after-hours comparison to the company detail and Market Screen company drawer. It requires a fresh quote after the verified XNYS close, the same ET session date, the same selected feed, and that feed's saved final regular-session one-minute bar. The UI explicitly labels the baseline as a saved one-minute bar, not the official consolidated close; unsupported or missing data stays unavailable.
+- Added a validated `limit` option to `/api/intraday/{symbol}` (1–2,000; existing default remains 390). The two company-detail views request 700 recent bars so evening after-hours activity is less likely to evict the close reference.
+- No new package, external data endpoint, or scraper was introduced. Updated the code map, side-build audit, and a separate v10 export with an explicit omissions/verification ledger.
+- `python -m py_compile backend/server.py` passed. `npm run build` passed (1,759 modules); Vite emitted a large-chunk advisory for the 501.37 kB main JS bundle. No tests were run. Port 8766 had no listener, so live service and browser behavior remain unverified; nothing was restarted.
+- C: had 2.81 GiB free. D: was not mounted, so its reserve could not be checked. The export excludes private databases, credentials, models, installed environments, logs, and runtime state.# December 5, 2026 — refreshed portable Mac package
+
+Created `Folio-Mac-Portable-2026-12-05-Updated.zip` from the current backend and production frontend. The archive has 117 entries, passes ZIP integrity, contains matching server, discovery code and frontend index, and gives the Mac launcher executable permissions. It excludes private data, credentials, installed dependencies and model weights. SHA-256: `4755e164c68f2e67825d8c14abfd8e8ada711afbc7d4eda894bab92cb1a461c0`. The portable package is not a native installer; it requires Python 3.11+ and a Mac runtime check. Its Mac data and AI setup are separate and do not require Windows D:. The full tracking suite passed 62 tests with one skipped after the fixture repairs.
+
+# December 5, 2026 — verify VCX identity and repair stale tracking checks
+
+Fundrise's listing announcement and the fund's SEC shareholder report confirm that the Fundrise Innovation Fund began NYSE trading as VCX on March 19, 2026. The existing VCX listed-fund identification is correct; setup now includes those two primary references in its identity sources. Existing private data and holdings were not modified. These are reference links only and are not new polling endpoints.
+
+The broader tracking suite initially reported an NVIDIA calendar fixture whose event was now past and an outdated expected count of seeded research feeds. The fixtures were updated to use a future date and the current 10-feed count; the two repaired checks and the VCX identity check passed. The earlier full run had 62 checks with one failure, one error, and one skip; a complete rerun was not performed. The monitor was not restarted and existing saved instrument metadata is not automatically rewritten by this source change.
+
+# December 5, 2026 — live monitor compatibility notice
+
+The monitor health response now exposes an API revision. The frontend checks it and displays an update notice when connected to a monitor without the current revision. This distinguishes an updated frontend from an older backend even when both share Folio's existing version and article-reader version. No external code, package, or public endpoint was added.
+
+The browser reached the existing monitor at `127.0.0.1:8766`; its health response reported network monitoring enabled and article-reader version 3, but the new Useful-leads API returned Not found. After the frontend build, the live dashboard displayed the older-monitor notice. The dashboard reported AI waiting for the configured D: model. The existing service and database were not restarted or modified for this check. Worker tests passed (4); TypeScript and Vite production build passed. The updated backend has not been activated.
+
+# December 5, 2026 — discovery worker cycle health
+
+Each of the three discovery workers now reports cycle timing and repeated unhandled failures through the existing redacted health snapshot. A discovery worker continues its scheduled loop if both a poll and the attempt to record its error fail. Schedule checks can complete without a provider request, so a running worker is not evidence of a reachable source or fresh news. No external code, package, or public endpoint was added.
+
+The focused worker and discovery suites passed 19 checks, including an error-reporting failure case. TypeScript and the Vite production build passed. The running monitor was not restarted; activation is unverified. C: had 3.76 GiB free and D: was not visible at the start of this change.
+
+# December 5, 2026 — discovery and grouped news verification
+
+The combined discovery and news-reading suites passed 24 checks. New regression cases cover filtering saved discovery search by rating before pagination and retaining an older Useful lead while expiring an older unrated lead. These checks use temporary databases; the running monitor was not restarted or verified. No external code, package, or endpoint was added.
+
+# December 5, 2026 — correct shared tickers for identical article links
+
+News archive shared-ticker associations are now keyed by saved event ID instead of article URL. When two company records have the exact same URL, each correctly lists the other company's ticker instead of receiving the last record's associations. This fixes a duplicate-story display error without changing source records or inferring market impact. No external code, package, or endpoint was added.
+
+The focused news-reading suite passed all 9 checks, including a new identical-URL regression case. Python syntax compilation passed. The running monitor was not restarted; activation is unverified. C: had 3.76 GiB free and D: was not visible at the start of this change.
+
+# December 5, 2026 — search discovery archive by rating
+
+Saved discovery search accepts a rating filter across the complete archive, before pagination, and displays each result's saved rating. Page requests retain the original query and rating. It reuses existing records and the authenticated local search endpoint; no public endpoint, package, or external code was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and this feature is not verified in the live app. C: had 3.76 GiB free and D: was not visible at the start of the change.
+
+# December 5, 2026 — grouped source health
+
+The Settings health snapshot groups saved source status counts into discovery, SEC, company feeds, research/topic feeds, prices, and calendar/macro areas. It labels partial, paused, and failed checks as needing attention and notes that saved states can include disabled or historical sources. The diagnostic export still omits source identities and private details. No source, package, or public endpoint was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and this view is not verified in the live app. C: had 3.77 GiB free and D: was not visible at the start of this change.
+
+# December 5, 2026 — read Useful leads in Folio
+
+The Useful leads archive view can filter its loaded links by title, publisher, or preview and open one at a time in the existing source reader, with the same publisher access checks and local AI controls as other saved leads. Removing a Useful rating from the main lead list removes that item from the loaded Useful view. No external code, package, or public endpoint was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and this feature is not verified in a running app.
+
+# December 5, 2026 — useful leads across the archive
+
+Background discovery now offers a direct, on-demand list of up to 1,000 most recently rated Useful leads across the saved archive. It uses an authenticated local API and validated original public URLs; the list remains explicitly labeled as search results needing verification. The user can refresh the list after changing ratings. No new public endpoint, package, or external code was introduced.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The monitor was not restarted and the feature is not verified in a running app. C: had 3.79 GiB free and D: was not visible at the start of the check.
+
+# December 5, 2026 — retain useful discovery leads
+
+Discovery cleanup now protects up to the 1,000 most recently rated Useful leads from the normal 90-day and overall capacity eviction, while keeping the total lead limit at 25,000. Other leads retain the existing age and capacity policy. Changing or clearing a Useful rating removes this protection. The background discovery screen explains the policy. No source, endpoint, package, or external code was added.
+
+Python syntax compilation, TypeScript checking, and the Vite production build passed. Tests were not run. The running monitor was not restarted and activation is unverified. At the start of this change C: had 3.48 GiB free and D: was not visible.
+
+# December 5, 2026 — protect transcript drafts during public imports
+
+Public transcript reads now open a separate preview and require an explicit **Replace draft with this text** action. The company selector is disabled during the read so a delayed response cannot be assigned to a newly selected company. The preview labels a truncated public page. This reuses existing code and adds no package or external endpoint. Python syntax, TypeScript, and the Vite production build passed. Runtime activation was not verified and the monitor was not restarted. Tests were not run.
+
+# December 5, 2026 — review public earnings transcript leads before saving
+
+Reports → Earnings call transcripts can load a user-selected public transcript page or PDF into the editable draft. The text remains unsaved until the user explicitly chooses Save or Save and analyze. Reads use Folio's existing public-HTTPS validation, redirect checks, robots policy, and host pacing. PDFs are limited to 5 MB, 100 pages, and 118,000 extracted characters; scanned-only and encrypted PDFs remain unavailable without manual OCR/unlocking. The existing `pypdf` dependency handles text extraction; no package or public endpoint was added. Manual paste/upload remains available when publishers block access.
+
+Python syntax compilation, the TypeScript check, and the Vite production build passed. No tests were run because the user did not request them. The live monitor was not restarted, and its behavior is not confirmed active. C: had 1.58 GiB free; D: was absent. The source-only supplement and continuation addendum were exported separately.
+
+# December 4, 2026 — safer Windows startup when the default port is unavailable
+
+Updated the guarded Windows launcher to reuse a healthy Folio service when found, then try ports 8766, 8767, 8768, and 18766 in order for a new service. It does not use 8765, which Folio reserves for the separate Reflexio bridge, and it does not start a second monitor when all candidates are unavailable. The README and Windows setup guide describe the selected URL. No packages or external endpoints were added.
+
+The PowerShell parser accepted the launcher. An isolated backend using temporary data reached its ready state on 8767, but this shell could not complete a local HTTP request, so the API and dashboard were not independently verified. No production monitor was started or restarted. The desktop inventory showed no Folio window; the existing private database's modification time was changing while its writer was not identifiable, so it was left untouched. A private prelaunch SQLite backup passed `quick_check` and remains outside the shareable archive. C: had 1.099 GiB free after the source export, just above the user's 1 GiB reserve; D: was not mounted. Do not load a model or create a large build until disk headroom is restored. Tests and a production build were not run for this launcher/documentation-only change.
+
 # November 22, 2026 — show article text availability in News
 
 News Pulse now reports whether an item has publisher-provided feed text, a recently saved public-page capture, a blocked/unavailable page, an expired capture, or no access check. **More filters → Article text** lets you find stories by those states. Company-feed text and market-feed text both open in the existing expandable reader; its labels distinguish publisher feed excerpts from publicly readable page captures and link back to the original source.
@@ -1365,3 +2228,104 @@ Refreshed `outputs/Folio-Mac-source.zip` and `outputs/Folio-Mac-source-20261122.
 - Removed duplicate Watchlists and Events header actions. Alerts now has one clearly labeled Add rule action; Technicals retains its Create alert rule shortcut.
 - No backend, data-provider, or alert behavior changed; no new dependencies or external services added.
 - npm run build passed (TypeScript and Vite; 1,708 modules). No tests were run. The in-app browser review covered the main pages and left Folio open on News → Market feed.
+
+## December 5, 2026 — actionable queue access and Alpaca top-of-book quotes
+
+- Settings → Data & privacy now links directly to Analysis, expands the Local AI review queue, and scrolls it into view. The existing queue search/retry tools handle the work; the diagnostics panel does not duplicate queue controls.
+- Existing Alpaca snapshot responses already contain `latestQuote`. Folio now saves its bid/ask, sizes, exchange codes and separate quote timestamp in nullable `live_quotes` columns. The detail panel and shared company hover preview show a timestamped top-of-book spread and midpoint percentage. Stale quotes are labeled. This is not depth-of-book data. Massive snapshots and historical delayed-SIP bars do not populate the field, so those feeds correctly show quote context as unavailable.
+- No new package or public API endpoint was added. Folio reuses the configured Alpaca `/v2/stocks/snapshots` request. Official response details: [Snapshots](https://docs.alpaca.markets/us/reference/stocksnapshots-1) and [latest quote fields](https://docs.alpaca.markets/us/reference/stocklatestquotesingle-1).
+- The SQLite change is additive: startup adds seven nullable columns if they are missing. No live database was migrated or service restarted in this pass.
+- `python -m py_compile backend/store.py backend/providers.py` passed. `npm run build` passed (1,750 modules). Tests were not run. The running service and D: model were not verified during this pass; use the previous runtime snapshot only as dated context.
+
+
+## Unified ingestion health dashboard — December 5, 2026
+
+- Expanded the existing redacted diagnostics response with oldest queued and running ages plus completed and error totals over the last hour/day. Public-page reads also report blocked and unavailable attempts. Metrics are aggregate only; no job IDs, article text, source URLs, or error payloads are returned. Table/column inspection keeps older database schemas explicit instead of assuming the new telemetry exists.
+- Reworked Settings → Data & privacy into a live operations panel for background workers, source groups, SearXNG/GDELT/Google News status and next checks, page-reader/research backlogs, recent outcomes, storage reserves, and saved-record totals. It polls every 30 seconds only while the panel is selected and the browser window is visible.
+- No new package, public endpoint, scraper, or database migration was introduced. The panel reuses `/api/diagnostics` and the existing discovery-status endpoint.
+- Validation: `python -m py_compile backend/diagnostics.py` passed. `npm run build` passed (TypeScript and Vite; 1,751 modules). No tests were run. No live monitor, database, model, or container was started or restarted. D: was not mounted in this session.
+
+## December 5, 2026 — publisher article coverage
+
+- News → Coverage and activity now includes a 7/30/90-day publisher access summary for distinct URLs already checked or saved by Folio. It groups outcomes by host and reports public text saved, blocked pages, unavailable pages, capture-limit hits, and the latest check. Repeated ticker links to one source URL count once.
+- Added a read-only local endpoint, `/api/research/news/publisher-coverage`. It returns aggregate domains and counts only; no URLs, article text, or stored access messages. It does not crawl publishers or issue new article requests.
+- Corrected the market-screen audit: drag ordering, presets, panel visibility, and width/height settings already exist; the open dashboard gaps are the market-cap treemap and time-of-day volume view.
+- Validation: `python -m py_compile backend/research/engine.py backend/server.py` passed. `npm run build` passed (TypeScript + Vite; 1,751 modules). Tests were not run. Global `git diff --check` reported only a pre-existing trailing blank line in `backend/financials.py`; focused changes are checked separately. No service was started or restarted.
+
+## Same-session Market Pulse charts — December 5, 2026
+
+Market Pulse opens with the tracked-name heatmap and adds a small same-session close chart to each session tile. Charts use saved minute bars from Folio’s existing local chart endpoint, refresh every minute while the heatmap is open and session view is selected, and offer a manual refresh. The endpoint can return up to 80 evenly sampled close points per ticker, reducing transfer size while preserving first and last points; chart labels identify sampled data. If a symbol has no same-session bars or the feed does not match, Folio labels its chart unavailable instead of drawing a misleading line. No live quote feed was activated.
+
+- Reused `/api/market-screen/charts` and the existing `SessionSparkline` component; no package or public endpoint was added.
+- `npm run build` passed (TypeScript + Vite; 1,751 modules). `python -m py_compile backend/server.py` passed. Focused `git diff --check` passed with line-ending notices only. Tests and runtime/browser checks were not run; the service was not restarted.
+
+## December 5, 2026 — time-of-day volume panel and refreshed export
+
+- Added a Market Screen panel that compares tracked symbols' completed 15-minute regular-session volume with each symbol's same-time mean across up to five previous saved sessions. A median across symbols is shown; each symbol needs at least three prior-session samples. Stale symbols and incomplete current buckets are excluded at the session level. The panel reads existing saved bars only and refreshes its display every five minutes while visible.
+- Added the `/api/market-screen/volume-profile` local API response and a responsive dark/light SVG chart. No external code, package, provider, or scraper was introduced in this feature.
+- Verification for this pass: `npm run build` passed (1,752 modules); `python -m py_compile backend/market_screen_volume.py` passed. Tests were not run. The local service and market data freshness were not checked or restarted; D: was unavailable. A production build is not evidence of live functionality.
+- Added a separate current-source export addendum with exclusions, feature coverage, open work, package/endpoint notes, and a source-file manifest. The source archive deliberately excludes private database/data folders, credentials, models, dependencies, logs, and the project `work/` directory.
+
+## December 5, 2026 — market-cap treemap and export supplement
+
+- Added standard SEC DEI `EntityCommonStockSharesOutstanding` normalization for instant shares facts. Folio's existing daily CompanyFacts collection will store these when available; the treemap itself makes no outbound SEC request.
+- Added `/api/market-screen/treemap` and a lazily loaded, filterable Market Screen panel. Tile area is estimated from the latest eligible reported common shares multiplied by Folio's saved price; colors show saved daily change and filing links/as-of dates are shown. Missing or stale shares/prices are excluded with coverage counts. Estimates are not official real-time market caps and may not resolve multiple share classes.
+- Adapted D3 `d3-hierarchy` squarify layout logic under its ISC license; attribution is included in source and `THIRD-PARTY-NOTICES.md`. No dependency or provider was added.
+- Checks: `npm run build` passed (TypeScript + Vite; 1,754 modules); `python -m py_compile backend/financials.py backend/market_screen_treemap.py backend/server.py` passed. Tests were not run. The service was not started or restarted and no browser/runtime check was performed. C: had 3.01 GiB free; D: was not detected.
+- The supplemental export documents the latest source delta, verification limits, and items kept separate. It excludes personal data, credentials, model weights, installed dependencies, logs, and generated build output.
+
+## December 5, 2026 — regular-session VWAP chart study
+
+- Added shared `src/intradayIndicators.ts` logic for Eastern regular-session VWAP using each saved one-minute bar's typical price (HLC3) weighted by volume. It resets on each session, ignores pre/post-market bars, invalid OHLC, and zero-volume bars, and produces volume-weighted standard-deviation bands.
+- The 1D company chart now has toggles for Session VWAP and VWAP σ bands (±1σ and ±2σ). Company intraday context uses the same calculation and labels it as a bar estimate. Exact trade-by-trade VWAP is still unavailable because Folio stores minute bars, not every trade.
+- `npm run build` passed (TypeScript + Vite; 1,755 modules). Tests were not run. No browser/service check was done and the live service was not restarted. This feature adds no dependency or external endpoint; it reuses saved bars from the selected provider.
+
+## December 5, 2026 — exchange-session status in price views
+
+- Added a minute-rounded XNYS market schedule to the authenticated `/api/state` response. The shared calendar reports pre-market, regular session, after-hours, and closed states, uses exchange holiday/early-close dates, and returns unavailable rather than guessing when the calendar cannot verify a session.
+- Added a compact status badge to the main price tape and Market Screen. It shows the regular open/close or next open; its tooltip says that the exchange clock does not guarantee extended-hours quotes and that provider timestamps remain the quote freshness source.
+- Added `exchange-calendars>=4.13.4,<5` to `requirements.txt`. The package is Apache-2.0 and uses its existing XNYS schedule. No new market-data endpoint or scraper was added.
+- Python syntax compilation and the TypeScript/Vite production build passed (1,757 modules). Installed `exchange-calendars` 4.13.4 and its declared dependencies into Folio's existing `.venv`; a focused runtime smoke check resolved pre-market, regular, after-hours, weekend-next-session, and Black Friday early-close cases. That check exposed and fixed an empty-calendar truthiness bug. Tests and browser checks were not run. The default global Python remains without the package; the app launcher uses the updated project `.venv`. The health endpoint on the launcher port 8766 did not respond, so no service was restarted. C: had about 2.82 GiB free afterward; D: was not mounted.
+# December 6, 2026 — same-time intraday volume pace alerts and v11 export
+
+- Added `intraday_volume_pace` rules to Alerts and the Market Screen company drawer. Completed 15-minute regular-session volume is compared with that ticker's same-feed volume in the same clock-time bucket across up to five prior saved sessions; three samples are required. Rules can target one company, a group, or all confirmed active companies, and emit at most one alert for each ticker/rule/session.
+- The signal requires the exchange calendar to confirm an open XNYS session, a fresh minute bar, and an enabled matching rule. Alert copy labels the provider and says volume activity does not establish direction, cause, or return. Daily rule preview identifies this as intraday-only; daily historical replay does not include it.
+- Reuses Folio's saved Alpaca/Massive minute bars and existing exchange-calendar integration. No new package, public code, endpoint, or scraper was added. Updated the code map and Antigravity feature audit.
+- Static Python compilation and the production frontend build are the planned checks; tests will not be run. Service/browser activation is separate and will not be claimed unless directly verified. D: is currently unavailable.
+## December 6, 2026 — mover and market-backdrop chart reliability
+
+- The Market Screen chart endpoint now filters minute bars to each symbol's requested New York session in SQLite before downsampling, and the mover/backdrop cards request up to 120 points per symbol. The shared SVG styles now keep winners, losers, and the market-backdrop charts visible in light and dark themes. Existing `SessionSparkline` remains in use; no package, provider, or public endpoint was added.
+- Verification: `npm run build` passed (TypeScript + Vite; 1,761 modules), and `python -m py_compile backend/server.py backend/store.py` passed. Tests were not run. The running service and browser were not checked or restarted; source/build success does not verify live chart data. C: has about 2.46 GiB free after the v15 export; D: was not detected.
+
+## December 6, 2026 — Windows Tauri monitor integration
+
+- Added Windows desktop resource staging for the current Python backend, production frontend, and guarded launcher. Tauri now starts or reuses that monitor without opening a separate browser, receives the actual chosen loopback port from the launcher, and persists that local address for the main and Market Screen windows.
+- A newly started Windows desktop monitor uses Tauri's per-user local-app-data path. A healthy existing source-install service is reused; source `data/` is not copied or changed. The Mac's separate data path remains independent of the Windows D: model drive.
+- No external code or package was added. The native installer could not be built here: Rust/Cargo and Microsoft C++ Build Tools are absent. Frontend/Python/config/staging checks are required; no native runtime/browser check has been claimed.
+
+## December 6, 2026 — Alpaca WebSocket and v17 platform resources
+
+- Added an optional authenticated `alpaca-py` 0.45.0 stream for stock trades, quotes, and minute bars. Basic IEX prioritizes at most 30 active symbols; REST snapshots remain as fallback for the rest. Stream subscriptions refresh once a minute when the selected feed or prioritized watchlist changes. Current live connection and alert delivery were not verified.
+- Added the official SDK package under Apache-2.0, updated third-party notices, and included those notices in the Windows monitor and D:-independent Mac portable packages. The v17 export adds source, verification, coverage, and continuation files alongside refreshed source/build/platform bundles.
+- Python compilation and the TypeScript/Vite production build passed; Windows/Mac resource ZIPs and SHA-256 manifests were verified. Tests were not run and no service was started or restarted. C: had about 2.67 GiB free; D: and the local Folio/SearXNG listeners were not detected.
+
+
+## December 6, 2026 — fresh-quote Portfolio P/L and v19 desktop resources
+
+- Added a lazy-loaded Portfolio P/L panel for fresh position value, movement versus previous close, unrealized P/L, and quote coverage. Calculations use only saved `market_quote` values within each provider's existing freshness window. Partial totals are explicit; stale quotes and daily-bar fallback values are excluded, and average cost is required for unrealized P/L. Fees, dividends, and taxes are excluded.
+- Reused existing Folio polling/Alpaca-stream state, provider freshness metadata, and UI libraries; no new endpoint, external code, or package was added. Updated the code map and side-build audit.
+- `npm run build` passed: TypeScript and Vite transformed 1,763 modules. The main JS chunk is 508.45 kB and triggered Vite's existing 500 kB advisory. Tests were not run.
+- Refreshed the Windows monitor resource stage (126 files) and produced v19 Windows resource and D:-independent Mac portable runtime ZIPs, plus a v18-to-v19 source delta with the full replacement `dist/`. ZIP integrity and source/package manifests passed. The Windows ZIP is not an installer; the Mac ZIP is not a native `.app` or `.dmg`.
+- Ports 8765 and 8766 had no listener. The running app and stream were not started, restarted, or verified; source/build/package success does not prove runtime activation. C: had about 1.11 GiB free after packaging; D: was not detected.
+
+## December 6, 2026 — short-horizon price pace context
+
+- Company detail now labels short-term price pace by comparing the latest completed one-minute move with the average per-minute move over five minutes. It distinguishes quickening/easing moves, brief counter-moves, and quiet or near-pace readings; the existing 1m/5m/15m returns remain visible for context.
+- The interpretation uses only aligned completed bars from the selected feed and suppresses itself when the quote is outside that provider's freshness window or when the required 1m/5m comparisons are unavailable. Copy describes a heuristic, not a forecast or trading signal.
+- Reuses Folio's existing chart bars and feed freshness metadata. No new package, public endpoint, data provider, or copied external code was introduced. Tests were not run. A production build is still required; live prices and runtime behavior were not checked.
+
+## December 6, 2026 — historical portfolio risk estimate
+
+- Added an on-demand authenticated `/api/portfolio/historical-risk` summary and a lazily loaded Portfolio panel. It computes empirical one-session 95% VaR, worst-5% average loss, annualized close-to-close volatility, worst observed session, and maximum drawdown from current entered share quantities held constant across the historical sample.
+- The calculation uses saved daily closes only, requires every current holding to share adjacent verified XNYS sessions, skips gaps instead of treating them as one-day returns, reports per-holding price coverage, and requires at least 20 observations. Dollar estimates use the latest common saved-close value and date. The UI explains static-share and historical-model limitations.
+- Reuses Folio's existing SQLite bars and `exchange-calendars` schedule. OCC/BIS public risk-method references were consulted and included in the implementation notes; no external code, package, market endpoint, or credential was added. Tests were not run. Build and static Python checks remain required; runtime and private database coverage are unverified.

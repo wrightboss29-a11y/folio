@@ -23,12 +23,21 @@ function breadth(above: number, covered: number): Breadth {
   return { above, covered, percent: covered ? above / covered * 100 : null };
 }
 
+const sessionFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** Quote timestamps differ by ticker; compare market sessions, not exact print times. */
 export function quoteSessionKey(value: string, timeZone = 'America/New_York'): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const timestamp = new Date(value);
   if (Number.isNaN(timestamp.getTime())) return value.slice(0, 10);
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(timestamp);
+  let format = sessionFormats.get(timeZone);
+  if (!format) {
+    // Built once per zone: this runs for every tile and row on each refresh. An unknown zone name falls back to market time instead of throwing.
+    try { format = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }); }
+    catch { format = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }); }
+    sessionFormats.set(timeZone, format);
+  }
+  const parts = format.formatToParts(timestamp);
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
@@ -38,6 +47,12 @@ export function isFreshMarketSnapshot(timestamp: string, timeZone: string, now =
   const age = now - Date.parse(timestamp);
   const limit = marketPriceFeedInfo(feed).freshnessMinutes;
   return Number.isFinite(age) && age >= 0 && age <= limit * 60_000 && quoteSessionKey(timestamp, timeZone) === quoteSessionKey(new Date(now).toISOString(), timeZone);
+}
+
+/** Prefer the service's own verdict (`fresh`, computed from its clock); fall back to the browser clock when an older service omits it. */
+export function isFreshQuote(quote: { timestamp: string | null; feed?: MarketPriceFeed | null; fresh?: boolean | null }, timeZone: string, now = Date.now()): boolean {
+  if (typeof quote.fresh === 'boolean') return quote.fresh;
+  return !!quote.timestamp && isFreshMarketSnapshot(quote.timestamp, timeZone, now, quote.feed ?? 'iex');
 }
 
 /** Groups intentionally overlap when a company belongs to multiple user lists. */

@@ -1,0 +1,10 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm build && python scripts/package_folio_windows.py --stage-monitor"
+  },
+  "bundle": {
+    "resources": {
+      "folio-monitor-windows": "folio-monitor"
+    }
+  }
+}

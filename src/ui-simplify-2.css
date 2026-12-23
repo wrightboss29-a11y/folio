@@ -1,0 +1,68 @@
+/* Second simplification pass: shortcut help, remembered sidebar, settings search,
+   sortable holdings table, page skeleton. Light mode only; dark twins are generated. */
+
+/* Sidebar: the privacy card is replaced by one quiet shortcuts button. */
+.sidebar-shortcuts {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%;
+  min-height: 38px; padding: 8px 11px; border: 0; border-radius: 8px;
+  background: transparent; color: #657266; font-size: 12px; cursor: pointer; text-align: left;
+}
+.sidebar-shortcuts:hover { background: #f2f5ef; }
+.sidebar-shortcuts kbd {
+  margin-left: auto; padding: 0 6px; border: 1px solid #d5dccf; border-radius: 4px;
+  background: #f6f7f3; color: #4a5b4e; font: inherit; font-size: 11px;
+}
+/* A long saved group list scrolls inside its own box instead of pushing Settings off screen. */
+.group-nav { max-height: 240px; overflow-y: auto; }
+
+/* Shortcut help dialog. */
+.shortcut-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--space-5); }
+.shortcut-help h3 { margin: 0 0 var(--space-2); color: #344b39; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; }
+.shortcut-help dl { display: grid; gap: 6px; margin: 0; }
+.shortcut-help dl > div { display: flex; align-items: center; gap: var(--space-3); }
+.shortcut-help dt { min-width: 76px; }
+.shortcut-help dd { margin: 0; color: #4a5b4e; font-size: 12px; }
+.shortcut-help kbd {
+  display: inline-block; padding: 1px 7px; border: 1px solid #cfd6c6; border-radius: 4px;
+  background: #f6f8f2; color: #33483a; font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+
+/* Settings search: while a term is typed, every matching panel from every tab is shown. */
+.settings-search { margin: 0 0 var(--space-4); max-width: 520px; }
+.settings-search p { margin: 6px 2px 0; color: #657266; font-size: 12px; }
+.settings-center .settings-panel[data-no-match] { display: none; }
+.settings-center.settings-searching .settings-tab-content > [hidden] { display: grid !important; gap: var(--space-4); }
+.settings-center.settings-searching .settings-tabs { display: none; }
+.data-privacy-list { display: grid; gap: var(--space-3); margin: 0; padding: 0 20px 18px; }
+.data-privacy-list dt { color: #344b39; font-size: 12px; font-weight: 650; }
+.data-privacy-list dd { margin: 2px 0 0; color: #4a5b4e; font-size: 12px; line-height: 1.55; }
+
+/* Sortable table headers. */
+.sort-head {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.sort-head:hover { text-decoration: underline; }
+th[aria-sort="ascending"], th[aria-sort="descending"] { color: #2f5738; }
+
+/* Page skeleton shown while a lazy view loads. */
+.view-skeleton { display: grid; gap: var(--space-3); padding: var(--space-5); }
+.view-skeleton i {
+  display: block; height: 14px; border-radius: var(--radius-sm); background: #e8eee4;
+  animation: view-skeleton-pulse 1.4s ease-in-out infinite;
+}
+.view-skeleton i:nth-child(1) { width: 40%; height: 18px; }
+.view-skeleton i:nth-child(3) { width: 70%; }
+@keyframes view-skeleton-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .view-skeleton i { animation: none; } }
+
+/* 380px: the company column stays in view while the numbers scroll; no page-level sideways scroll. */
+@media (max-width: 620px) {
+  .table-scroll { -webkit-overflow-scrolling: touch; }
+  .table-scroll table th:first-child, .table-scroll table td:first-child {
+    position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #e1e7df;
+  }
+  .table-scroll table th:first-child { z-index: 2; }
+  .settings-search { max-width: none; }
+  .shortcut-help { grid-template-columns: 1fr; }
+}

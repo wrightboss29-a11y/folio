@@ -1,0 +1,15 @@
+/* Market screen compact density. Spacing only, so it needs no dark-theme twin. */
+.market-screen[data-density="compact"] .market-screen-layout { gap: 8px; }
+.market-screen[data-density="compact"] .market-screen-prices,
+.market-screen[data-density="compact"] .market-screen-box,
+.market-screen[data-density="compact"] .market-screen-coming,
+.market-screen[data-density="compact"] .market-screen-map { padding: 10px; }
+.market-screen[data-density="compact"] .market-screen-prices { margin: 8px 0; }
+.market-screen[data-density="compact"] .market-screen-tiles { gap: 6px; }
+.market-screen[data-density="compact"] .market-screen-tiles button { flex-basis: 124px; gap: 1px; padding: 6px 8px; }
+.market-screen[data-density="compact"] .market-screen-box article,
+.market-screen[data-density="compact"] .market-screen-coming article { padding: 6px 0; }
+.market-screen[data-density="compact"] .market-screen-box article h3 { font-size: 15px; margin: 3px 0; }
+.market-screen[data-density="compact"] .market-screen-box article p { font-size: 13px; line-height: 1.4; }
+.market-screen[data-density="compact"] .market-breakdown-row { padding-block: 3px; }
+.market-screen[data-density="compact"] .ms-status { margin-bottom: 8px; padding-block: 5px; }

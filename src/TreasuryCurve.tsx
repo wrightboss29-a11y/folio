@@ -1,9 +1,10 @@
 import { ExternalLink } from 'lucide-react';
+import { withPanelBoundary } from './PanelBoundary';
 
 const terms = ['3-month', '6-month', '1-year', '2-year', '5-year', '10-year', '30-year'];
 type TreasuryEvidence = {id:string; text:string; url:string};
 
-export default function TreasuryCurve({ evidence }: { evidence: TreasuryEvidence[] }) {
+function TreasuryCurve({ evidence }: { evidence: TreasuryEvidence[] }) {
   const latest = evidence.filter(item => /^treasury:yield-curve:\d{4}-\d{2}-\d{2}$/.test(item.id))
     .sort((a, b) => b.id.localeCompare(a.id))[0];
   const block = latest?.text.match(/Reported indicative yields: (.+?)\. These are Treasury par yields/)?.[1] ?? '';
@@ -34,3 +35,4 @@ export default function TreasuryCurve({ evidence }: { evidence: TreasuryEvidence
       {spread!=null&&<div><dt>10-year minus 2-year</dt><dd>{spread>0?'+':''}{spread} bp</dd></div>}</dl>
   </section>;
 }
+export default withPanelBoundary(TreasuryCurve, 'Treasury curve');

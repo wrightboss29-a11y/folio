@@ -1,0 +1,4 @@
+.mnote{font-size:12px;color:#5c675a;line-height:1.5;margin:0 0 10px;max-width:100%;overflow-wrap:anywhere}
+.mnote>summary{cursor:pointer;width:fit-content;max-width:100%;border-radius:4px}
+.mnote>summary:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.mnote p{margin:4px 0 0}

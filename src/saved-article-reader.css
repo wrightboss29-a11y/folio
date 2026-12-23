@@ -1,10 +1,10 @@
 .saved-article-reader{margin:9px 0;padding:10px 12px;border:1px solid #e5eadf;border-radius:8px;background:#fbfcf9;color:#56694e;font-size:11px;line-height:1.5}
 .saved-article-reader summary{cursor:pointer;font-weight:600;color:#526b48}
-.saved-article-reader p{margin:8px 0;color:#6c7866}
+.saved-article-reader p{margin:8px 0;color:#667261}
 .saved-article-reader blockquote{margin:8px 0;padding-left:10px;border-left:2px solid #ccd9c4;color:#52634d;white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto}
 .saved-article-reader .text-button{display:inline-flex;align-items:center;gap:5px}
 .saved-article-result{display:grid;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid #e5eadf}
-.saved-article-result small,.saved-article-provenance{color:#788374;font-size:10px}
+.saved-article-result small,.saved-article-provenance{color:#677163;font-size:10px}
 .saved-article-text{max-height:400px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#40563a;line-height:1.65}
 .saved-article-result a{color:#526b48}
 .saved-article-text-expanded{max-height:none;overflow:visible}

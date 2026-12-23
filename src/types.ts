@@ -8,6 +8,27 @@ export type Bar = {
     source: string;
     updated_at: string;
 };
+export type MarketQuote = {
+    symbol: string;
+    close: number;
+    previous_close: number | null;
+    open: number | null;
+    high: number | null;
+    low: number | null;
+    volume: number | null;
+    timestamp: string;
+    feed: 'iex' | 'delayed_sip' | 'massive_delayed' | 'sip';
+    updated_at: string;
+    bid?: number | null;
+    ask?: number | null;
+    bid_size?: number | null;
+    ask_size?: number | null;
+    quote_timestamp?: string | null;
+    bid_exchange?: string | null;
+    ask_exchange?: string | null;
+    fresh?: boolean;
+    age_seconds?: number;
+};
 export type Instrument = {
     symbol: string;
     name: string;
@@ -18,8 +39,9 @@ export type Instrument = {
     tracking?: {snapshot_as_of:string;role:string;current_ownership_confirmed:boolean;kind:string;underlying:string|null;identity_status:string;identity_sources:string[];notes:string[];sec_eligible:boolean};
     quote: Bar | null;
     daily_quote?: Bar | null;
+    close_comparison?: {from_date:string;to_date:string;from_close:number;to_close:number;from_source:string;to_source:string}|null;
     daily_indicators?: Record<string, number | null>;
-    market_quote?: {close:number;previous_close:number|null;open:number|null;high:number|null;low:number|null;volume:number|null;timestamp:string;feed:'iex'|'delayed_sip'|'massive_delayed'|'sip';updated_at:string}|null;
+    market_quote?: MarketQuote | null;
     position: {
         quantity: number;
         avg_cost: number;
@@ -56,6 +78,7 @@ export type EventItem = {
     article_updated_at?: string | null;
     url: string;
     published_at: string;
+    source_date_precision?: 'day' | 'instant' | null;
     occurs_at: string | null;
     source: string;
     story_key?: string | null;
@@ -89,6 +112,7 @@ export type Alert = {
     read_at: string | null;
     snoozed_until: string | null;
     headline_topics?: string[];
+    rule_text?: string | null;
 };
 export type Rule = {
     id: string;
@@ -116,8 +140,12 @@ export type Source = {
     message: string;
     last_success: string | null;
     last_attempt: string;
+    last_success_age_seconds?: number | null;
+    last_attempt_age_seconds?: number | null;
 };
-export type MarketBenchmarkQuote = {symbol:string;name:string;close:number|null;previous_close:number|null;change_pct:number|null;timestamp:string|null;feed:'iex'|'delayed_sip'|'massive_delayed'|'sip'|null;updated_at:string|null};
+export type MarketBenchmarkQuote = {symbol:string;name:string;close:number|null;previous_close:number|null;change_pct:number|null;timestamp:string|null;feed:'iex'|'delayed_sip'|'massive_delayed'|'sip'|null;updated_at:string|null;fresh?:boolean|null;age_seconds?:number|null};
+export type SectorBenchmarkQuote = MarketBenchmarkQuote;
+export type MarketSessionStatus = {exchange:string;state:'pre_market'|'open'|'after_hours'|'closed'|'unavailable';checked_at:string|null;session_date:string|null;open_at:string|null;close_at:string|null};
 export type Snapshot = {
     ai_pause_notice?: string;
     local_ai_runtime?: {managed:boolean;status:string;message:string;checked_at:string|null};
@@ -125,6 +153,8 @@ export type Snapshot = {
     connections?: {market_key_configured:boolean;alpaca_key_configured:boolean;credential_notice?:string};
     market_price_feeds?: string[];
     market_benchmarks?: MarketBenchmarkQuote[];
+    sector_benchmarks?: SectorBenchmarkQuote[];
+    market_session?: MarketSessionStatus;
     workspace_mode: string;
     instruments: Instrument[];
     groups: string[];
@@ -134,12 +164,14 @@ export type Snapshot = {
         unrealized: number | null;
         unrealized_pct: number | null;
         day_change: number | null;
-        priced: number;
+        priced: number; stale_priced?: number; oldest_price_at?: string | null; newest_price_at?: string | null;
         positions: number;
         complete: boolean;
         day_complete: boolean;
     };
     alerts: Alert[];
+    /** Unread, not snoozed, across every saved alert; `alerts` itself holds only the newest 500. */
+    unread_alerts?: number;
     events: EventItem[];
     rules: Rule[];
     feeds: {
@@ -148,6 +180,7 @@ export type Snapshot = {
         url: string;
         label: string;
         enabled: number;
+        mode?: 'feed' | 'newsroom' | 'sitemap' | 'jsonfeed' | 'wordpress';
     }[];
     settings: Settings;
     sources: Source[];

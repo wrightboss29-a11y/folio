@@ -1,0 +1,108 @@
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # One calendar test assumes Eastern time; see AGENTS.md.
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Python dependencies
+        # pywebpush (optional Web Push) can fail to build; the core needs only the stdlib.
+        run: python -m pip install -r requirements.txt || python -m pip install "trafilatura>=2.3.1,<2.4" "pypdf>=6.0,<7" pytest
+      - run: python -m pip install pytest
+      - name: Python tests
+        run: python -m pytest tests -q
+      - run: pnpm install --frozen-lockfile
+      - name: Line endings
+        run: node scripts/check-line-endings.mjs
+      - name: File-name case collisions (breaks macOS and Windows builds)
+        run: node scripts/check-case-collisions.mjs
+      - name: Frontend tests
+        run: pnpm run test:frontend
+      - name: Type check and build
+        run: pnpm run build
+      - name: Portable copies can be packaged (docs/MAKE-A-COPY.md)
+        run: |
+          node scripts/package-portable.mjs mac --skip-build --out "$RUNNER_TEMP/folio-mac.zip"
+          node scripts/package-portable.mjs windows --skip-build --out "$RUNNER_TEMP/folio-windows.zip"
+
+  ui-audit:
+    # Builds the UI and audits every screen at 1280px and 380px, dark and light, against an
+    # isolated service (see .claude/skills/verify-folio). Screenshots are kept when it fails.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright
+        # Not a project dependency: installed globally; verify.mjs finds it through npm root -g.
+        run: |
+          npm install -g playwright
+          playwright install --with-deps chromium
+      - name: UI audit
+        run: node .claude/skills/verify-folio/scripts/verify.mjs --ui-only --out verify-out
+      - name: Upload screenshots and audit
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-audit
+          path: verify-out
+          retention-days: 7
+          if-no-files-found: ignore
+
+  claude-bundle:
+    # Builds the Claude desktop-app bundle and checks it (claude-desktop/check-bundle.mjs).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and check the bundle
+        run: node claude-desktop/build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claude-desktop-bundle
+          path: claude-desktop/pub
+          retention-days: 7

@@ -16,7 +16,7 @@ class MarketScreenMoves(unittest.TestCase):
                 store.save_instrument({**item, 'verified': True, 'status': 'watching'})
             now = dt.datetime(2026, 11, 30, 18, 0, tzinfo=UTC)
             with store.db() as connection:
-                connection.executemany('INSERT INTO live_quotes VALUES(?,?,?,?,?,?,?,?,?,?)', [
+                connection.executemany('INSERT INTO live_quotes(symbol,close,previous_close,open,high,low,volume,timestamp,feed,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', [
                     ('NVDA', 110, 100, 100, 110, 100, 10, now.isoformat(), 'iex', now.isoformat()),
                     ('AMD', 100, 100, 100, 100, 100, 10, (now-dt.timedelta(hours=1)).isoformat(), 'iex', now.isoformat()),
                 ])
@@ -37,11 +37,30 @@ class MarketScreenMoves(unittest.TestCase):
             store.save_instrument({**item, 'verified': True, 'status': 'watching'})
             now = dt.datetime(2026, 11, 30, 15, 0, tzinfo=UTC)
             with store.db() as connection:
-                connection.execute('INSERT INTO live_quotes VALUES(?,?,?,?,?,?,?,?,?,?)',
+                connection.execute('INSERT INTO live_quotes(symbol,close,previous_close,open,high,low,volume,timestamp,feed,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
                     ('NVDA',110,100,100,110,100,10,now.isoformat(),'iex',now.isoformat()))
                 connection.execute('INSERT INTO intraday_bars VALUES(?,?,?,?,?,?,?,?)',
                     ('NVDA',(now-dt.timedelta(hours=1, minutes=11)).isoformat(),100,100,100,100,1,'iex'))
             self.assertEqual(hourly_moves(store, now)['items'], [])
+
+    def test_future_quote_and_other_feed_bars_are_not_compared(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(Path(folder) / 'folio.sqlite3')
+            for symbol in ('NVDA', 'AMD'):
+                store.save_instrument({**store.instrument(symbol), 'verified': True, 'status': 'watching'})
+            now = dt.datetime(2026, 11, 30, 18, 0, tzinfo=UTC)
+            with store.db() as connection:
+                connection.executemany('INSERT INTO live_quotes(symbol,close,previous_close,open,high,low,volume,timestamp,feed,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', [
+                    ('NVDA',110,100,100,110,100,10,(now+dt.timedelta(seconds=1)).isoformat(),'iex',now.isoformat()),
+                    ('AMD',110,100,100,110,100,10,now.isoformat(),'iex',now.isoformat()),
+                ])
+                connection.executemany('INSERT INTO intraday_bars VALUES(?,?,?,?,?,?,?,?)', [
+                    ('NVDA',(now-dt.timedelta(hours=1)).isoformat(),100,100,100,100,1,'iex'),
+                    ('AMD',(now-dt.timedelta(hours=1)).isoformat(),100,100,100,100,1,'sip'),
+                ])
+            result = hourly_moves(store, now)
+            self.assertEqual(result['items'], [])
+            self.assertEqual(result['fresh_quote_count'], 1)
 
 
 if __name__ == '__main__':

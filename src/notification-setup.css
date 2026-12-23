@@ -1,0 +1,12 @@
+.ns-setup .ns-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 15px}
+.ns-setup .ns-row{display:flex;align-items:center;gap:8px;margin:0 0 15px}
+.ns-setup .ns-note{font-size:11px;color:#68725c}
+.ns-setup .ns-note code{overflow-wrap:anywhere}
+.ns-setup .ns-result{padding:9px 12px;border-radius:6px;background:#f1f3ec;color:#26342c}
+.ns-setup .ns-result.ok{background:#eff4e7;color:#3f5a2c}
+.ns-setup .ns-result.warn{background:#f9f2e3;color:#6b5420}
+.ns-setup .ns-result.bad{background:#faefea;color:#8a4a38}
+.ns-setup .ns-help summary{cursor:pointer;font-weight:600}
+.ns-setup .ns-help h3{font-size:12px;margin:12px 0 4px}
+.ns-setup .ns-help ul{margin:0;padding-left:18px}
+@media(max-width:480px){.ns-setup .ns-actions .button{flex:1 1 100%}}

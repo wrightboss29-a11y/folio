@@ -36,6 +36,8 @@
 .article-image figure { margin: 0; border-bottom: 1px solid var(--line); }
 .article-image figure img { display: block; max-width: 100%; height: auto; }
 .article-image figcaption { padding: 10px; }
+.article-image-storage-status { font-size: 12px; }
+.article-image-storage-note { font-size: 11px; opacity: .8; }
 .technical-group-guide { margin-block: 14px; padding: 16px; }
 .technical-group-guide summary, .article-image summary { cursor: pointer; font-weight: 700; }
 .technical-group-guide > details { border-top: 1px solid var(--line); padding: 11px 0; }

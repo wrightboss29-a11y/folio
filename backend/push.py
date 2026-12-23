@@ -7,9 +7,19 @@ from pathlib import Path
 import threading
 from .store import in_quiet, now, UTC
 
+def push_test_report(settings,available,subscriptions,moment=None):
+    """What a test alert can honestly promise: it is queued, never confirmed delivered."""
+    blockers=[]
+    if not available:blockers.append('The optional push dependency is not installed on the service.')
+    if not settings.get('push_enabled'):blockers.append('Push notifications are turned off in Settings.')
+    if not subscriptions:blockers.append('No device is registered for push yet.')
+    if settings.get('push_enabled') and in_quiet(settings,moment):blockers.append('Quiet hours are active, so the push waits until they end.')
+    return {'queued':True,'delivered':False,'blockers':blockers}
 class PushService:
     def __init__(self,store,directory):
-        self.store=store;self.directory=Path(directory);self.available=False;self.public_key=None;self.private=None;self.stop=threading.Event()
+        from .worker_heartbeat import WorkerHeartbeat
+        self.heartbeat=WorkerHeartbeat()
+        self.store=store;self.directory=Path(directory);self.available=False;self.reason='The optional pywebpush package is not installed (pip install -r requirements.txt).';self.public_key=None;self.private=None;self.stop=threading.Event()
         try:
             from pywebpush import webpush
             from cryptography.hazmat.primitives.asymmetric import ec
@@ -19,13 +29,17 @@ class PushService:
                 key=ec.generate_private_key(ec.SECP256R1());path.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()));path.chmod(0o600)
             key=serialization.load_pem_private_key(path.read_bytes(),password=None)
             public=key.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
-            self.public_key=base64.urlsafe_b64encode(public).rstrip(b'=').decode();self.private=str(path);self.webpush=webpush;self.available=True
+            self.public_key=base64.urlsafe_b64encode(public).rstrip(b'=').decode();self.private=str(path);self.webpush=webpush;self.available=True;self.reason=None
         except ImportError:pass
-    def start(self):threading.Thread(target=self.run,daemon=True,name='folio-push').start()
+        except Exception as e:self.reason=f'Web Push could not start ({type(e).__name__}); check the push key file in the data folder.' # a broken key file must not stop the whole service
+    def start(self):
+        self.thread=threading.Thread(target=self.run,daemon=True,name='folio-push');self.thread.start()
     def run(self):
         while not self.stop.wait(15):
-            try:self.deliver()
+            self.heartbeat.start();success=False
+            try:self.deliver();success=True
             except Exception:self.store.source('push','Push notifications','error','Delivery failed; retrying automatically.')
+            finally:self.heartbeat.finish(success)
     def deliver(self):
         settings=self.store.settings()
         if not self.available:
@@ -39,10 +53,10 @@ class PushService:
         if not subject.startswith(('mailto:','https://')) or subject in ['https://localhost','mailto:']:
             self.store.source('push','Push notifications','setup','Set VAPID_SUBJECT to a real mailto contact, or add your SEC contact email.');return
         subscriptions=self.store.rows('SELECT * FROM push_subscriptions')
-        pending=self.store.rows('SELECT * FROM alerts WHERE read_at IS NULL AND (snoozed_until IS NULL OR snoozed_until<=?) ORDER BY created_at LIMIT 100',(now(),))
         for sub in subscriptions:
+            # Filter delivered rows in SQL: baselined old alerts must not fill the 100 slots and hide new ones.
+            pending=self.store.rows('SELECT * FROM alerts WHERE read_at IS NULL AND (snoozed_until IS NULL OR snoozed_until<=?) AND id NOT IN (SELECT alert_id FROM push_deliveries WHERE endpoint=?) ORDER BY created_at LIMIT 100',(now(),sub['endpoint']))
             for a in pending:
-                if self.store.rows('SELECT 1 FROM push_deliveries WHERE alert_id=? AND endpoint=?',(a['id'],sub['endpoint'])):continue
                 try:
                     self.webpush(subscription_info=json.loads(sub['subscription']),data=json.dumps({'id':a['id'],'title':a['title'],'body':a['body'][:160],'url':'/?view=alerts'}),vapid_private_key=self.private,vapid_claims={'sub':subject},ttl=3600,timeout=10)
                     with self.store.db() as c:c.execute('INSERT OR IGNORE INTO push_deliveries VALUES(?,?,?)',(a['id'],sub['endpoint'],now()))

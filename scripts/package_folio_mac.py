@@ -17,7 +17,7 @@ def monitor_files():
     yield from (ROOT / name for name in LAUNCHERS)
     yield from sorted((ROOT / 'backend').rglob('*.py'))
     yield from sorted(path for path in dist.rglob('*')
-                      if path.is_file() and path.suffix in {'.html', '.js', '.css', '.svg', '.png', '.webmanifest'})
+                      if path.is_file() and path.suffix in {'.html', '.js', '.css', '.svg', '.png', '.ico', '.json', '.webmanifest', '.woff', '.woff2', '.txt'})
 
 
 def stage_monitor(files):
@@ -33,7 +33,7 @@ def stage_monitor(files):
 
 
 def write_portable_zip(target, files):
-    docs = [ROOT / name for name in ('START-MAC.md', 'requirements.txt')]
+    docs = [ROOT / name for name in ('START-MAC.md', 'requirements.txt', 'THIRD-PARTY-NOTICES.md')]
     with ZipFile(target, 'x') as archive:
         for path in sorted([*files, *docs]):
             relative = path.relative_to(ROOT)

@@ -28,6 +28,30 @@ The app reuses a monitor already listening on that port. If another Folio
 copy is running, quit its monitor before switching builds. If startup
 fails, check `service-launch.log` in the Folio data folder.
 
+## Install the Mac app (.dmg)
+
+The `.dmg` comes from the **Build desktop installers** run on GitHub (Actions, then the `folio-macos-latest`
+artifact). It is for Apple Silicon and Intel Macs and is **not notarized**.
+
+1. Install [Python 3.11 or newer](https://www.python.org/downloads/macos/) first. The app does not bundle
+   Python; it starts its local monitor with yours. Without it Folio shows "Install Python 3.11 or newer for Mac".
+2. Open the `.dmg` and drag **Folio** into **Applications**. Open it from there, not from the disk image.
+3. First open: macOS says Folio is from an unidentified developer. Control-click (right-click) **Folio** in
+   Applications, choose **Open**, then **Open** again. Or go to **System Settings > Privacy & Security**, scroll
+   down and press **Open Anyway**. If macOS says the app is "damaged", run
+   `xattr -dr com.apple.quarantine /Applications/Folio.app` in Terminal once.
+4. Notifications: in Folio open **Settings > Desktop notifications**, press **Turn on desktop notifications**,
+   then **Send test notification**. If nothing appears, open **System Settings > Notifications > Folio** and
+   allow it, and check **Focus** in Control Centre. The test says only that the notification was handed to macOS,
+   because macOS does not let an app confirm it was seen.
+5. The menu-bar icon shows the unread alert count. **Quit Folio** there closes the window but leaves the local
+   monitor running on port 8766 so alerts keep arriving. To stop it, quit the `python` process in Activity
+   Monitor. Logs: `~/Library/Application Support/Folio/service-launch.log`; app crashes:
+   `~/Library/Logs/com.wright.folio/`.
+
+Not tested on a real Mac in this repository's checks: the dmg itself, the first-open steps above and macOS
+notification delivery. Signing and notarization need Apple credentials.
+
 ## Local AI and shared data
 
 This source package does not install a Mac model. News, filings, calendars,
@@ -60,7 +84,7 @@ context and do not trigger issuer alerts.
 ## Build the native desktop client
 
 From the full source checkout on a Mac, build the Tauri client with
-Node.js 24+, pnpm 11, Rust stable, Python 3.11+, and the macOS developer
+Node.js 22, pnpm 10, Rust stable, Python 3.11+, and the macOS developer
 tools. Run `pnpm install --frozen-lockfile`, then
 `pnpm desktop:build --bundles app,dmg`. The Mac build includes the same
 frontend and monitor as the portable build. It starts or reuses the local

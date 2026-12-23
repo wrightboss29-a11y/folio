@@ -6,6 +6,22 @@ MARKET_BENCHMARKS = {
     'SMH': 'Semiconductors',
 }
 
+# Sector ETFs for the Market Breakdown view. Kept apart from MARKET_BENCHMARKS, which also drives the Backdrop strip.
+SECTOR_BENCHMARKS = {
+    'XLK': 'Technology',
+    'XLC': 'Communication services',
+    'XLY': 'Consumer discretionary',
+    'XLF': 'Financials',
+    'XLV': 'Health care',
+    'XLI': 'Industrials',
+    'XLE': 'Energy',
+    'XLP': 'Consumer staples',
+    'XLU': 'Utilities',
+    'XLB': 'Materials',
+    'XLRE': 'Real estate',
+}
+REFERENCE_SYMBOLS = {**MARKET_BENCHMARKS, **SECTOR_BENCHMARKS}
+
 PRICE_FEEDS = {
     'iex': {
         'name': 'real-time IEX (one exchange)',

@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import unittest
 from unittest.mock import Mock, patch
@@ -101,6 +102,7 @@ class PublisherReaderTests(unittest.TestCase):
         self.assertNotIn('Recommendation headline', result['text'])
         self.assertNotIn('Another story card', result['text'])
 
+    @unittest.skipUnless(importlib.util.find_spec('trafilatura'), 'optional trafilatura extractor is not installed')
     def test_optional_extractor_receives_related_module_pruning_rule(self):
         with patch('trafilatura.extract', return_value='Readable article text.') as extractor:
             self.assertEqual(_trafilatura_article_text('<article><p>Readable article text.</p></article>'),

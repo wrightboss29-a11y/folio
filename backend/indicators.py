@@ -1,8 +1,11 @@
 """Deterministic daily indicators. No fabricated fills or investment recommendations."""
 import math
+import re
 
 def finite(value, name, minimum=None):
     if isinstance(value,bool):
+        raise ValueError(f'{name} must be a number')
+    if isinstance(value,str) and not re.fullmatch(r'\s*[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\s*',value):  # float() also takes Unicode digits and 1_0
         raise ValueError(f'{name} must be a number')
     try: n=float(value)
     except (ValueError,TypeError): raise ValueError(f'{name} must be a number')

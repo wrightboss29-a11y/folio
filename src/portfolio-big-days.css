@@ -1,0 +1,15 @@
+.pbd-panel{padding:18px 20px;margin:12px 0;min-width:0}
+.pbd-panel h2{margin:0 0 6px}
+html:not(#m) .pbd-panel h2{font:400 19px/1.3 Georgia,serif;color:#40563a}
+.pbd-note{font-size:12px;color:#5c675a;margin:6px 0 10px;line-height:1.5}
+.pbd-scroll{overflow-x:auto;max-width:100%}
+.pbd-table{width:100%;border-collapse:collapse;font-size:13px}
+.pbd-table th,.pbd-table td{padding:7px 10px 7px 0;text-align:left;border-top:1px solid #e6ebe2;font-variant-numeric:tabular-nums;vertical-align:baseline}
+.pbd-table thead th{border-top:0;font-size:12px;color:#5c675a;font-weight:600;white-space:nowrap}
+.pbd-table tbody th{font-size:inherit;font-weight:600;color:#26342c}
+.pbd-table td.pbd-num,.pbd-table th.pbd-num{text-align:right;white-space:nowrap;padding-right:0}
+.pbd-table td.pbd-num+td.pbd-num,.pbd-table th.pbd-num+th.pbd-num{padding-left:14px}
+.pbd-sub{display:block;white-space:normal;font-weight:400;font-size:12px;color:#5c675a;max-width:30ch;overflow-wrap:anywhere}
+@media (max-width:480px){.pbd-panel{padding:14px}.pbd-table{font-size:12px}}
+.pbd-table caption{text-align:left;font-size:13px;font-weight:600;color:#26342c;padding:4px 0 6px}
+.pbd-scroll+.pbd-scroll{margin-top:12px}

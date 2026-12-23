@@ -1,4 +1,4 @@
-"""Start or reuse the local Folio monitor for a source installation on macOS."""
+"""Start or reuse the local Folio monitor (macOS source install, and the service bundled in the desktop apps)."""
 import argparse
 import json
 import os
@@ -69,7 +69,8 @@ def main():
         process = subprocess.Popen([sys.executable, '-B', '-m', 'backend.server', '--host', '127.0.0.1',
                                     '--port', '8766', '--data-dir', str(data)],
                                    cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log,
-                                   stderr=subprocess.STDOUT, start_new_session=True)
+                                   stderr=subprocess.STDOUT,
+                                   **({'creationflags': 0x08000200} if sys.platform == 'win32' else {'start_new_session': True}))
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process.poll() is not None:

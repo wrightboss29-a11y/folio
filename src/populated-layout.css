@@ -1,0 +1,23 @@
+/* Layout fixes found by the populated-data audit at phone width. Light only: the dark twin is generated.
+   Import after mobile-touch.css. Colors are only the Reports badge text. */
+html:not(#m) .reflexio-state,html:not(#m) .reflexio-run-status{color:#575d57}
+html:not(#m) .reflexio-state.ready,html:not(#m) .reflexio-run-status.complete{color:#2f6444}
+html:not(#m) .abc-panel h2,html:not(#m) .events-calendar-layout>.panel>.panel-heading h2{font:400 19px/1.3 Georgia,serif;color:#40563a}
+@media (max-width:760px){
+/* Alerts inbox: long unbroken titles stay inside the card; the header wraps and its button keeps one line. */
+html:not(#m) article.alert-card>div{min-width:0}
+html:not(#m) article.alert-card h3,html:not(#m) article.alert-card p{overflow-wrap:anywhere}
+html:not(#m) .panel-heading{flex-wrap:wrap}
+html:not(#m) .panel-heading .text-button{white-space:nowrap}
+/* Updates: title wraps, icon keeps its size, header and controls wrap, selects use the full row. */
+html:not(#m) a.updates-story-title{min-width:0;overflow-wrap:anywhere}
+html:not(#m) a.updates-story-title>svg{flex:none}
+html:not(#m) .updates-section-head{flex-wrap:wrap}
+html:not(#m) .updates-section-head .text-button{white-space:nowrap}
+html:not(#m) .updates-controls label{flex:1 1 100%}
+html:not(#m) .updates-controls select{width:100%}
+/* News filters: one select per row so option text is not cut off. */
+html:not(#m) .news-filter-grid{grid-template-columns:minmax(0,1fr)}
+/* Company window: saved source links wrap inside the dialog. */
+html:not(#m) .price-action-source-list article>a{min-width:0;overflow-wrap:anywhere}
+}

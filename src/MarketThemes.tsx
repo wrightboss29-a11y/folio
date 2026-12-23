@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { withPanelBoundary } from './PanelBoundary';
 import { ExternalLink, Layers3, RefreshCw, Sparkles } from 'lucide-react';
 import type { EventItem, Instrument } from './types';
 import { isRecentStory, mergeStorySymbols, trackedStorySymbols, marketReviewEligibility, matchesMarketSearch, marketStoryIdentity } from './marketStoryUtils';
@@ -51,7 +52,7 @@ function MarketAnalysis({story,job,retry,enabled,ready,moment}:{story:Story;job?
  </section>;
 }
 
-export default function MarketThemes({news,evidence,instruments,aiEnabled,autoEnabled,aiReady,busy,jobs,onAnalyze,onRetry}:{news:EventItem[];evidence:MarketEvidence[];instruments:Instrument[];aiEnabled:boolean;autoEnabled:boolean;aiReady:boolean;busy:boolean;jobs:Job[];onAnalyze:()=>void;onRetry:(id:string)=>void}){
+function MarketThemes({news,evidence,instruments,aiEnabled,autoEnabled,aiReady,busy,jobs,onAnalyze,onRetry}:{news:EventItem[];evidence:MarketEvidence[];instruments:Instrument[];aiEnabled:boolean;autoEnabled:boolean;aiReady:boolean;busy:boolean;jobs:Job[];onAnalyze:()=>void;onRetry:(id:string)=>void}){
  const [query,setQuery]=useState('');
  const [windowDays,setWindowDays]=useState<WindowDays>(7);
  const [marketScope,setMarketScope]=useState<MarketScope>('all');
@@ -103,3 +104,4 @@ export default function MarketThemes({news,evidence,instruments,aiEnabled,autoEn
   {groups.length?groups.map(group=><section className="panel market-theme-card" key={group.label}><header><div><h3>{group.label}</h3><p>{group.items.length} linked {group.items.length===1?'item':'items'} · {group.previousCount} in the previous {windowLabel}</p>{group.symbols.length?<div className="market-theme-symbols"><small>Tracked tickers linked</small>{group.symbols.map(symbol=><span className="research-badge" key={symbol}>{symbol}</span>)}</div>:<p className="market-theme-unmapped">No tracked company was explicitly matched in these items.</p>}</div><span className="research-badge">{group.items.length}</span></header><div className="market-theme-stories">{group.items.slice(0,visibleCounts[group.label]||5).map(story=>{const marketJob=story.autoId?jobs.find(x=>x.id===`auto-market:${story.autoId}`):undefined;const sameStory=story.story_key?jobs.filter(x=>x.story_key===story.story_key):[];const job=marketJob?.status==='ready'?marketJob:sameStory.find(x=>x.status==='ready')||marketJob||sameStory[0];return <article data-auto-id={autoEnabled&&aiReady&&(!job||job.status==='queued')&&marketReviewEligibility(story,moment)==='eligible'?story.autoId:undefined} key={`${group.label}-${story.id}`}><div className="research-inline"><span className="research-badge">{story.symbol||story.source}</span><small>{formatDate(story.published_at)}</small></div><a href={safeUrl(story.url)} target="_blank" rel="noreferrer">{story.title}<ExternalLink size={13}/></a><p>{story.source}</p><MarketAnalysis story={story} job={job} retry={onRetry} enabled={autoEnabled} ready={aiReady} moment={moment}/></article>;})}</div>{group.items.length>(visibleCounts[group.label]||5)&&<button className="text-button market-theme-more" onClick={()=>setVisibleCounts(current=>({...current,[group.label]:(current[group.label]||5)+20}))}>Show more {group.label} stories · {group.items.length-(visibleCounts[group.label]||5)} remaining</button>}</section>):<section className="panel research-empty"><Layers3 size={28}/><h3>{query?'No stories match this search.':'Waiting for source coverage.'}</h3><p>{query?'Try another company, ticker, topic or source.':'Connected publisher and official feeds will appear here as new items arrive. A quiet topic is not a claim that nothing happened.'}</p></section>}
  </div>;
 }
+export default withPanelBoundary(MarketThemes, 'Market themes');
