@@ -1,6 +1,6 @@
 ---
 name: verify-folio
-description: Verify a Folio change before calling it done. Runs the Python and frontend test suites, the TypeScript check and a production build, then audits every main screen at 1280px and 380px in dark and light themes (sideways overflow, bright surfaces in dark mode, low-contrast text, page errors) against an isolated service with a temporary data folder. Use after any change to backend/, src/, scripts/ or styles, and before reporting that something works.
+description: Verify a Folio change before calling it done. Runs the Python and frontend test suites, the TypeScript check and a production build, then audits every main screen at 1280px and 380px in dark and light themes (sideways overflow, bright surfaces in dark mode, low-contrast text, page errors) against an isolated service with a temporary data folder. Run once at the end of a job that changed backend/, src/, scripts/ or styles. For a small edit, check only what changed (AGENTS.md, How much to check).
 argument-hint: "[--quick | --ui-only | --changed [BASE]] [--widths 1280,380] [--themes dark,light] [--out DIR] [--api-port N --ui-port N] [--no-sample]"
 ---
 

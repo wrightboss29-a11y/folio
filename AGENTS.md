@@ -19,9 +19,25 @@ History and verified behavior live in `STATUS.md` (newest entry first) and `docs
   Edit in place; never rewrite a whole file just to change a few lines.
 - Do not add dependencies or external data sources without saying so.
 
-## Before saying something works
+## How much to check
 
-Run all three and report the actual result:
+Check what you changed, once, and say what you did not check.
+
+| Change | Check |
+|---|---|
+| Docs, copy, comment | Read it. No tests. |
+| Styling or one component | That screen at 1280px and 380px (dark too if colors changed), see below; `npx tsc -b` if TSX changed. |
+| Backend or logic | The matching test files only. |
+| End of a job with several changes | The full check once: `/verify-folio --changed <commit the job started from>`. |
+| Data, schema, migrations, backups, imports | As much as needed, including a test that existing rows survive. |
+
+To look at one screen, start `node .claude/skills/verify-folio/scripts/verify.mjs --serve` in the
+background (TEST data, temp folder, http://127.0.0.1:14173), screenshot it, then stop that process.
+
+Do not re-run passing tests, benchmark, or compare old and new unless asked. CI runs every suite
+on each push (`.github/workflows/checks.yml`).
+
+The full suites:
 
 ```bash
 python -m pytest tests -q
@@ -29,14 +45,10 @@ TZ=America/New_York node --experimental-strip-types --test tests/*.test.mjs
 npx tsc -b && npx vite build --outDir /tmp/folio-dist --emptyOutDir
 ```
 
-Then check the UI at **1280px and 380px**, dark and light. The `/verify-folio` skill
-does all of this (service on a temp data dir, screenshots, overflow/contrast audit).
-
 Known quirks:
 - `calendar_filters.test.mjs` "upcoming agenda…" only passes with `TZ=America/New_York`.
 - `pywebpush` (optional Web Push) may not build on Linux; trafilatura is optional and its
   test skips when missing.
-- CI (`.github/workflows/checks.yml`) runs the same suites on every push.
 
 ## Where things are
 
