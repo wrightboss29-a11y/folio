@@ -63,10 +63,13 @@
       "Bash(git * --hard*)",
       "Bash(git checkout -- *)",
       "Bash(git checkout .)",
-      "Bash(git restore *)",
       "Bash(git clean *)",
       "Bash(git stash drop*)",
-      "Bash(git stash clear*)"
+      "Bash(git stash clear*)",
+      "Bash(git checkout * -- *)",
+      "Bash(git checkout -f*)",
+      "Bash(git switch -f*)",
+      "Bash(git switch * -f*)"
     ],
     "ask": [
       "Bash(gh pr merge *)",
@@ -75,7 +78,10 @@
       "Bash(git push --force*)",
       "Bash(git push * --force*)",
       "Bash(git push -f*)",
-      "Bash(git push * -f*)"
+      "Bash(git push * -f*)",
+      "Bash(git restore *)",
+      "mcp__github__merge_pull_request",
+      "mcp__github__enable_pr_auto_merge"
     ]
   },
   "advisorModel": "claude-sonnet-5-5"

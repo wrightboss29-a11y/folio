@@ -7,7 +7,8 @@ test('classify picks Python, frontend and UI checks from changed paths', () => {
   assert.deepEqual(classify(['backend/store.py']), { python: true, frontend: false, ui: false, tests: true, nothing: false });
   assert.equal(classify(['tests/test_research.py']).python, true);
   const css = classify(['src/news-desk.css']);
-  assert.deepEqual([css.ui, css.frontend, css.python], [true, false, false]);
+  assert.deepEqual([css.ui, css.frontend, css.python], [true, true, false]);  // some frontend tests read stylesheets
+  assert.equal(classify(['.claude/settings.json']).frontend, true);  // tests/hooks.test.mjs reads it
   const tsx = classify(['src/App.tsx']);
   assert.deepEqual([tsx.ui, tsx.frontend, tsx.tests], [true, true, true]);
   assert.equal(classify(['tests/hooks.test.mjs']).frontend, true);

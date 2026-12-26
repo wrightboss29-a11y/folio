@@ -3,8 +3,8 @@
 ## Claude Code specifics
 
 - If a hook or deny rule blocks you, change approach; they protect things that cannot be undone.
-- Hooks only run when Folio is the session's only repository. Otherwise run `sh scripts/check.sh`
-  yourself before you finish.
+- Hooks only run when Folio is the session's only repository. Otherwise the lead runs
+  `sh scripts/check.sh` once before finishing a job (not after each edit; subagents don't).
 - `/verify-folio` is the full check (tests, build, 1280/380 UI audit). Run it once at the end of
   a job, not after each edit. What a small edit needs: AGENTS.md, "How much to check".
 - `/folio-round [focus]` runs one bounded round of work; `/folio-review [screen]` is the second
