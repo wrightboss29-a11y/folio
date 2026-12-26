@@ -2,9 +2,9 @@
 
 ## Claude Code specifics
 
-- Hooks in `.claude/settings.json` block edits to runtime data and flag whole-file
-  line-ending rewrites and Python syntax errors. If a hook blocks you, change approach;
-  do not work around it.
+- If a hook or deny rule blocks you, change approach; they protect things that cannot be undone.
+- Hooks only run when Folio is the session's only repository. Otherwise run `sh scripts/check.sh`
+  yourself before you finish.
 - `/verify-folio` is the full check (tests, build, 1280/380 UI audit). Run it once at the end of
   a job, not after each edit. What a small edit needs: AGENTS.md, "How much to check".
 - `/folio-round [focus]` runs one bounded round of work; `/folio-review [screen]` is the second
@@ -12,7 +12,6 @@
 - `/desktop-release` builds the Claude desktop-app bundle; publishing needs Wright's OK.
 - Reviewers: `data-integrity-reviewer` (prices, schema, user data, advice wording) and
   `ui-theme-reviewer` (dark theme, contrast, 380px layout). Run them on non-trivial diffs.
-- context7 (in `.mcp.json`) has current React 19, Vite 6 and Tauri 2 docs.
 
 ## Working with Wright
 
@@ -34,12 +33,6 @@
 
 ## Working with several agents
 
-- `/team <job>` splits a large job into non-overlapping areas, runs one `implementer` agent per
-  area in parallel (each in its own git worktree), merges the branches and verifies. Subagents
-  inherit the model you are using; nothing is pinned.
 - Rules for every agent: own your files and edit only those; add new files rather than editing the
   huge one-line stylesheets (`src/style.css`, `src/ui-simplify.css`) and `src/App.tsx`; keep line
   endings; commit on your branch; do not push; report real, verified items only.
-- The advisor (a second opinion on hard design calls, used sparingly) is Sonnet 5.5, set in
-  `.claude/settings.json` (`advisorModel`). To use Opus again set it to `claude-opus-5-5`.
-- Save usage: run tests, builds and the UI audit once after a batch of work, not after each item.
