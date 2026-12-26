@@ -4,7 +4,7 @@
 export function classify(files) {
   const any = re => files.some(f => re.test(f));
   const python = any(/^(backend\/|requirements\.txt$|tests\/.*\.py$|scripts\/.*\.py$)/);
-  const frontend = any(/^(src\/.*\.(tsx?|jsx?|mjs)$|tests\/.*\.mjs$|scripts\/.*\.mjs$|\.claude\/(hooks|skills)\/|claude-desktop\/.*\.mjs$|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|vite\.config\.ts$)/);
+  const frontend = any(/^(src\/.*\.(tsx?|jsx?|mjs|css)$|tests\/.*\.mjs$|scripts\/.*\.mjs$|\.claude\/(hooks\/|skills\/|settings\.json$)|claude-desktop\/.*\.mjs$|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|vite\.config\.ts$)/);
   const ui = any(/^(src\/|public\/|index\.html$|vite\.config\.ts$|scripts\/dark-theme\.mjs$|package\.json$|pnpm-lock\.yaml$)/);
   return { python, frontend, ui, tests: python || frontend, nothing: !python && !frontend && !ui };
 }

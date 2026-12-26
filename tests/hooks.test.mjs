@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -207,4 +207,26 @@ test('settings.json runs both hooks on the tools they are written for, and the f
   for (const tool of ['Edit', 'Write', 'MultiEdit']) assert.match(post.matcher, new RegExp(`\\b${tool}\\b`));
   for (const script of [PROTECT, EDIT_CHECK]) assert.ok(existsSync(script));
   for (const deny of ['Read(./data/**)', 'Read(./**/access-key.txt)', 'Read(./.env)']) assert.ok(settings.permissions.deny.includes(deny), `${deny} stays denied`);
+});
+
+test('on-stop holds a cloud session on a failing check, skips unchanged code and gives up after three tries', { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'folio-stop-'));
+  const sh = (cmd) => spawnSync('bash', ['-c', cmd], { cwd: dir, encoding: 'utf8' });
+  mkdirSync(join(dir, 'scripts'));
+  writeFileSync(join(dir, 'scripts', 'check.sh'), 'echo ran >> "$TMPDIR/runs"; [ ! -f broken ]\n');
+  sh('git init -q && git add -A && git -c user.name=t -c user.email=t@example.com commit -qm x');
+  const stop = (remote = 'true') => spawnSync('bash', [join(REPO, '.claude', 'hooks', 'on-stop.sh')],
+    { encoding: 'utf8', env: { ...process.env, CLAUDE_CODE_REMOTE: remote, CLAUDE_PROJECT_DIR: dir, TMPDIR: join(dir, '.git') } }).status;
+  assert.equal(stop('false'), 0, 'local sessions are never held');
+  assert.equal(stop(), 0);
+  assert.equal(stop(), 0);
+  assert.equal(readFileSync(join(dir, '.git', 'runs'), 'utf8'), 'ran\n', 'unchanged code is not re-checked');
+  writeFileSync(join(dir, 'untracked'), '1');
+  assert.equal(stop(), 0);
+  writeFileSync(join(dir, 'untracked'), '2');
+  assert.equal(stop(), 0);
+  assert.equal(readFileSync(join(dir, '.git', 'runs'), 'utf8'), 'ran\n'.repeat(3), 'an edit to an untracked file is re-checked');
+  writeFileSync(join(dir, 'broken'), '');
+  assert.deepEqual([stop(), stop(), stop(), stop()], [2, 2, 2, 0]);
+  rmSync(dir, { recursive: true, force: true });
 });

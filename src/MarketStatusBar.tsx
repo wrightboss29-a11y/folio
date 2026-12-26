@@ -19,7 +19,7 @@ export default function MarketStatusBar({status,feed,timeZone,monitorAt,connecti
   const hours=countdown.state;
   const monitorAge=compactAge(monitorAt,now);
   const state=connectionLost?'lost':status.kind;
-  const badge=connectionLost?'Connection interrupted':status.kind==='live'?(status.fresh<status.total?'Some prices current':'Prices current'):status.kind==='stale'?'No recent prices':'No saved prices';
+  const badge=connectionLost?'Connection interrupted':status.kind==='live'?(status.fresh<status.total?'Some prices current':'Prices current'):status.kind==='stale'?'No recent prices':'No saved quotes';
   const latestAge=compactAge(status.latestAt,now);
   const note=status.kind==='none'?'Connect a price feed to see quotes. Nothing is estimated in the meantime.'
     :status.kind==='stale'?(hours==='regular'?'It is inside regular hours, so check the price feed.':'Outside regular hours prices normally stop updating.')
