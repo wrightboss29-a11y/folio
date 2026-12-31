@@ -18,3 +18,6 @@ html[data-theme="dark"] .options-chart-wrap polyline[stroke="#276149"] { stroke:
 html[data-theme="dark"] .options-legend i[style*="39, 97, 73"] { background: #6fc398 !important; }
 html[data-theme="dark"] .b5-hour-bar{background:#6d9efe !important}
 html[data-theme="dark"] .b5a-bars i{background:#76a062 !important}
+
+html[data-theme="dark"] .afd-pos{fill:#9bc28f}
+html[data-theme="dark"] .afd-neg{fill:#e0907f}

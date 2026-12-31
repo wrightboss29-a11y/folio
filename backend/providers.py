@@ -22,6 +22,7 @@ import ssl
 import xml.etree.ElementTree as ET
 import xml.parsers.expat as expat
 from .store import now, UTC, parse_time
+from . import corporate_actions, daily_snapshot
 from .financials import normalize_companyfacts
 from .insider import parse_form4_xml,format_form4_summary
 from .event_dates import date_only_event_day, is_date_only_event
@@ -1194,7 +1195,7 @@ class Collector:
         self.source_lock=threading.Lock();self.source_cycle_active=False;self.source_refresh_pending=False;self.force_source_refresh=False;self.force_paused_calendar=False
         self.live_thread=None;self.live_wake=threading.Event();self.live_lock=threading.Lock();self.live_retry_until=0
         self.discovery_heartbeats={}
-        self.key=os.environ.get('MASSIVE_API_KEY','');self.tickers=None;self.last_directory=0;self.next_price=0;self.price_cursor=0;self.news_turn=True
+        self.key=os.environ.get('MASSIVE_API_KEY','');self.tickers=None;self.last_directory=0;self.next_price=0;self.price_cursor=0;self.news_turn=True;self.corp_turn=0
         self.alpaca_key=os.environ.get('ALPACA_API_KEY_ID','');self.alpaca_secret=os.environ.get('ALPACA_API_SECRET_KEY','')
         self.alpaca_stream=AlpacaStreamWorker(self.store,self.stop,
             lambda:(self.alpaca_key,self.alpaca_secret),
@@ -1333,6 +1334,10 @@ class Collector:
         self.reconcile_disabled_feeds()
         self.store.source('monitor','Background monitor','ok','Running; issuer checks and enabled news feeds rotate in small batches. Each source targets a five-minute interval, subject to queue length and source availability.',True)
         self.store.reminders()
+        if t-getattr(self,'last_snapshot_check',-300)>=300:
+            self.last_snapshot_check=t
+            try:daily_snapshot.maybe_write(self.store,os.path.dirname(self.store.path))
+            except Exception:pass  # the snapshot is optional; maybe_write records its own errors in Service status
         with self.source_lock:
             calendar_due=t-self.last_calendar>=self.calendar_interval or self.last_calendar==0
             treasury_due=t-self.last_treasury>=21600 or self.last_treasury==0
@@ -1383,9 +1388,13 @@ class Collector:
         elif t>=self.next_price:
             self.next_price=time.monotonic()+13  # Shared budget, measured at request dispatch after SEC/feed work.
             try:
-                if self.news_turn:self.news_one()
-                else:self.price_one()
-                self.news_turn=not self.news_turn
+                self.corp_turn+=1
+                # Every 4th turn of the shared gate goes to dividends/splits for held tickers, when any are due.
+                if self.corp_turn%4==0 and corporate_actions.fetch_one(self.store,self.key,get_json):pass
+                else:
+                    if self.news_turn:self.news_one()
+                    else:self.price_one()
+                    self.news_turn=not self.news_turn
             except Exception as e:self.error('massive','Daily market data',e)
     def news_one(self):
         active=[i for i in self.store.instruments() if i['verified'] and i['status']=='watching']
