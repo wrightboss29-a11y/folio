@@ -37,8 +37,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # Reuse compiled Rust and the bundled Python between runs; both were rebuilt from scratch every time.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+      - uses: actions/cache@v4
+        id: python-runtime
+        with:
+          path: src-tauri/python-runtime
+          key: python-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements.txt', 'scripts/bundle-python.mjs') }}
       - run: pnpm install --frozen-lockfile
       - name: Bundle Python inside the app (nothing to install on the user's computer)
+        if: steps.python-runtime.outputs.cache-hit != 'true'
         shell: bash
         run: |
           python -m pip install "uv>=0.8,<1"
