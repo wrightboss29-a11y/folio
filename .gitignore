@@ -8,6 +8,8 @@ __pycache__/
 src-tauri/target/
 src-tauri/gen/
 src-tauri/folio-monitor/
+src-tauri/python-runtime/
+src-tauri/python-download-*/
 src-tauri/folio-monitor-windows/
 .pnpm-store/
 *.tsbuildinfo

@@ -31,3 +31,8 @@ Folio uses the official SDK for its optional authenticated stock market-data Web
 - Package: https://pypi.org/project/alpaca-py/
 - License: Apache-2.0
 - Version in `requirements.txt`: `0.45.0`
+
+## Python inside the desktop installers
+
+The installers include CPython builds from python-build-standalone (PSF License and the licenses of the libraries
+it contains) and the packages listed in requirements.txt, each with its license file in its package folder.

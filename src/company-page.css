@@ -1,0 +1,17 @@
+.cpg{display:flex;flex-direction:column;gap:12px;min-width:0}
+.cpg-pick{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5c675a;max-width:420px}
+.cpg-pick select{padding:8px 10px;border:1px solid #cfd8cb;border-radius:8px;background:#fff;color:#26342c;font-size:14px;width:100%}
+.cpg-panel{padding:18px 20px;min-width:0}
+.cpg-panel h2{margin:0 0 8px;font-size:18px}
+.cpg-panel h2:not(:first-child){margin-top:18px}
+.cpg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.cpg-position{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+.cpg-position dt{font-size:12px;color:#5c675a}
+.cpg-position dd{margin:2px 0 0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.cpg-list{list-style:none;padding:0;margin:0;font-size:13px}
+.cpg-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:6px 0;border-top:1px solid #e6ebe2}
+.cpg-empty{font-size:12px;color:#5c675a;margin:6px 0}
+@media (max-width:800px){.cpg-grid{grid-template-columns:minmax(0,1fr)}.cpg-panel{padding:14px}}
+/* this page: the key-stat grid repeats the header, and on a phone the plot scrolls (newest side first) instead of shrinking */
+.cpg .chart-key-stats{display:none}
+@media (max-width:600px){.cpg .price-action-canvas{overflow-x:auto;direction:rtl}.cpg .price-action-canvas svg{direction:ltr;min-width:560px}}

@@ -7,8 +7,8 @@ The installer comes from the **Build desktop installers** run on GitHub (Actions
 
 1. Run the `.exe`. Windows SmartScreen says "Windows protected your PC": press **More info**, then **Run anyway**.
    It installs for your user only and needs no administrator rights. It installs Microsoft WebView2 if missing.
-2. The installed app carries the Folio service and starts it with the guarded Windows launcher, using **Python 3.11 or newer**
-   (install it from python.org and tick "Add python.exe to PATH"). Its data lives in
+2. The installed app carries the Folio service and starts it with the guarded Windows launcher, using the **Python it carries**
+   (you do not need to install Python; the portable zip still needs it). Its data lives in
    `%LOCALAPPDATA%\com.wright.folio` and starts empty: use **Settings > Data & privacy > Move your data**
    to bring in tickers, holdings, rules and presets from your old Folio, then enter your Alpaca keys under
    **Settings > Market data**. If your own launcher's monitor is already running and healthy, the app reuses it and your

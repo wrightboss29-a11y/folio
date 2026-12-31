@@ -33,8 +33,8 @@ fails, check `service-launch.log` in the Folio data folder.
 The `.dmg` comes from the **Build desktop installers** run on GitHub (Actions, then the `folio-macos-latest`
 artifact). It is for Apple Silicon and Intel Macs and is **not notarized**.
 
-1. Install [Python 3.11 or newer](https://www.python.org/downloads/macos/) first. The app does not bundle
-   Python; it starts its local monitor with yours. Without it Folio shows "Install Python 3.11 or newer for Mac".
+1. Nothing else to install: the app carries its own Python for the local monitor. (A `.venv` in your Folio data
+   folder, if you made one, is still used first.) The portable zip above does still need Python.
 2. Open the `.dmg` and drag **Folio** into **Applications**. Open it from there, not from the disk image.
 3. First open: macOS says Folio is from an unidentified developer. Control-click (right-click) **Folio** in
    Applications, choose **Open**, then **Open** again. Or go to **System Settings > Privacy & Security**, scroll

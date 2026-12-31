@@ -6,7 +6,7 @@ or saved settings. The new copy starts empty; bring your lists across afterwards
 
 | You want | Use | Needs on the other computer |
 |---|---|---|
-| A normal app with an icon and installer | Installer (below) | Python 3.11 or newer |
+| A normal app with an icon and installer | Installer (below) | Nothing else (it carries its own Python) |
 | A folder you can unzip and run, nothing installed | Portable copy (below) | Python 3.11 or newer, a browser |
 
 ## Installer (recommended)

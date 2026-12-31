@@ -3,6 +3,10 @@ $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $DataRoot = if ($DataDirectory) { [System.IO.Path]::GetFullPath($DataDirectory) } else { Join-Path $ProjectRoot 'data' }
 $PythonExe = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+if (-not (Test-Path -LiteralPath $PythonExe)) {
+    $PythonExe = Join-Path $ProjectRoot 'python\python.exe'  # shipped inside the installed app
+}
 if (-not (Test-Path -LiteralPath $PythonExe)) {
     $PythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
     if (-not $PythonCommand) { throw 'Python 3.11 or newer is required. See START-WINDOWS.md.' }

@@ -289,7 +289,14 @@
 - **Folio note badge** says "Saved" only for what the service holds, not for text you have typed.
 - **Technicals table headers** now say "20d volatility (annualized)", "ATR (14) / price" and "20-session drawdown", matching the company window.
 - **Dates on notes and search rows** use your timezone instead of the UTC date (a note saved at 8:30 PM showed tomorrow's date).
-- **Notes export** quotes each note, so note text cannot create fake `## Dec 23 - phone screen fixes (second-round review)
+- **Notes export** quotes each note, so note text cannot create fake `## Dec 31 - Company page; installers carry their own Python
+
+- New Company page: one ticker's chart, returns, position, dividends, note, SEC filings, news, dates, alerts and annual figures.
+- Mac and Windows installers include Python and Folio's packages, so nothing else needs installing. Portable zips and the Claude app still need Python.
+- New Stats page: tracked counts, alerts per day, by type and by company (last 30 days), return against SPY, monthly and up/down figures.
+- Not checked: installing on a real Mac or Windows PC.
+
+## Dec 23 - phone screen fixes (second-round review)
 
 At 380px the price strip now has its own row and the Company column is narrower; an empty sector breakdown no longer lists 11 blank funds; the market screen badge reads "No saved quotes"; news hour labels no longer wrap.
 

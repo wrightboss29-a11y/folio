@@ -149,7 +149,7 @@ function pageAudit(theme) {
 
 async function uiAudit(playwright) {
   mkdirSync(OUT, { recursive: true });
-  const NAV = ['Overview', 'Watchlists', 'Portfolio', 'Events', 'Alerts', 'Updates', 'Technicals', 'Analysis', 'News', 'Reports', 'Settings'];
+  const NAV = ['Overview', 'Company', 'Stats', 'Watchlists', 'Portfolio', 'Events', 'Alerts', 'Updates', 'Technicals', 'Analysis', 'News', 'Reports', 'Settings'];
   const SETTINGS_TABS = ['General & alerts', 'Market data', 'News & sources', 'Devices', 'Reports & AI', 'Data & privacy'];
   const browser = await playwright.chromium.launch(existsSync('/opt/pw-browsers/chromium') ? {} : {});
   const results = [];

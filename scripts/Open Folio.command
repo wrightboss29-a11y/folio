@@ -5,6 +5,8 @@ if [ ! -f backend/server.py ]; then
   cd ..
 fi
 umask 077
+# Never write bytecode into the signed app, where the bundled Python lives.
+export PYTHONDONTWRITEBYTECODE=1
 # An explicit data directory wins. Preserve an existing source installation's
 # data, otherwise use a writable location in this Mac user's home directory.
 if [ -n "${FOLIO_DATA_DIR:-}" ]; then
@@ -27,7 +29,7 @@ if [ -n "${FOLIO_PYTHON:-}" ]; then
   fi
 else
   # Finder launches with a smaller PATH than Terminal.
-  for candidate in "$DATA_DIR/.venv/bin/python" "$PWD/.venv/bin/python" \
+  for candidate in "$DATA_DIR/.venv/bin/python" "$PWD/.venv/bin/python" "$PWD/python/$(uname -m)/bin/python3" \
     /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3; do
     if [ -x "$candidate" ] && python_ok "$candidate"; then
       FOLIO_PYTHON="$candidate"

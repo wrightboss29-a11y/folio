@@ -30,6 +30,9 @@ def stage_monitor(files):
         target = STAGE / source.relative_to(ROOT)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+    runtime = ROOT / 'src-tauri' / 'python-runtime'  # from scripts/bundle-python.mjs, when it was run
+    if runtime.is_dir():
+        shutil.copytree(runtime, STAGE / 'python')
 
 
 def write_portable_zip(target, files):
