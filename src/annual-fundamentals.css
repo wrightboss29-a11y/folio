@@ -1,0 +1,12 @@
+.afd-panel{padding:16px 18px;margin:12px 0;min-width:0}
+.afd-note{font-size:12px;color:#5c675a;margin:6px 0 10px;line-height:1.5}
+.afd-scroll{overflow-x:auto;max-width:100%}
+.afd-table{width:100%;border-collapse:collapse;font-size:13px}
+.afd-table th,.afd-table td{padding:6px 10px 6px 0;text-align:left;border-top:1px solid #e6ebe2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.afd-table thead th{border-top:0;font-size:12px;color:#5c675a;font-weight:600}
+.afd-table tbody th{font-weight:600;color:#26342c;white-space:normal;min-width:11ch}
+.afd-table .afd-num{text-align:right}
+.afd-sub{display:block;font-weight:400;font-size:11px;color:#5c675a}
+.afd-bars{width:70px;height:22px;display:block}
+.afd-pos{fill:#40563a}
+.afd-neg{fill:#9a4a3a}

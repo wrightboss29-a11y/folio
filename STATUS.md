@@ -15,6 +15,61 @@
 - **Settings:** the section tabs now move with the arrow, Home and End keys; the connections panel is titled "Connected sources" so it no longer shares its name with the "Source health" panel in the same tab.
 - **Updates:** the "Tracked companies" card opens Watchlists (it opened News).
 - **News:** the disabled "Analyze shown" button says why (AI off, nothing with enough saved text, or an analysis already running).
+# December 13, 2026 — Target weights and drift (Portfolio)
+
+- **Portfolio:** "Target weights" lets you set your own target share per holding (`POST /api/portfolio/target-weights`, remove with `DELETE /api/portfolio/target-weights/SYMBOL`) and shows each holding's weight, its target and the distance in percentage points, worded "over target" / "under target". Names with no target and targets on names you do not hold are listed too; targets cannot add up to more than 100%.
+- **Additive:** new table `portfolio_target_weights` (`IF NOT EXISTS`), separate from the maximum-weight alerts, which are untouched. Reading is `GET /api/portfolio/target-weights`.
+- **Deliberately not there:** no amounts, no instructions, no alerts. The panel only reports distance from a target you chose. Weights use each holding's newest saved close; when the closes are from different dates the panel names the dates, and a held name with no saved close hides the weights and says so. Cash and anything not entered in Folio are left out.
+- **Checked:** 7 backend tests (hand-computed +10 / −5 / −10 point drift and ordering, update-in-place, total cap, bad input, delete leaves weight alerts alone, every empty reason, sign-in required over HTTP) and 2 node tests; panel looked at with the audit's labelled TEST holdings at 1280 and 380, light and dark.
+- **Not checked:** your real targets and holdings.
+
+# December 13, 2026 — Your return vs SPY: time-weighted and money-weighted (Portfolio)
+
+- **Portfolio:** "Your return vs SPY" (`GET /api/portfolio/real-return`) shows your time-weighted return (ignores when you added or took out money), your money-weighted return (counts it) and SPY's price change over the same dates, built only from the trades and cash entries recorded in Folio and saved closes.
+- **What counts as money moving in or out:** deposits, withdrawals and positions you opened (valued at that day's close). Buys, sells, dividends, interest and fees stay inside the portfolio. Value on a date is shares held at the end of it times the saved close, plus tracked cash.
+- **When it refuses (and says why):** no trade or cash record yet; a recorded buy/sell with no matching cash entry; any manual quantity adjustment since tracking began (adjustments are stored without a direction, so they cannot be placed); an opened position with no saved close on its date; SPY or the closes too thin. A date where any held name has no saved close is skipped and the sub-period spans it, with the count shown.
+- **Checked:** 7 backend tests (hand-computed 21% time-weighted and 10%-a-year money-weighted example, flow on a skipped date, mid-period deposit giving 15.5%, skipped close, every refusal) and 2 node tests; panel looked at with a labelled sample ledger at 1280 and 380, light and dark; the audit saw the refusal state.
+- **Not checked:** your real ledger. Because manual holding edits are stored as adjustments, a ledger that has any since tracking began will show the refusal until a clean window exists. Dates use the UTC day of each entry. Reversed cash entries are treated like any other entry (their balance effect nets out).
+
+# December 13, 2026 — Dividend calendar and split check (Portfolio)
+
+- **Portfolio:** "Dividends and splits" (`GET /api/dividend-calendar`) lists declared dividends coming up in the next four months for what you hold, with the expected cash (per-share amount times the shares you hold today), the last three months with a note saying whether a dividend in your own cash record sits near the pay date, and any split in the last four months with a check of the saved closes either side of it.
+- **New fetch, existing key:** Massive `/stocks/v1/dividends` and `/stocks/v1/splits` for held tickers, one request per turn on every fourth turn of the shared 13-second price/news gate, refreshed every 20 hours. It uses the Massive key Folio already has; with no key the panel says nothing is saved. New table `corporate_actions` (`IF NOT EXISTS`); nothing existing is changed and no cash row or position is ever written.
+- **Split check:** a one-day move in the saved closes close to the split ratio is flagged "may not be adjusted"; missing closes say so.
+- **Checked:** 7 backend tests with mocked HTTP (one request per call, no key means none, failures recorded and not retried at once, expected amounts, cash-record match without writing, split flagged / fine / no prices) and 2 node tests; panel looked at with labelled sample data at 1280 and 380, light and dark.
+- **Not checked:** a live Massive response. Endpoint paths, `sort=` parameter and field names (`ex_dividend_date`, `cash_amount`, `pay_date`, `execution_date`, `split_from`, `split_to`) were taken from Massive's published docs (the older `/v3/reference` ones are deprecated) but never called, and the key's plan may not include these endpoints; a mismatch would show as a source error, not wrong numbers. Stock dividends (ratio within 0.3 of 1) are listed but not checked against closes. The audit seed has no holdings with dividends, so the audit saw the hidden state only.
+
+# December 13, 2026 — Leveraged fund drift table (Technicals)
+
+- **Technicals:** "Leveraged funds vs their stock" (`GET /api/leveraged-drift`) lists each watched, verified leveraged fund beside its stock for 1 month, 3 months and 1 year: the fund's change, the stated multiple times the stock's change, the gap in points, and a compounded daily-reset model for comparison.
+- **Multiples** are read from the official fund names Folio already holds (for example "2x"); funds with no multiple in the name (BNKU, SGOV) and unverified funds are left out. Pairs come from the existing fund-to-stock map.
+- **Never filled in:** only dates saved for both fund and stock are used; a pair with mismatched sessions, a gap between sessions, or too little history shows the reason instead of a number.
+- **Checked:** 5 backend tests (hand-computed simple and compounded figures, mismatched sessions, missing prices, omissions), 2 node tests; panel looked at with labelled sample MU/MULL/AMZU data at 1280 and 380, light and dark, no sideways overflow.
+- **Not checked:** real prices. The audit seed has no leveraged funds, so the audit only saw the hidden (empty) state.
+
+# December 13, 2026 — Theme baskets vs SPY and SMH (Technicals)
+
+- **Technicals:** "Theme baskets vs SPY and SMH" (`GET /api/theme-baskets`) treats each of your own groups with two or more watched, verified companies as an equal-weight basket and shows its change over 1 week, 1 month, 3 months and 1 year beside SPY and SMH, with the gap to SPY and the best and weakest names for the period you pick.
+- **Your groups are the baskets:** nothing is seeded or stored; editing a group changes its basket, and a name you move out of a group leaves it. No theme list is hard-coded.
+- **Dates:** the end is SPY's newest saved session; the start is the newest SPY session at least 7, 30, 91 or 365 days earlier. A member with no saved close on both dates is skipped and named, never filled in; a basket needs two priced members for a period, otherwise it says why. SMH and SPY already ride the daily-history queue, so there is no new fetch.
+- **Checked:** 4 backend tests (hand-computed equal-weight return, contributor points add up, skipped member, windows, missing SPY, bad query) and 2 node tests; full suites and UI audit below (the audit seed has SPY and one three-name group, no SMH, so SMH shows dashes).
+- **Not checked:** real watchlist groups or real prices. Groups such as leveraged funds become baskets too; the panel does not judge which groups are themes.
+
+# December 13, 2026 — Five years of annual SEC fundamentals (Financials)
+
+- **Financials:** a new "Five-year business quality" panel (`GET /api/financials-annual?symbol=NVDA`) shows up to five fiscal years from annual reports (10-K): revenue and its growth, gross margin, operating margin, free cash flow and its margin, capex share of revenue, share count change, stock-based pay share of revenue, with a small bar trend per measure.
+- **New tags read from the SEC data Folio already downloads:** GrossProfit, ShareBasedCompensation (or AllocatedShareBasedCompensationExpense) and WeightedAverageNumberOfDilutedSharesOutstanding. No new request or source. They appear after the next daily SEC check; until then those rows show a dash.
+- **Rules:** a missing tag is a dash and is listed under the table, never computed from other tags. Every ratio uses the same fiscal year's own facts; growth and share change compare with the year about 12 months earlier and are blank across a skipped year. Free cash flow is operating cash flow minus capital expenditures of the same year (blank if either is missing or capex is negative). A later 10-K/A for the same year replaces the earlier figure. A share-count change of 40% or more is starred as more likely a split than dilution (older years in a filing are not always restated).
+- **Checked:** 5 backend tests and 3 node tests; panel looked at with labelled test facts at 1280 and 380 in both themes (no sideways overflow); full suites and UI audit below.
+- **Not checked:** real SEC filings (the audit seed has no SEC facts, so the audit saw the panel's hidden state only); fiscal-year edge cases such as 52/53-week years that end on different dates for different tags.
+
+# December 13, 2026 — Daily after-close snapshot file (Settings)
+
+- **Settings → Daily snapshot file:** a switch (off by default), an absolute folder path, a Write now button and the last result (also in Service status as "Daily snapshot"). Once per closed session (45 minutes after the XNYS close, early closes included) Folio writes `folio-snapshot-YYYY-MM-DD.json` and `.md` plus `folio-snapshot-latest.json` and `.md`, written atomically.
+- **What is in it:** for each watched, verified name: latest saved close, change from the previous saved close (only when the two are at most 4 days apart), volume vs the average of its previous 20 saved sessions (needs 10), a 20/60/250-session new high or low, the source of the bar, and whether the close is behind the session. Plus events dated in the next 14 days, SEC filings published in the last 3 days (insider Forms 3/4/5 left out), and names with no saved close listed apart. No quantities or cost basis, only a held flag.
+- **Safety:** reads saved data only, no network calls, nothing filled in. The folder must be absolute and outside Folio's own data folder. The two new settings are not written at startup: an older install reads them as off/empty until you save them (`/api/daily-snapshot`, `POST /api/daily-snapshot/run`).
+- **Checked:** 8 backend tests (rows, gaps, events/filings windows, files, once per session, unwritable folder, older installs, session clock) and 3 node tests; full suites and UI audit below.
+- **Not checked:** no real prices or real watchlist; no Google Drive account chosen or connected (the folder is whatever local path you give it, so a synced Drive folder works); the Stocks reports are not changed to read the file yet.
 
 # December 13, 2026 — Batch 3 check: one overflow fixed, DNS failure no longer a 500
 

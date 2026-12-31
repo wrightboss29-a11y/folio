@@ -1,0 +1,3 @@
+.dsnap-field{display:flex;flex-direction:column;gap:4px;font-size:13px;margin:10px 0;min-width:0}
+.dsnap-field input{width:100%;max-width:100%;box-sizing:border-box}
+.dsnap-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
