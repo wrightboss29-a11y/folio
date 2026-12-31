@@ -24,7 +24,7 @@ def annual_history(facts, years=YEARS):
     """Years oldest first, each {period_end, form, filed, values, missing, derived}. Facts are store.financial_facts rows."""
     by_end = {}
     for f in facts if isinstance(facts, list) else []:
-        if not isinstance(f, dict) or f.get('period_type') != 'annual' or f.get('metric') not in INPUTS or not _num(f.get('value')):
+        if not isinstance(f, dict) or f.get('period_type') != 'annual' or f.get('metric') not in INPUTS or str(f.get('form')).split('/')[0] not in ('10-K', '20-F', '40-F') or not _num(f.get('value')):
             continue
         year = by_end.setdefault(f['period_end'], {})
         old = year.get(f['metric'])

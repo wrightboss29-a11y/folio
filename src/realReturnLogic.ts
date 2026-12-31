@@ -7,6 +7,8 @@ const REASONS: Record<string, string> = {
   no_ledger: 'Start recording your trades and cash entries in Folio to see your own return.',
   no_trades: 'No recorded trades yet.',
   trade_without_cash: 'A recorded buy or sell has no matching cash entry, so the return would be wrong. Record the matching cash side to see it.',
+  cash_adjustment_in_window: 'A manual cash adjustment is in the record, and it cannot be told apart from a gain or loss, so none is shown.',
+  negative_cash: 'Recorded cash goes below zero, which usually means a deposit is missing, so no return is shown.',
   adjustment_in_window: 'A manual quantity adjustment is in the record, and its effect on your return is unknown, so none is shown.',
   opening_unpriced: 'A position you opened has no saved close on its date.',
   no_benchmark: 'SPY has too few saved closes.',

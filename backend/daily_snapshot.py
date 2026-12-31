@@ -64,7 +64,10 @@ def _row(symbol, name, groups, held, bars, session_date):
         return None
     date, close = closes[-1]
     prev = closes[-2] if len(closes) > 1 else None
-    gap_ok = prev and (dt.date.fromisoformat(date) - dt.date.fromisoformat(prev[0])).days <= MAX_GAP_DAYS
+    gap_ok = False
+    if prev:
+        sessions, _, known = market_calendar.sessions_between(prev[0], date)  # a missing bar between them is not one session
+        gap_ok = len(sessions) <= 2 if known else (dt.date.fromisoformat(date) - dt.date.fromisoformat(prev[0])).days <= MAX_GAP_DAYS
     last = bars[-1] if bars[-1]['date'] == date else next(b for b in bars if b['date'] == date)
     volume = last['volume'] if _num(last.get('volume')) and last['volume'] > 0 else None
     earlier = [b['volume'] for b in bars if b['date'] < date and _num(b.get('volume')) and b['volume'] > 0][-AVG_VOLUME_SESSIONS:]
@@ -111,7 +114,8 @@ def build(store, moment, session_date=None):
 
 
 def to_markdown(snap):
-    rows, c = snap['rows'], snap['counts']
+    c = snap['counts']
+    rows = [r for r in snap['rows'] if not r['behind_session']]  # an older close is not this session's move
     pct = lambda r: '—' if r['change_pct'] is None else f"{r['change_pct']:+.2f}%"
     lines = [f"# Folio snapshot, session {snap['session_date'] or 'unknown'}", '',
              f"{c['priced']} of {c['watched']} watched names have a saved close; {c['behind_session']} are behind this session; {c['no_close']} have none. Generated {snap['generated_at']}. Saved data only; not advice.", '']
@@ -186,8 +190,15 @@ def maybe_write(store, data_dir, moment=None):
     if not session:
         return False
     try:
-        if (check_folder(folder, data_dir) / f'folio-snapshot-{session}.json').exists():
+        # The day's bar can arrive hours after the close: write once it has, and rewrite while names are still behind.
+        now_counts = build(store, moment, session)['counts']
+        if now_counts['priced'] and now_counts['behind_session'] == now_counts['priced']:
             return False
+        saved = check_folder(folder, data_dir) / f'folio-snapshot-{session}.json'
+        if saved.exists():
+            old = json.loads(saved.read_text(encoding='utf-8'))['counts']
+            if (now_counts['behind_session'], now_counts['no_close']) >= (old['behind_session'], old['no_close']):
+                return False
         names = write(store, folder, data_dir, moment, session)
     except (ValueError, OSError) as e:
         store.source(SOURCE_ID, 'Daily snapshot', 'error', ('Could not write the snapshot: ' + str(e) if isinstance(e, ValueError) else 'Could not write to the snapshot folder. Check that it exists and is writable.')[:300])

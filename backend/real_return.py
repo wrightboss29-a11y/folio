@@ -3,8 +3,8 @@
 Built only from what Folio recorded itself: the trade log (portfolio_activity), the cash ledger (portfolio_cash_activity) and saved daily closes.
 Value on a date = shares held at the end of that date x saved close + tracked cash. External money moves are deposits, withdrawals and
 positions you opened (valued at that day's close); buys, sells, dividends, interest and fees stay inside the portfolio. A date where any held
-name has no saved close is skipped and the sub-period spans it. If a trade in the window has no matching cash entry, or there is a manual
-adjustment, nothing is computed and the panel says why, because the figures would be wrong rather than rough."""
+name has no saved close is skipped and the sub-period spans it. Shares and cash are summed from each entry by its own date, and reversed manual
+cash entries are left out. If a trade in the window has no matching cash entry, there is a manual adjustment, or cash goes negative, nothing is computed and the panel says why, because the figures would be wrong rather than rough."""
 import datetime as dt
 
 BENCHMARK = 'SPY'
@@ -51,12 +51,17 @@ def get_real_return(store, query):
         out['reason'] = 'no_ledger'
         return out
     begin = max(a[0]['started_at'], c[0]['started_at'])[:10]
-    acts = store.rows('SELECT id,symbol,action,quantity,after_quantity,occurred_at,rowid FROM portfolio_activity ORDER BY occurred_at,rowid')
-    cash = store.rows('SELECT id,kind,amount,balance_after,related_activity_id,occurred_at,rowid FROM portfolio_cash_activity ORDER BY occurred_at,rowid')
+    acts = store.rows('SELECT id,symbol,action,quantity,before_quantity,after_quantity,occurred_at,rowid FROM portfolio_activity ORDER BY occurred_at,rowid')
+    cash = store.rows('SELECT id,kind,amount,related_activity_id,occurred_at,rowid FROM portfolio_cash_activity ORDER BY occurred_at,rowid')
     if not acts:
         out['reason'] = 'no_trades'
         return out
     linked = {x['related_activity_id'] for x in cash if x['related_activity_id']}
+    undone = {r[k] for r in store.rows('SELECT original_id,reversal_id FROM portfolio_cash_reversals') for k in ('original_id', 'reversal_id')}
+    cash = [x for x in cash if x['id'] not in undone]  # a reversed entry was a mistake: neither money in nor a loss
+    if any(x['kind'] == 'adjustment' and not x['related_activity_id'] and x['occurred_at'][:10] >= begin for x in cash):
+        out['reason'] = 'cash_adjustment_in_window'
+        return out
     inside = [x for x in acts if x['occurred_at'][:10] >= begin]
     if any(x['action'] == 'adjustment' for x in inside):
         out['reason'] = 'adjustment_in_window'
@@ -77,34 +82,39 @@ def get_real_return(store, query):
         if x['kind'] in EXTERNAL and day >= begin:
             flows[day] = flows.get(day, 0.0) + x['amount']
             out['deposits' if x['amount'] > 0 else 'withdrawals'] += abs(x['amount'])
-    for x in inside:
-        if x['action'] == 'opening':
-            day = x['occurred_at'][:10]
-            price = close.get((x['symbol'], day))
-            if price is None:
-                out['reason'] = 'opening_unpriced'
-                return out
-            flows[day] = flows.get(day, 0.0) + x['quantity'] * price
     values, skipped = [], 0
     for day in sorted(spy):
         qty = {}
-        for x in acts:
+        for x in acts:  # summed changes, so a backdated entry counts from its own date
             if x['occurred_at'][:10] <= day:
-                qty[x['symbol']] = x['after_quantity']
-        held = {s: q for s, q in qty.items() if q > 0}
-        balance = [x['balance_after'] for x in cash if x['occurred_at'][:10] <= day]
+                qty[x['symbol']] = qty.get(x['symbol'], 0.0) + x['after_quantity'] - x['before_quantity']
+        held = {s: q for s, q in qty.items() if q > 1e-9}
+        balance = [x['amount'] for x in cash if x['occurred_at'][:10] <= day]
         if not balance and not held:
             continue
         if any((s, day) not in close for s in held):
             skipped += 1
             continue
-        values.append((day, sum(q * close[s, day] for s, q in held.items()) + (balance[-1] if balance else 0.0)))
+        if sum(balance) < -0.005:
+            out['reason'] = 'negative_cash'
+            return out
+        values.append((day, sum(q * close[s, day] for s, q in held.items()) + sum(balance)))
     while values and values[0][1] <= 0:
         values.pop(0)
     if len(values) < 2:
         out['reason'] = 'too_few_dates'
         return out
     first, last = values[0][0], values[-1][0]
+    for x in inside:  # an opened position is money brought in on the first valued date at or after it
+        opened = x['occurred_at'][:10]
+        day = next((d for d, _ in values if d >= opened), None) if x['action'] == 'opening' else None
+        if day is None or day == first:
+            continue
+        price = close.get((x['symbol'], day))
+        if price is None:
+            out['reason'] = 'opening_unpriced'
+            return out
+        flows[day] = flows.get(day, 0.0) + x['quantity'] * price
     flows = {d: f for d, f in flows.items() if first < d <= last and f}  # money in on the first date is already inside its value
     out.update(start=first, end=last, sessions=len(values), skipped_dates=skipped, twr_pct=twr_pct(values, flows), mwr_pct=mwr_period_pct(values, flows),
                spy_pct=(spy[last] / spy[first] - 1) * 100 if first in spy and last in spy else None)

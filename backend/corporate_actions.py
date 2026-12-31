@@ -90,7 +90,15 @@ def fetch_one(store, key, get_json):
         rows = parse(kind, get_json(f'{BASE}{path}?{params}', {'Authorization': 'Bearer ' + key}))
         ensure_table(store)
         stamp = _now().isoformat()
+        if kind == 'dividend':  # regular and special dividends can share an ex-date
+            merged = {}
+            for r in rows:
+                old = merged.get(r['event_date'])
+                merged[r['event_date']] = {**r, 'amount': r['amount'] + old['amount']} if old else r
+            rows = list(merged.values())
         with store.db() as c:
+            if rows:  # provider cache only: replace it so a re-dated event does not linger
+                c.execute('DELETE FROM corporate_actions WHERE kind=? AND symbol=?', (kind, symbol))
             for r in rows:
                 c.execute('''INSERT INTO corporate_actions(kind,symbol,event_date,amount,pay_date,record_date,frequency,split_from,split_to,fetched_at)
                     VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(kind,symbol,event_date) DO UPDATE SET amount=excluded.amount,pay_date=excluded.pay_date,
@@ -123,7 +131,7 @@ def split_check(store, symbol, s, today):
     move = c[after[0]] / c[before[-1]]
     out['move'] = move
     out['status'] = 'unadjusted' if abs(move * ratio - 1) < 0.2 else 'ok'
-    out['text'] = (f'Saved close fell from {c[before[-1]]:.2f} to {c[after[0]]:.2f} across the split date, about the size of the split: older history may not be adjusted.'
+    out['text'] = (f'Saved close {"rose" if move > 1 else "fell"} from {c[before[-1]]:.2f} to {c[after[0]]:.2f} across the split date, about the size of the split: older history may not be adjusted.'
                    if out['status'] == 'unadjusted' else 'No one-day jump of the split size in the saved closes.')
     return out
 
@@ -162,6 +170,8 @@ def get_calendar(store, query):
     out['recent'].reverse()
     sp = store.rows("SELECT * FROM corporate_actions WHERE kind='split' AND event_date>=? ORDER BY event_date DESC", ((today - dt.timedelta(days=SPLIT_LOOKBACK_DAYS)).isoformat(),))
     out['splits'] = [split_check(store, r['symbol'], r, today) for r in sp if r['symbol'] in held]
+    got = {r['id'] for r in store.rows("SELECT id FROM sources WHERE id LIKE 'corp-dividend:%' AND last_success IS NOT NULL")}
+    out['unfetched'] = sorted(s for s in held if f'corp-dividend:{s}' not in got)  # an empty list for these means "not known"
     if not rows and not sp:
         out['reason'] = 'nothing_saved'
     return out

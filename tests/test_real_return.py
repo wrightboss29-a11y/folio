@@ -69,6 +69,25 @@ class Route(unittest.TestCase):
         self.assertEqual((out['sessions'], out['skipped_dates']), (2, 1))
         self.assertAlmostEqual(out['twr_pct'], 21.0)  # (2310 - 1100 deposit) / 1000 - 1
 
+    def test_a_reversed_deposit_is_neither_money_in_nor_a_loss(self):
+        self.build()
+        self.cash('d3', 'deposit', 10000, 11100, '2026-01-05')
+        self.cash('r3', 'adjustment', -10000, 1100, '2026-01-06')
+        with self.s.db() as c:
+            c.execute("INSERT INTO portfolio_cash_reversals VALUES('d3','r3','t')")
+        self.assertAlmostEqual(rr.get_real_return(self.s, '')['twr_pct'], 15.5)
+
+    def test_backdated_entries_count_from_their_own_date(self):
+        self.build()
+        self.cash('d4', 'deposit', 500, 2600, '2026-01-02')  # entered last, dated first
+        out = rr.get_real_return(self.s, '')
+        self.assertAlmostEqual(out['twr_pct'], ((1600 / 1500) * ((2810 - 0) / 2700) - 1) * 100)
+
+    def test_no_return_when_a_deposit_is_missing(self):
+        self.act('b1', 'buy', 10, 10, '2026-01-02')
+        self.cash('t1', 'trade_buy', -1000, -1000, '2026-01-02', related='b1')
+        self.assertEqual(rr.get_real_return(self.s, '')['reason'], 'negative_cash')
+
     def test_refuses_when_the_records_cannot_be_trusted(self):
         self.assertEqual(rr.get_real_return(self.s, '')['reason'], 'no_trades')
         self.cash('d1', 'deposit', 1000, 1000, '2026-01-02')

@@ -23,7 +23,9 @@ export default function TargetWeights({ instruments }: { instruments: Instrument
         onClick={() => void run(() => request('/api/portfolio/target-weights', { symbol, target_pct: n }), 'Target saved.')}>Save target</button>
     </div>
     {message && <p role="status" className="twt-note">{message}</p>}
-    {view.reason ? <p className="twt-note">{view.reason}</p> : <>
+    {view.reason ? <><p className="twt-note">{view.reason}</p>
+      {view.targets.map(t => <p key={t.symbol} className="twt-note">{t.symbol}: target {t.target_pct}% <button type="button" className="text-button" disabled={busy} aria-label={`Remove ${t.symbol} target`} onClick={() => void run(() => request('/api/portfolio/target-weights/' + encodeURIComponent(t.symbol), undefined, 'DELETE'), 'Target removed.')}>Remove</button></p>)}
+    </> : <>
       <div className="twt-scroll ux-scroll" tabIndex={0} role="region" aria-label="Weights against targets"><table className="twt-table">
         <thead><tr><th scope="col">Holding</th><th scope="col">Weight</th><th scope="col">Target</th><th scope="col">Distance</th><th scope="col"><span className="twt-hide">Remove</span></th></tr></thead>
         <tbody>{view.rows.map(r => <tr key={r.symbol}><th scope="row">{r.symbol}{!r.held && <span className="twt-sub">not held</span>}</th><td>{r.weight}</td><td>{r.target}</td>

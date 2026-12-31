@@ -1,6 +1,6 @@
 export type DivRow = { key: string; symbol: string; dates: string; amount: string; note: string };
 export type SplitRow = { key: string; symbol: string; label: string; text: string; flagged: boolean };
-export type DivView = { upcoming: DivRow[]; recent: DivRow[]; splits: SplitRow[]; note: string; reason: string };
+export type DivView = { upcoming: DivRow[]; recent: DivRow[]; splits: SplitRow[]; note: string; reason: string; missing: string };
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -28,5 +28,6 @@ export function dividendView(data: unknown): DivView | null {
     if (!s || typeof s.symbol !== 'string' || typeof s.date !== 'string' || !num(s.from) || !num(s.to) || typeof s.text !== 'string') return [];
     return [{ key: s.symbol + s.date, symbol: s.symbol, label: `${s.date} · ${s.to}-for-${s.from}`, text: s.text, flagged: s.status === 'unadjusted' }];
   });
-  return { upcoming: rows(d.upcoming, false), recent: rows(d.recent, true), splits, note: typeof d.note === 'string' ? d.note : '', reason: typeof d.reason === 'string' ? REASONS[d.reason] ?? '' : '' };
+  return { upcoming: rows(d.upcoming, false), recent: rows(d.recent, true), splits, note: typeof d.note === 'string' ? d.note : '', reason: typeof d.reason === 'string' ? REASONS[d.reason] ?? '' : '',
+    missing: Array.isArray(d.unfetched) ? d.unfetched.filter((s): s is string => typeof s === 'string').join(', ') : '' };
 }

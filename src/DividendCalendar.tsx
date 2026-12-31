@@ -16,6 +16,7 @@ export default function DividendCalendar() {
     <h2 id="dvc-title">Dividends and splits</h2>
     {view.reason ? <p className="dvc-empty">{view.reason}</p> : <>
       <MethodNote><p>{view.note} The cash-record check only looks for a dividend you already entered near the pay date; it never adds one. The split check compares saved closes either side of the split date and says when they look unadjusted.</p></MethodNote>
+      {view.missing && <p className="dvc-empty">Not loaded yet, so nothing is known about: {view.missing}.</p>}
       <List title="Coming up" rows={view.upcoming} empty="No declared dividends in the next four months for what you hold."/>
       <List title="Recent" rows={view.recent} empty="No dividends saved for the last three months."/>
       {view.splits.length > 0 && <div className="dvc-block"><h3>Splits in the last four months</h3><ul>{view.splits.map(s => <li key={s.key} className={s.flagged ? 'dvc-flag' : ''}><strong>{s.symbol}</strong><span>{s.label}</span><span className="dvc-sub">{s.text}</span></li>)}</ul></div>}
