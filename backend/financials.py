@@ -5,6 +5,9 @@ import math
 
 METRICS = {
     'revenue': {'tags': ('RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet', 'Revenues', 'Revenue'), 'units': {'USD'}, 'kind': 'duration'},
+    'gross_profit': {'tags': ('GrossProfit',), 'units': {'USD'}, 'kind': 'duration'},
+    'stock_based_compensation': {'tags': ('ShareBasedCompensation', 'AllocatedShareBasedCompensationExpense'), 'units': {'USD'}, 'kind': 'duration'},
+    'diluted_shares': {'tags': ('WeightedAverageNumberOfDilutedSharesOutstanding',), 'units': {'shares', 'Shares'}, 'kind': 'duration'},
     'operating_income': {'tags': ('OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'), 'units': {'USD'}, 'kind': 'duration'},
     'net_income': {'tags': ('NetIncomeLoss', 'ProfitLoss'), 'units': {'USD'}, 'kind': 'duration'},
     'diluted_eps': {'tags': ('EarningsPerShareDiluted', 'DilutedEarningsPerShare'), 'units': {'USD/shares', 'USD / shares'}, 'kind': 'duration'},

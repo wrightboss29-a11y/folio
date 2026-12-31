@@ -27,7 +27,7 @@
 .b5-hours{list-style:none;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:90px;margin:8px 0;padding:0}
 .b5-hours li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
 .b5-hour-bar{display:block;width:100%;min-height:1px;background:#2563eb;border-radius:2px 2px 0 0}
-.b5-hours small{font-size:10px;color:#64748b;height:12px}
+.b5-hours small{font-size:10px;color:#64748b;height:12px;white-space:nowrap}
 .b5-file{position:relative;cursor:pointer}
 .b5-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .b5-file:focus-within{outline:2px solid #2563eb;outline-offset:2px}

@@ -17,3 +17,4 @@ html[data-modals]{overflow:hidden;scrollbar-gutter:stable}
 @media (max-width:760px){.modal-head{position:sticky;top:-22px;z-index:3;background:#fff;margin:-22px -22px 14px;padding:22px 22px 10px}}
 /* Phone tables: keep the sticky company column to under half the width and scroll focused cells clear of it. */
 @media (max-width:620px){.table-scroll{scroll-padding-left:45%}.table-scroll table th:first-child,.table-scroll table td:first-child{max-width:45vw}}
+@media (max-width:420px){.table-scroll table th:first-child,.table-scroll table td:first-child{max-width:36vw;padding-left:8px;padding-right:8px}}

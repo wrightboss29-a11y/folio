@@ -17,12 +17,9 @@ Working rules for team work:
 3. **Keep each file's line endings** (many are CRLF). Edit in place; never rewrite whole files.
 4. **Never touch runtime data, databases or credentials.** Use a temp `--data-dir`. No fake data,
    no buy/sell advice, schema changes additive only.
-5. **Verify once, at the end, not after every item** (tests and builds cost usage). Write the new
-   test for an item while you do it, but run the suites a single time after all items are done:
-   `python -m pytest tests -q` (only if you touched backend/), `npx tsc -b`,
-   `TZ=America/New_York node --experimental-strip-types --test tests/*.test.mjs` and, for UI work,
-   `node .claude/skills/verify-folio/scripts/verify.mjs --ui-only`. Fix what fails, then re-run once.
-   Read only the files you need; do not re-read files you just edited.
+5. **Run only the matching tests, once, at the end** (AGENTS.md, "How much to check"). The lead runs
+   the full check after merging, so do not run the full suites or the UI audit yourself. Fix what
+   fails, then re-run once. Read only the files you need; do not re-read files you just edited.
 6. **Commit your work** after each item (small commits, clear messages). Do not push, do not
    merge, do not open pull requests; the lead integrates.
 7. **Report honestly.** Your final message is a numbered list of what you changed (one line each,
