@@ -18,5 +18,6 @@ test('alerts are counted by day in the chosen time zone, only inside the window'
 
 test('a full 500-alert list inside the window is marked partial', () => {
   const many = Array.from({ length: 500 }, () => at('2026-03-09T15:00:00Z'));
+  many[499] = at('not a date');
   assert.equal(alertStats(many, new Date('2026-03-10T15:00:00Z'), 'America/New_York').partial, true);
 });

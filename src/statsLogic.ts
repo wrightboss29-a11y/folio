@@ -22,6 +22,6 @@ export function alertStats(alerts: StatAlert[], now: Date, timeZone: string) {
   }
   const top = (m: Map<string, number>): Bar[] => [...m].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 8);
   // A full list whose oldest entry is inside the window means older alerts were cut off.
-  const partial = alerts.length >= ALERT_CAP && alerts.every(a => byDay.has(fmt.format(new Date(a.created_at))));
+  const partial = alerts.length >= ALERT_CAP && alerts.every(a => { const when = new Date(a.created_at); return Number.isNaN(when.getTime()) || byDay.has(fmt.format(when)); });
   return { days, total, unread, kinds: top(kinds), symbols: top(symbols), partial };
 }
